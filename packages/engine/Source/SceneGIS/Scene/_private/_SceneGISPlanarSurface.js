@@ -809,10 +809,13 @@ SceneGISPlanarSurface.prototype.render = function (
   const environmentLighting = frameState._sceneGISPlanarLighting;
   const advancedLighting = environmentLighting?.active === true;
   const lightingSamplerCount = advancedLighting ? 3 : 0;
-  const aoSamplerCount =
-    frameState._sceneGISAmbientOcclusion && (advancedLighting || enableLighting)
-      ? 1
+  const receivesLighting = advancedLighting || enableLighting;
+  const localLightSamplerCount =
+    opacity < 1.0 && receivesLighting
+      ? (frameState._sceneGISLocalLightTextureCount ?? 0)
       : 0;
+  const aoSamplerCount =
+    frameState._sceneGISAmbientOcclusion && receivesLighting ? 1 : 0;
   const shadowSamplerCount =
     frameState.shadowState?.lightShadowsEnabled &&
     ShadowMode.receiveShadows(shadows)
@@ -822,17 +825,17 @@ SceneGISPlanarSurface.prototype.render = function (
     clippingPlanes,
     clippingPolygons,
   );
-  if (
+  const samplerCount =
     shownLayerCount +
-      materialSamplerCount +
-      lightingSamplerCount +
-      aoSamplerCount +
-      shadowSamplerCount +
-      (clippingEnabled ? 1 : 0) >
-    ContextLimits.maximumTextureImageUnits
-  ) {
+    materialSamplerCount +
+    lightingSamplerCount +
+    localLightSamplerCount +
+    aoSamplerCount +
+    shadowSamplerCount +
+    Number(clippingEnabled);
+  if (samplerCount > ContextLimits.maximumTextureImageUnits) {
     throw new DeveloperError(
-      "The combined planar imagery, Material, environment, AO, shadows and clipping sampler count exceeds maximumTextureImageUnits.",
+      `Planar surface requires ${samplerCount} fragment texture units (imagery=${shownLayerCount}, Material=${materialSamplerCount}, environment=${lightingSamplerCount}, localLights=${localLightSamplerCount}, AO=${aoSamplerCount}, shadows=${shadowSamplerCount}, clipping=${Number(clippingEnabled)}). maximumTextureImageUnits=${ContextLimits.maximumTextureImageUnits}.`,
     );
   }
   if (defined(material)) {

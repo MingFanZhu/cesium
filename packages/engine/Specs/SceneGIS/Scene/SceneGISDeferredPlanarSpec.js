@@ -206,6 +206,52 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
     });
   });
 
+  it("reserves a local-light sampler only for lit translucent terrain", async function () {
+    const gl = scene.context._gl;
+    const limit = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+    const image = document.createElement("canvas");
+    image.width = image.height = 1;
+    const provider = {
+      tilingScheme: world.tilingScheme,
+      minimumLevel: 0,
+      maximumLevel: 0,
+      tileWidth: 1,
+      tileHeight: 1,
+      hasAlphaChannel: false,
+      errorEvent: new Event(),
+      requestImage: () => Promise.resolve(image),
+    };
+    let last;
+    for (let i = 0; i < limit; i++) {
+      last = world.imageryLayers.addImageryProvider(provider);
+    }
+    world.opacity = 0.65;
+    await pollToPromise(function () {
+      render();
+      return world.tilesLoaded;
+    });
+    const lights = new SceneGISLightCollection({ scene });
+    try {
+      lights.add(
+        new SceneGISPointLight({
+          position: new Cartesian3(0, 0, 3),
+          range: 20,
+        }),
+      );
+      expect(render).toThrowError(/fragment texture units .*localLights=1/);
+      last.show = false;
+      expect(render).not.toThrow();
+      last.show = true;
+      world.enableLighting = false;
+      expect(render).not.toThrow();
+      world.enableLighting = true;
+      world.opacity = 1;
+      expect(render).not.toThrow();
+    } finally {
+      lights.destroy();
+    }
+  });
+
   it("composes translucent objects on both sides of the surface through the same OIT", function () {
     box(-3);
     for (const [z, tint] of [

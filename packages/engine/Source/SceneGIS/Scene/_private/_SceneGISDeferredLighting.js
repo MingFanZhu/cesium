@@ -1387,6 +1387,7 @@ class _SceneGISDeferredLighting {
       passState,
       eligible,
       scene._sceneGISScreenSpaceReflections?.enabled === true,
+      true,
     );
     if (!layout) {
       throw new DeveloperError(

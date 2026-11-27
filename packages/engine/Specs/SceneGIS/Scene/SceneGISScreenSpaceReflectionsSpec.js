@@ -3,6 +3,7 @@ import {
   Cartesian3,
   Color,
   ColorBlendMode,
+  ContextLimits,
   CustomShader,
   DirectionalLight,
   ImageBasedLighting,
@@ -283,6 +284,20 @@ describe("SceneGIS/Scene/SceneGISScreenSpaceReflections", function () {
     effect.enabled = false;
     render();
     expect(pixel(receiver)).toEqual(rough);
+  });
+  it("reports the split output requirements when clearcoat exceeds MRT capacity", async function () {
+    setup();
+    scene.postProcessStages.ambientOcclusion.enabled = true;
+    await models(true);
+    const previous = ContextLimits._maximumDrawBuffers;
+    try {
+      ContextLimits._maximumDrawBuffers = 4;
+      expect(render).toThrowError(
+        /split passes of 7 and 2 .*MAX_DRAW_BUFFERS=4/,
+      );
+    } finally {
+      ContextLimits._maximumDrawBuffers = previous;
+    }
   });
   [false, true].forEach(function (directional) {
     it(`captures independent clearcoat and custom material directions after native evaluation (directional=${directional})`, async function () {

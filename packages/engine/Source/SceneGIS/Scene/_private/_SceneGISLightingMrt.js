@@ -4,6 +4,7 @@ import pointColor from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredPoin
 import pointEDL from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredPointEDL.js";
 import MaterialExtensions from "./_SceneGISDeferredMaterialExtensions.js";
 import defined from "../../../Core/defined.js";
+import DeveloperError from "../../../Core/DeveloperError.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
@@ -36,7 +37,13 @@ const indirectPostLightingBranches = [
   "CLIPPING_PLANES",
 ];
 
-function layout(scene, passState, eligible, reflections) {
+function layout(
+  scene,
+  passState,
+  eligible,
+  reflections,
+  requireCapacity = false,
+) {
   const ranges = scene._view.frustumCommandsList;
   const environment = scene._environmentState;
   const ao = scene.postProcessStages.ambientOcclusion.enabled;
@@ -89,18 +96,20 @@ function layout(scene, passState, eligible, reflections) {
     }
   }
   coat &&= reflections;
-  const count =
-    (reflections ? (coat ? 7 : 4) : 1) + (ao ? 1 : 0) + (ssil ? 2 : 0);
+  const reflectionCount = reflections ? (coat ? 7 : 4) : 1;
+  const auxiliaryCount = 1 + Number(ao) + (ssil ? 2 : 0);
+  const count = reflectionCount + auxiliaryCount - 1;
   const capacity = Math.min(
     ContextLimits.maximumDrawBuffers,
     ContextLimits.maximumColorAttachments,
   );
-  const reflectionCount = reflections ? (coat ? 7 : 4) : 1;
   const split = count > capacity;
-  if (
-    split &&
-    (reflectionCount > capacity || 1 + Number(ao) + (ssil ? 2 : 0) > capacity)
-  ) {
+  if (split && Math.max(reflectionCount, auxiliaryCount) > capacity) {
+    if (requireCapacity) {
+      throw new DeveloperError(
+        `Deferred lighting needs ${count} simultaneous color outputs or split passes of ${reflectionCount} and ${auxiliaryCount} (SSR=${reflections}, clearcoat=${coat}, AO=${ao}, SSIL=${ssil}). MAX_DRAW_BUFFERS=${ContextLimits.maximumDrawBuffers}, MAX_COLOR_ATTACHMENTS=${ContextLimits.maximumColorAttachments}.`,
+      );
+    }
     return undefined;
   }
   return {
