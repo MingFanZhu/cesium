@@ -218,7 +218,7 @@ describe("SceneGIS/Scene/SceneGISRectAreaLight", function () {
     const table = tiles.texture;
     const upload = spyOn(table, "copyFrom").and.callThrough();
     expect(sample()).toEqual(before);
-    expect(upload.calls.count()).toBe(4);
+    expect(upload).not.toHaveBeenCalled();
     Cartesian3.negate(light.direction, light.direction);
     expect(sample()[0]).toBe(0);
     light.twoSided = true;

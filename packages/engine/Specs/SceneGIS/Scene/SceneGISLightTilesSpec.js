@@ -143,6 +143,47 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     expect(maximum).toBeLessThan(0.000001);
   }
 
+  it("uploads only changed light rows and rebuilds coverage only for spatial edits", function () {
+    const light = add(new Cartesian3(0, 0, -8), 4);
+    const panel = lights.add(
+      new SceneGISRectAreaLight({
+        position: world(new Cartesian3(0, 0, -6)),
+        direction: new Cartesian3(0, 0, -1),
+        up: Cartesian3.UNIT_Y,
+        width: 2,
+        height: 2,
+        range: 6,
+      }),
+    );
+    prepare();
+    const tiles = lights._state.tiles;
+    const upload = spyOn(tiles.texture, "copyFrom").and.callThrough();
+    const grid = spyOn(tiles, "_updateGrid").and.callThrough();
+    prepare();
+    expect(upload).not.toHaveBeenCalled();
+    light.color.green *= 0.5;
+    prepare();
+    expect(
+      upload.calls
+        .allArgs()
+        .map(([data]) => [data.yOffset, data.source.height]),
+    ).toEqual([[0, 1]]);
+    upload.calls.reset();
+    panel.width *= 2;
+    prepare();
+    expect(
+      upload.calls
+        .allArgs()
+        .map(([data]) => [data.yOffset, data.source.height]),
+    ).toEqual([[4, 1]]);
+    expect(grid).not.toHaveBeenCalled();
+    light.position.x += 1;
+    prepare();
+    scene.camera.frustum.width *= 1.1;
+    prepare();
+    expect(grid).toHaveBeenCalledTimes(2);
+  });
+
   it("preserves all 256 sources and spot cones while culling outside each tile", function () {
     for (let i = 0; i < 256; i++) {
       add(
