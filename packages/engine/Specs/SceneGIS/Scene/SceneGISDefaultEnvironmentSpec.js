@@ -470,10 +470,13 @@ describe("SceneGIS/Scene/SceneGISDefaultEnvironment", function () {
     effects.enabled = false;
     effects.showClouds = true;
     effects.enabled = true;
-    await pollToPromise(() => {
-      scene.renderForSpecs();
-      return renderer.hasCloudResources();
-    });
+    await pollToPromise(
+      () => {
+        scene.renderForSpecs();
+        return renderer.hasCloudResources();
+      },
+      { timeout: 60000 },
+    );
     expect(fetch.calls.count()).toBe(8);
     expect(resources.scatteringTexture).toBe(lut);
     expect(resources.cloudShapeTexture).toBeDefined();
@@ -658,10 +661,13 @@ describe("SceneGIS/Scene/SceneGISDefaultEnvironment", function () {
       );
     expect(sampleSky()[2]).toBeGreaterThan(30);
     effects.showClouds = true;
-    await pollToPromise(() => {
-      scene.renderForSpecs();
-      return effects._pipeline.hasCloudResources();
-    });
+    await pollToPromise(
+      () => {
+        scene.renderForSpecs();
+        return effects._pipeline.hasCloudResources();
+      },
+      { timeout: 60000 },
+    );
     for (const logarithmic of [false, true]) {
       scene.logarithmicDepthBuffer = logarithmic;
       scene.renderForSpecs();

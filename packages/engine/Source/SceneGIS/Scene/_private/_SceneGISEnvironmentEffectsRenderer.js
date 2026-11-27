@@ -1975,29 +1975,41 @@ function updatePrimaryLight(
 }
 
 function updateFrame(renderer, scene, frameState, time) {
-  SceneGISAtmosphereReferenceFrame.publish(
-    {
-      mode: renderer._mode,
-      scene,
-      world: renderer._world,
-    },
-    renderer._frame,
-    renderer._scratchFrame,
-  );
+  const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
+  if (
+    !defined(frameState.frameNumber) ||
+    renderer._referenceFrameNumber !== frameState.frameNumber ||
+    renderer._referenceWorld !== scene.world ||
+    (globe && renderer._referenceEllipsoid !== scene.ellipsoid) ||
+    !SceneGISAtmosphereReferenceFrame.matchesCamera(
+      scene.camera,
+      renderer._frame,
+    )
+  ) {
+    SceneGISAtmosphereReferenceFrame.publish(
+      { mode: renderer._mode, scene, world: renderer._world },
+      renderer._frame,
+      renderer._scratchFrame,
+    );
+    renderer._referenceFrameNumber = frameState.frameNumber;
+    renderer._referenceWorld = scene.world;
+    renderer._referenceEllipsoid = scene.ellipsoid;
+    // Celestial horizon and lunar parallax depend on the observer's surface position.
+    renderer._celestialFrameNumber = undefined;
+  }
   updateFrustum(
     renderer,
     frameState.camera,
     scene.context.uniformState._sceneGISProjectionJitter,
   );
-  if (renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE) {
+  if (globe) {
     const celestialTime = defined(time)
       ? time
       : renderer._celestialTimeValid
         ? renderer._celestialTime
         : frameState.time;
     updateGlobeCelestialAuthority(renderer, frameState, celestialTime);
-  }
-  if (renderer._mode !== SceneGISAtmosphereReferenceFrame.GLOBE) {
+  } else {
     updatePlanarCelestialAuthority(renderer);
   }
   const light = scene.light;

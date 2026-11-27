@@ -99,6 +99,16 @@ function publishCamera(scene, candidate) {
   candidate.projection = getProjection(camera.frustum);
 }
 
+function matchesCamera(camera, frame) {
+  return (
+    Cartesian3.equals(frame.cameraPosition, camera.positionWC) &&
+    Cartesian3.equals(frame.cameraDirection, camera.directionWC) &&
+    Cartesian3.equals(frame.cameraUp, camera.upWC) &&
+    Cartesian3.equals(frame.cameraRight, camera.rightWC) &&
+    frame.projection === getProjection(camera.frustum)
+  );
+}
+
 function publishGlobe(scene, candidate) {
   const globe = scene.globe;
   //>>includeStart('debug', pragmas.debug);
@@ -282,6 +292,7 @@ const SceneGISAtmosphereReferenceFrame = {
   GLOBE: globeMode,
   PLANAR: planarMode,
   createSnapshot,
+  matchesCamera,
   publish,
 };
 

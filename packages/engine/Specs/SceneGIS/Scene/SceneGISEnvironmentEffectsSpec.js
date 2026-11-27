@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  _SceneGISAtmosphereReferenceFrame as ReferenceFrame,
   BoundingRectangle,
   Cartesian2,
   Cartesian3,
@@ -537,6 +538,36 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
     effects.connectedCallback({});
     return requests;
   }
+
+  it("reuses the observer frame across stages while following jitter, ephemeris time and camera changes", function () {
+    connectGlobeWithDeferredAssets();
+    const time = JulianDate.fromIso8601("2026-07-02T00:00:00Z");
+    scene.updateFrameState();
+    effects.firstUpdate(scene, time);
+    const renderer = effects._pipeline;
+    const frame = scene.frameState;
+    const publish = spyOn(ReferenceFrame, "publish").and.callThrough();
+    scene.camera.setView({ destination: Cartesian3.fromDegrees(12, 30, 5000) });
+    renderer.prepareGlobeLighting(frame, time);
+    const sun = Cartesian3.clone(renderer._sunDirection);
+    const frustum = Cartesian4.clone(renderer._frustum);
+    scene.context.uniformState._sceneGISProjectionJitter = new Cartesian2(
+      0.01,
+      0,
+    );
+    renderer.prepareGlobeLighting(frame, time);
+    expect(renderer._frustum.x).not.toBe(frustum.x);
+    renderer.prepareGlobeLighting(
+      frame,
+      JulianDate.addHours(time, 2, new JulianDate()),
+    );
+    expect(renderer._sunDirection).not.toEqual(sun);
+    expect(publish).toHaveBeenCalledTimes(1);
+    scene.camera.setView({ destination: Cartesian3.fromDegrees(45, 30, 5000) });
+    renderer.prepareGlobeLighting(frame, time);
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(renderer._frame.cameraPosition).toEqual(scene.camera.positionWC);
+  });
 
   function connectPlanar() {
     scene = createScene({ scene3DOnly: true });
