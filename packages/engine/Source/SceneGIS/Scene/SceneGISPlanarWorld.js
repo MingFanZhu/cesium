@@ -15,7 +15,7 @@ import SceneGISPlanarZeroTerrainProvider from "../Core/_private/_SceneGISPlanarZ
 /* eslint-disable no-unused-vars -- Public JSDoc type requires a runtime-resolvable import. */
 import SceneGISPlanarTerrainProvider from "../Core/SceneGISPlanarTerrainProvider.js";
 /* eslint-enable no-unused-vars */
-import SceneGISPlanarCamera from "./_private/_SceneGISPlanarCamera.js";
+import CameraProjection from "./_private/_SceneGISPlanarCameraProjection.js";
 import SceneGISPlanarAtmosphereRenderer from "./_private/_SceneGISPlanarAtmosphereRenderer.js";
 import SceneGISPlanarCelestialBodyRenderer from "./_private/_SceneGISPlanarCelestialBodyRenderer.js";
 import SceneGISPlanarSurface from "./_private/_SceneGISPlanarSurface.js";
@@ -810,7 +810,7 @@ SceneGISPlanarWorld.prototype.pickTerrainFromWindowPosition = function (
       "Planar window terrain picking requires SceneMode.SCENE3D.",
     );
   }
-  const ray = SceneGISPlanarCamera.getWindowRay(
+  const ray = CameraProjection.getWindowRay(
     scene.camera,
     scene.canvas,
     windowPosition,
@@ -831,7 +831,7 @@ SceneGISPlanarWorld.prototype.pickTerrainFromWindowPosition = function (
  */
 SceneGISPlanarWorld.prototype.pick = function (ray, result) {
   validateRay(ray);
-  const intersection = SceneGISPlanarCamera.intersectPlane(ray, result);
+  const intersection = CameraProjection.intersectPlane(ray, result);
   if (!intersection) {
     return undefined;
   }
@@ -885,7 +885,7 @@ SceneGISPlanarWorld.prototype.pickFromWindowPosition = function (
       "Planar window picking requires SceneMode.SCENE3D.",
     );
   }
-  const ray = SceneGISPlanarCamera.getWindowRay(
+  const ray = CameraProjection.getWindowRay(
     scene.camera,
     scene.canvas,
     windowPosition,

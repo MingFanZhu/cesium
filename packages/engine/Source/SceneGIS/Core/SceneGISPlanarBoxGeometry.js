@@ -2,7 +2,7 @@ import BoundingSphere from "../../Core/BoundingSphere.js";
 import BoxGeometry from "../../Core/BoxGeometry.js";
 import Cartesian3 from "../../Core/Cartesian3.js";
 import DeveloperError from "../../Core/DeveloperError.js";
-import PerInstanceColorAppearance from "../../Scene/PerInstanceColorAppearance.js";
+import VertexFormat from "../../Core/VertexFormat.js";
 
 function cloneFiniteCartesian3(value, name, positive) {
   if (
@@ -89,7 +89,7 @@ SceneGISPlanarBoxGeometry.prototype._createGeometry = function (vertexFormat) {
     new BoxGeometry({
       minimum: Cartesian3.negate(half, new Cartesian3()),
       maximum: half,
-      vertexFormat: vertexFormat ?? PerInstanceColorAppearance.VERTEX_FORMAT,
+      vertexFormat: vertexFormat ?? VertexFormat.POSITION_AND_NORMAL,
     }),
   );
 };

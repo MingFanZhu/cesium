@@ -14,7 +14,7 @@ import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import VertexArray from "../../../Renderer/VertexArray.js";
 import fragmentShaderSource from "../../../Shaders/SceneGIS/PlanarEnvironment/SceneGISPlanarCelestialBodyFS.js";
 import vertexShaderSource from "../../../Shaders/SceneGIS/PlanarEnvironment/SceneGISPlanarCelestialBodyVS.js";
-import SceneGISPlanarCamera from "./_SceneGISPlanarCamera.js";
+import CameraProjection from "./_SceneGISPlanarCameraProjection.js";
 
 const attributeLocations = { position: 0 };
 const quad = new Float32Array([
@@ -221,10 +221,7 @@ SceneGISPlanarCelestialBodyRenderer.prototype._projectBody = function (
   frameState,
   passState,
 ) {
-  SceneGISPlanarCamera.getFrustumInfo(
-    frameState.camera.frustum,
-    this._frustumInfo,
-  );
+  CameraProjection.getFrustumInfo(frameState.camera.frustum, this._frustumInfo);
   return projectBody(this, direction, pixelSize, state, frameState, passState);
 };
 
@@ -249,7 +246,7 @@ SceneGISPlanarCelestialBodyRenderer.prototype.render = function (
     Cartesian3.clone(environmentState.pose.up, this._pose.up);
     Cartesian3.clone(environmentState.pose.right, this._pose.right);
   } else {
-    SceneGISPlanarCamera.getWorldPose(frameState.camera, this._pose);
+    CameraProjection.getWorldPose(frameState.camera, this._pose);
     const terrainHeight = world.getTerrainHeight(this._pose.position) ?? 0.0;
     if (this._pose.position.z < terrainHeight) {
       return;
@@ -259,10 +256,7 @@ SceneGISPlanarCelestialBodyRenderer.prototype.render = function (
     return;
   }
 
-  SceneGISPlanarCamera.getFrustumInfo(
-    frameState.camera.frustum,
-    this._frustumInfo,
-  );
+  CameraProjection.getFrustumInfo(frameState.camera.frustum, this._frustumInfo);
 
   const renderSun =
     environment._showSun &&

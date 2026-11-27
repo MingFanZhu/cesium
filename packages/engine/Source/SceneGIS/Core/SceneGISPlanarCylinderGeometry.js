@@ -2,7 +2,7 @@ import BoundingSphere from "../../Core/BoundingSphere.js";
 import Cartesian3 from "../../Core/Cartesian3.js";
 import CylinderGeometry from "../../Core/CylinderGeometry.js";
 import DeveloperError from "../../Core/DeveloperError.js";
-import PerInstanceColorAppearance from "../../Scene/PerInstanceColorAppearance.js";
+import VertexFormat from "../../Core/VertexFormat.js";
 
 function cloneCenter(value) {
   if (
@@ -127,7 +127,7 @@ SceneGISPlanarCylinderGeometry.prototype._createGeometry = function (
       topRadius: this._topRadius,
       bottomRadius: this._bottomRadius,
       slices: this._slices,
-      vertexFormat: vertexFormat ?? PerInstanceColorAppearance.VERTEX_FORMAT,
+      vertexFormat: vertexFormat ?? VertexFormat.POSITION_AND_NORMAL,
     }),
   );
 };

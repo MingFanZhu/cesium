@@ -14,7 +14,7 @@ import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import VertexArray from "../../../Renderer/VertexArray.js";
 import fragmentShaderSource from "../../../Shaders/SceneGIS/PlanarEnvironment/SceneGISPlanarAtmosphereFS.js";
 import vertexShaderSource from "../../../Shaders/SceneGIS/PlanarEnvironment/SceneGISPlanarAtmosphereVS.js";
-import SceneGISPlanarCamera from "./_SceneGISPlanarCamera.js";
+import CameraProjection from "./_SceneGISPlanarCameraProjection.js";
 
 const attributeLocations = { position: 0 };
 const quad = new Float32Array([-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0]);
@@ -159,7 +159,7 @@ SceneGISPlanarAtmosphereRenderer.prototype.prepare = function (
   world,
   frameState,
 ) {
-  SceneGISPlanarCamera.getWorldPose(frameState.camera, this._pose);
+  CameraProjection.getWorldPose(frameState.camera, this._pose);
   const terrainHeight = world.getTerrainHeight(this._pose.position) ?? 0.0;
   this._environmentState.terrainHeight = terrainHeight;
   this._environmentState.underground = this._pose.position.z < terrainHeight;
@@ -169,7 +169,7 @@ SceneGISPlanarAtmosphereRenderer.prototype.prepare = function (
 SceneGISPlanarAtmosphereRenderer.prototype._setProjection = function (
   frameState,
 ) {
-  const info = SceneGISPlanarCamera.getFrustumInfo(
+  const info = CameraProjection.getFrustumInfo(
     frameState.camera.frustum,
     this._frustumInfo,
   );

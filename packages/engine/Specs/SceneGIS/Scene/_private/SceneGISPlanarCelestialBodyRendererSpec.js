@@ -7,7 +7,7 @@ import {
   PerspectiveOffCenterFrustum,
 } from "../../../../index.js";
 import SceneGISPlanarCelestialBodyRenderer from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCelestialBodyRenderer.js";
-import SceneGISPlanarCamera from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCamera.js";
+import SceneGISPlanarCameraProjection from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCameraProjection.js";
 
 describe("SceneGIS/Scene/_private/SceneGISPlanarCelestialBodyRenderer", function () {
   function frameState(frustum) {
@@ -299,7 +299,7 @@ describe("SceneGIS/Scene/_private/SceneGISPlanarCelestialBodyRenderer", function
     spyOn(renderer._moonCommand, "execute");
     const scratch = renderer._frustumInfo;
     const classify = spyOn(
-      SceneGISPlanarCamera,
+      SceneGISPlanarCameraProjection,
       "getFrustumInfo",
     ).and.callThrough();
 

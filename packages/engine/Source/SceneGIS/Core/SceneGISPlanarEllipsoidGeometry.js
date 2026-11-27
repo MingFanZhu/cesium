@@ -2,7 +2,7 @@ import BoundingSphere from "../../Core/BoundingSphere.js";
 import Cartesian3 from "../../Core/Cartesian3.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import EllipsoidGeometry from "../../Core/EllipsoidGeometry.js";
-import PerInstanceColorAppearance from "../../Scene/PerInstanceColorAppearance.js";
+import VertexFormat from "../../Core/VertexFormat.js";
 
 function clonePositiveCartesian3(value, name) {
   if (
@@ -119,7 +119,7 @@ SceneGISPlanarEllipsoidGeometry.prototype._createGeometry = function (
       radii: this._radii,
       stackPartitions: this._stackPartitions,
       slicePartitions: this._slicePartitions,
-      vertexFormat: vertexFormat ?? PerInstanceColorAppearance.VERTEX_FORMAT,
+      vertexFormat: vertexFormat ?? VertexFormat.POSITION_AND_NORMAL,
     }),
   );
 };

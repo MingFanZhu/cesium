@@ -3,7 +3,7 @@ import BoundingSphere from "../../Core/BoundingSphere.js";
 import Cartesian3 from "../../Core/Cartesian3.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import PolylineGeometry from "../../Core/PolylineGeometry.js";
-import PolylineMaterialAppearance from "../../Scene/PolylineMaterialAppearance.js";
+import VertexFormat from "../../Core/VertexFormat.js";
 
 function cloneFinitePosition(position, name) {
   if (
@@ -127,7 +127,7 @@ SceneGISPlanarPolylineGeometry.prototype._createGeometry = function () {
       positions: this._localPositions,
       width: this._width,
       arcType: ArcType.NONE,
-      vertexFormat: PolylineMaterialAppearance.VERTEX_FORMAT,
+      vertexFormat: VertexFormat.POSITION_AND_ST,
     }),
   );
   // Remap the native index-based s after native duplicate removal. Keep its width/tessellation.
