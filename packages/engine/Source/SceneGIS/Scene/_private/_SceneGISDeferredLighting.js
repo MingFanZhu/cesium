@@ -123,15 +123,7 @@ function executeVoxel(renderer, command, passState) {
   DeferredDebug.receiver(renderer._scene, derived).execute(context, passState);
 }
 
-function eligible(command) {
-  return (
-    !(command instanceof ClearCommand) &&
-    !DeferredLayout.isDebugOverlay(command) &&
-    command.owner?._sceneGISWater !== true &&
-    !DeferredLayout.isGlobeDepth(command) &&
-    !DeferredLayout.isAnnotation(command)
-  );
-}
+const eligible = DeferredLayout.eligible;
 
 function shaderInfo(renderer, command) {
   const shader = command.shaderProgram;
@@ -1354,6 +1346,7 @@ class _SceneGISDeferredLighting {
   begin(passState) {
     this._active = this._ready = this._waterReady = false;
     this._linearDepth = undefined;
+    this._lightingLayout = undefined;
     this._preservedGlobeDepth = false;
     this.annotationDrawCount = this.annotationDepthCopyCount = 0;
     this.drawCount =
@@ -1370,26 +1363,18 @@ class _SceneGISDeferredLighting {
     const ranges = scene._view.frustumCommandsList;
     WaterFrame.updateVisibility(scene);
     this._multiFrustum = ranges.length > 1;
+    if (
+      ranges.length ||
+      scene._sceneGISScreenSpaceReflections?.enabled ||
+      scene.postProcessStages.ambientOcclusion.enabled
+    ) {
+      this._lightingLayout = DeferredLayout.prepareLighting(scene, passState);
+    }
     if (ranges.length === 0) {
       release(this);
       return;
     }
-    for (const range of ranges) {
-      DeferredLayout.validate(
-        scene,
-        range,
-        passState,
-        this._isModelCommand,
-        this._isGlobeCommand,
-      );
-    }
-    const layout = LightingMrt.layout(
-      scene,
-      passState,
-      eligible,
-      scene._sceneGISScreenSpaceReflections?.enabled === true,
-      true,
-    );
+    const layout = this._lightingLayout;
     if (!layout) {
       throw new DeveloperError(
         "Deferred lighting requires a supported opaque lighting layout.",

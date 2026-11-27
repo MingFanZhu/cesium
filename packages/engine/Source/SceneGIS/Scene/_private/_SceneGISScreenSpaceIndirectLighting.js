@@ -5,7 +5,6 @@ import PixelFormat from "../../../Core/PixelFormat.js";
 import RuntimeError from "../../../Core/RuntimeError.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import Pass from "../../../Renderer/Pass.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
@@ -13,22 +12,6 @@ import common from "../../../Shaders/SceneGIS/IndirectLighting/SceneGISSILCommon
 import estimate from "../../../Shaders/SceneGIS/IndirectLighting/SceneGISSILEstimate.js";
 import reconstruct from "../../../Shaders/SceneGIS/IndirectLighting/SceneGISSILReconstruct.js";
 import LightingMrt from "./_SceneGISLightingMrt.js";
-
-const opaquePasses = [
-  Pass.GLOBE,
-  Pass.CESIUM_3D_TILE,
-  Pass.OPAQUE,
-  Pass.SCENEGIS_VECTOR,
-];
-function eligible(command) {
-  return (
-    command.owner?._sceneGISWater !== true &&
-    opaquePasses.includes(command.pass) &&
-    command.renderState?.depthTest.enabled &&
-    command.renderState.depthMask &&
-    !command.framebuffer
-  );
-}
 
 function allocate(effect, scene) {
   if (effect._state) {
@@ -93,12 +76,7 @@ const SceneGISScreenSpaceIndirectLighting = {
       return;
     }
     // Preflight every owner before geometry submission. SSIL never invokes a replay fallback.
-    const selected = LightingMrt.layout(
-      scene,
-      passState,
-      eligible,
-      scene._sceneGISScreenSpaceReflections?.enabled === true,
-    );
+    const selected = LightingMrt.screenLayout(scene, passState);
     if (!selected) {
       throw new RuntimeError(
         "SSIL requires a supported deferred lighting MRT layout; SSIL does not replay geometry.",
@@ -132,14 +110,7 @@ const SceneGISScreenSpaceIndirectLighting = {
         context.drawingBufferHeight,
       );
     }
-    s.mainActive = LightingMrt.begin(
-      scene,
-      s,
-      passState,
-      eligible,
-      false,
-      selected,
-    );
+    s.mainActive = LightingMrt.begin(scene, s, passState, selected);
   },
 
   render(scene, shared, sourceDepth) {

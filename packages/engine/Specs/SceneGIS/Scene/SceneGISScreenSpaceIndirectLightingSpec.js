@@ -1,4 +1,6 @@
 import {
+  _SceneGISDeferredLayout as DeferredLayout,
+  _SceneGISLightingMrt as LightingMrt,
   Cartesian2,
   Cartesian3,
   Color,
@@ -408,7 +410,16 @@ describe("SceneGIS/Scene/SceneGISScreenSpaceIndirectLighting", function () {
         .prepassDraws,
     ).toBe(0);
     const ssr = new SceneGISScreenSpaceReflections({ scene, enabled: true });
+    const prepare = spyOn(DeferredLayout, "prepareLighting").and.callThrough();
     render();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    const layout = scene._sceneGISDeferred._lightingLayout;
+    expect(
+      LightingMrt.screenLayout(scene, { framebuffer: layout.framebuffer }),
+    ).toBe(layout);
+    expect(
+      LightingMrt.screenLayout(scene, { framebuffer: undefined }),
+    ).toBeUndefined();
     expect(output()).toEqualEpsilon(first, 0.0001);
     expect(ssr._state.captureDraws).toBe(0);
     expect(scene._sceneGISDeferred.drawCount).toBe(2);

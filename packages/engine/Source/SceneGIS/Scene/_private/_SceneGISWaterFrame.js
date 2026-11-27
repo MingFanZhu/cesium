@@ -55,11 +55,20 @@ const SceneGISWaterFrame = {
     if (water.surfaces.length === 0) {
       return;
     }
+    const hasBackgroundSurface = water.surfaces.some(
+      (surface) => surface._sceneGISWaterBackground,
+    );
+    if (water.visible && !hasBackgroundSurface) {
+      return;
+    }
     for (const range of scene._view.frustumCommandsList) {
       for (let i = 0; i < range.indices[Pass.OPAQUE]; i++) {
         const owner = range.commands[Pass.OPAQUE][i].owner;
         if (owner?._sceneGISWater) {
           water.visible = true;
+          if (!hasBackgroundSurface) {
+            return;
+          }
           if (owner._sceneGISWaterBackground) {
             water.needsBackground = true;
             return;

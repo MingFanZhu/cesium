@@ -7,7 +7,6 @@ import RuntimeError from "../../../Core/RuntimeError.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import Pass from "../../../Renderer/Pass.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import PostProcessStage from "../../../Scene/PostProcessStage.js";
@@ -21,12 +20,6 @@ import directional from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAODi
 import LightingMrt from "./_SceneGISLightingMrt.js";
 import IndirectLighting from "./_SceneGISScreenSpaceIndirectLighting.js";
 
-const opaquePasses = [
-  Pass.GLOBE,
-  Pass.CESIUM_3D_TILE,
-  Pass.OPAQUE,
-  Pass.SCENEGIS_VECTOR,
-];
 const parameterNames = [
   "intensity",
   "bias",
@@ -211,16 +204,6 @@ function allocate(state, scene, sourceDepth) {
   state.sourceDepth = sourceDepth ?? state.linearDepth.getColorTexture();
 }
 
-function eligible(command) {
-  return (
-    command.owner?._sceneGISWater !== true &&
-    opaquePasses.includes(command.pass) &&
-    command.renderState?.depthTest.enabled &&
-    command.renderState.depthMask &&
-    !defined(command.framebuffer)
-  );
-}
-
 SceneGISAmbientOcclusion.execute = function (scene, passState) {
   const state =
     scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
@@ -245,8 +228,7 @@ SceneGISAmbientOcclusion.execute = function (scene, passState) {
     scene,
     state,
     passState,
-    eligible,
-    false,
+    LightingMrt.screenLayout(scene, passState),
   );
 };
 

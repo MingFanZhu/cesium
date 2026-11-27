@@ -14,6 +14,14 @@ const opaquePasses = [
   Pass.OPAQUE,
   Pass.SCENEGIS_VECTOR,
 ];
+// These native stages modify lit color without an MRT response contract yet.
+const postLightingBranches = ["HAS_ATMOSPHERE"];
+const indirectPostLightingBranches = [
+  "FOG",
+  "GROUND_ATMOSPHERE",
+  "APPLY_MATERIAL",
+  "CLIPPING_PLANES",
+];
 const excluded = ["HAS_MODEL_COLOR", "HAS_SELECTED_FEATURE_ID"];
 
 function isDebugOverlay(command) {
@@ -87,7 +95,14 @@ function validateScene(scene) {
   }
 }
 
-function validate(scene, range, passState, isDeferredModel, isDeferredGlobe) {
+function validate(
+  scene,
+  range,
+  passState,
+  isDeferredModel,
+  isDeferredGlobe,
+  facts,
+) {
   if (passState.viewport.x !== 0 || passState.viewport.y !== 0) {
     throw new DeveloperError(
       "Deferred material layout requires a full viewport.",
@@ -108,10 +123,11 @@ function validate(scene, range, passState, isDeferredModel, isDeferredGlobe) {
       if (!eligible(command)) {
         continue;
       }
+      const deferredGlobe = isDeferredGlobe(command);
       if (
         !command.renderState?.depthTest.enabled ||
         !command.renderState.depthMask ||
-        (command.renderState.blending.enabled && !isDeferredGlobe(command)) ||
+        (command.renderState.blending.enabled && !deferredGlobe) ||
         defined(command.framebuffer)
       ) {
         throw new DeveloperError(
@@ -119,7 +135,16 @@ function validate(scene, range, passState, isDeferredModel, isDeferredGlobe) {
         );
       }
       const fs = command.shaderProgram.fragmentShaderSource;
-      if (isDeferredGlobe(command)) {
+      facts.coat ||= fs.defines.includes("USE_CLEARCOAT");
+      facts.supported &&=
+        !postLightingBranches.some((name) => fs.defines.includes(name)) &&
+        (!facts.indirect ||
+          deferredGlobe ||
+          !indirectPostLightingBranches.some((name) =>
+            fs.defines.includes(name),
+          ));
+      facts.screenCompatible &&= opaquePasses.includes(command.pass);
+      if (deferredGlobe) {
         hasClassification ||= fs.defines.includes("HAS_VECTOR_LAYER");
         hasOcean ||=
           fs.defines.includes("HAS_WATER_MASK") &&
@@ -175,10 +200,76 @@ function validate(scene, range, passState, isDeferredModel, isDeferredGlobe) {
   }
 }
 
+function prepareLighting(scene, passState) {
+  const ranges = scene._view.frustumCommandsList;
+  const environment = scene._environmentState;
+  const ao = scene.postProcessStages.ambientOcclusion.enabled;
+  const ssil = scene._sceneGISScreenSpaceIndirectLighting?.enabled === true;
+  const reflections = scene._sceneGISScreenSpaceReflections?.enabled === true;
+  const facts = {
+    coat: false,
+    indirect: ao || ssil,
+    supported: true,
+    screenCompatible: true,
+  };
+  const renderer = scene._sceneGISDeferred;
+  for (const range of ranges) {
+    validate(
+      scene,
+      range,
+      passState,
+      renderer._isModelCommand,
+      renderer._isGlobeCommand,
+      facts,
+    );
+  }
+  if (!facts.supported || (ao && !scene._hdr) || environment.useWebVR) {
+    return undefined;
+  }
+  const manager = environment.useGlobeDepthFramebuffer
+    ? scene._view.globeDepth.colorFramebufferManager
+    : scene._view.sceneFramebuffer._colorFramebuffer;
+  if (manager.framebuffer !== passState.framebuffer) {
+    return undefined;
+  }
+  const coat = facts.coat && reflections;
+  const reflectionCount = reflections ? (coat ? 7 : 4) : 1;
+  const auxiliaryCount = 1 + Number(ao) + (ssil ? 2 : 0);
+  const count = reflectionCount + auxiliaryCount - 1;
+  const capacity = Math.min(
+    ContextLimits.maximumDrawBuffers,
+    ContextLimits.maximumColorAttachments,
+  );
+  const split = count > capacity;
+  if (split && Math.max(reflectionCount, auxiliaryCount) > capacity) {
+    if (ranges.length > 0) {
+      throw new DeveloperError(
+        `Deferred lighting needs ${count} simultaneous color outputs or split passes of ${reflectionCount} and ${auxiliaryCount} (SSR=${reflections}, clearcoat=${coat}, AO=${ao}, SSIL=${ssil}). MAX_DRAW_BUFFERS=${ContextLimits.maximumDrawBuffers}, MAX_COLOR_ATTACHMENTS=${ContextLimits.maximumColorAttachments}.`,
+      );
+    }
+    return undefined;
+  }
+  return {
+    manager,
+    view: scene._view,
+    framebuffer: passState.framebuffer,
+    screenCompatible: facts.screenCompatible,
+    coat,
+    ao,
+    ssil,
+    reflections,
+    count,
+    split,
+    reflectionCount,
+    radiance: reflections || scene.frameState._sceneGISWater?.visible === true,
+  };
+}
+
 /** Deferred material qualification shared by the renderer and its consumers. @private */
 const _SceneGISDeferredLayout = {
   validateScene,
-  validate,
+  prepareLighting,
+  eligible,
   isGlobeDepth,
   isAnnotation,
   isDebugOverlay,

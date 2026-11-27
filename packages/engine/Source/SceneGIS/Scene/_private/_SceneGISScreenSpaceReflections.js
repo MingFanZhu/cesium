@@ -3,35 +3,17 @@ import defined from "../../../Core/defined.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import Pass from "../../../Renderer/Pass.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import AmbientOcclusion from "./_SceneGISAmbientOcclusion.js";
 import ReflectionMrt from "./_SceneGISLightingMrt.js";
 import ReflectionTracing from "./_SceneGISReflectionTracing.js";
 import IndirectLighting from "./_SceneGISScreenSpaceIndirectLighting.js";
 
-const opaquePasses = [
-  Pass.GLOBE,
-  Pass.CESIUM_3D_TILE,
-  Pass.OPAQUE,
-  Pass.SCENEGIS_VECTOR,
-];
-
 /**
  * Current-frame capture, traversal and native PBR radiance substitution.
  * @private
  */
 const SceneGISScreenSpaceReflections = {};
-
-function eligible(command) {
-  return (
-    command.owner?._sceneGISWater !== true &&
-    opaquePasses.includes(command.pass) &&
-    command.renderState?.depthTest.enabled &&
-    command.renderState.depthMask &&
-    !defined(command.framebuffer)
-  );
-}
 
 function allocate(effect, scene, coat) {
   let s = effect._state;
@@ -98,7 +80,7 @@ SceneGISScreenSpaceReflections.execute = function (scene, passState) {
   ) {
     return;
   }
-  const selected = ReflectionMrt.layout(scene, passState, eligible, true);
+  const selected = ReflectionMrt.screenLayout(scene, passState);
   if (!selected) {
     return;
   }
@@ -110,8 +92,6 @@ SceneGISScreenSpaceReflections.execute = function (scene, passState) {
     scene,
     s,
     passState,
-    eligible,
-    true,
     selected,
   );
   const ao = scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;

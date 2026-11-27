@@ -4,14 +4,10 @@ import pointColor from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredPoin
 import pointEDL from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredPointEDL.js";
 import MaterialExtensions from "./_SceneGISDeferredMaterialExtensions.js";
 import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
-import ContextLimits from "../../../Renderer/ContextLimits.js";
-import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import Pass from "../../../Renderer/Pass.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
@@ -20,109 +16,16 @@ import material from "../../../Shaders/SceneGIS/Reflections/SceneGISSSRMain.js";
 import composite from "../../../Shaders/SceneGIS/Reflections/SceneGISSSRComposite.js";
 import indirect from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAOMain.js";
 import diffuse from "../../../Shaders/SceneGIS/IndirectLighting/SceneGISSILMain.js";
-import DeferredLayout from "./_SceneGISDeferredLayout.js";
 
-const opaquePasses = [
-  Pass.GLOBE,
-  Pass.CESIUM_3D_TILE,
-  Pass.OPAQUE,
-  Pass.SCENEGIS_VECTOR,
-];
-// These native stages modify lit color without an MRT response contract yet.
-const postLightingBranches = ["HAS_ATMOSPHERE"];
-const indirectPostLightingBranches = [
-  "FOG",
-  "GROUND_ATMOSPHERE",
-  "APPLY_MATERIAL",
-  "CLIPPING_PLANES",
-];
-
-function layout(
-  scene,
-  passState,
-  eligible,
-  reflections,
-  requireCapacity = false,
-) {
-  const ranges = scene._view.frustumCommandsList;
-  const environment = scene._environmentState;
-  const ao = scene.postProcessStages.ambientOcclusion.enabled;
-  const ssil = scene._sceneGISScreenSpaceIndirectLighting?.enabled === true;
-  if ((ao && !scene._hdr) || environment.useWebVR) {
-    return undefined;
+function screenLayout(scene, passState) {
+  const layout = scene._sceneGISDeferred?._lightingLayout;
+  if (
+    layout?.screenCompatible &&
+    layout.view === scene._view &&
+    layout.framebuffer === passState.framebuffer
+  ) {
+    return layout;
   }
-  const manager = environment.useGlobeDepthFramebuffer
-    ? scene._view.globeDepth.colorFramebufferManager
-    : scene._view.sceneFramebuffer._colorFramebuffer;
-  if (manager.framebuffer !== passState.framebuffer) {
-    return undefined;
-  }
-  let coat = false;
-  for (const range of ranges) {
-    for (const pass of opaquePasses) {
-      for (let i = 0; i < range.indices[pass]; ++i) {
-        const command = range.commands[pass][i];
-        if (command.owner?._sceneGISWater === true) {
-          continue;
-        }
-        if (
-          command instanceof ClearCommand ||
-          DeferredLayout.isDebugOverlay(command) ||
-          DeferredLayout.isGlobeDepth(command) ||
-          DeferredLayout.isAnnotation(command)
-        ) {
-          continue;
-        }
-        const deferredGlobe = scene._sceneGISDeferred._isGlobeCommand(command);
-        if (
-          !eligible(command) ||
-          (command.renderState.blending.enabled && !deferredGlobe)
-        ) {
-          return undefined;
-        }
-        const defines = command.shaderProgram.fragmentShaderSource.defines;
-        if (postLightingBranches.some((name) => defines.includes(name))) {
-          return undefined;
-        }
-        if (
-          (ao || ssil) &&
-          !deferredGlobe &&
-          indirectPostLightingBranches.some((name) => defines.includes(name))
-        ) {
-          return undefined;
-        }
-        coat ||= defines.includes("USE_CLEARCOAT");
-      }
-    }
-  }
-  coat &&= reflections;
-  const reflectionCount = reflections ? (coat ? 7 : 4) : 1;
-  const auxiliaryCount = 1 + Number(ao) + (ssil ? 2 : 0);
-  const count = reflectionCount + auxiliaryCount - 1;
-  const capacity = Math.min(
-    ContextLimits.maximumDrawBuffers,
-    ContextLimits.maximumColorAttachments,
-  );
-  const split = count > capacity;
-  if (split && Math.max(reflectionCount, auxiliaryCount) > capacity) {
-    if (requireCapacity) {
-      throw new DeveloperError(
-        `Deferred lighting needs ${count} simultaneous color outputs or split passes of ${reflectionCount} and ${auxiliaryCount} (SSR=${reflections}, clearcoat=${coat}, AO=${ao}, SSIL=${ssil}). MAX_DRAW_BUFFERS=${ContextLimits.maximumDrawBuffers}, MAX_COLOR_ATTACHMENTS=${ContextLimits.maximumColorAttachments}.`,
-      );
-    }
-    return undefined;
-  }
-  return {
-    manager,
-    coat,
-    ao,
-    ssil,
-    reflections,
-    count,
-    split,
-    reflectionCount,
-    radiance: reflections || scene.frameState._sceneGISWater?.visible === true,
-  };
 }
 
 function releaseTargets(mrt) {
@@ -423,15 +326,8 @@ function compositePointColors(scene, mrt, passState) {
  * @private
  */
 const SceneGISLightingMrt = {
-  layout,
-  begin(
-    scene,
-    state,
-    passState,
-    eligible,
-    reflections = true,
-    selected = layout(scene, passState, eligible, reflections),
-  ) {
+  screenLayout,
+  begin(scene, state, passState, selected) {
     if (!defined(selected)) {
       return false;
     }
