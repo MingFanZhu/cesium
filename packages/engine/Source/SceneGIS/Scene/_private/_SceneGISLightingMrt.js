@@ -121,8 +121,7 @@ function layout(
     count,
     split,
     reflectionCount,
-    radiance:
-      reflections || scene.frameState._sceneGISWater?.surfaces.length > 0,
+    radiance: reflections || scene.frameState._sceneGISWater?.visible === true,
   };
 }
 

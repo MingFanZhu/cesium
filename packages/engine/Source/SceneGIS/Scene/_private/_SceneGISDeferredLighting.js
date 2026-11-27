@@ -1368,6 +1368,7 @@ class _SceneGISDeferredLighting {
     }
     const scene = this._scene;
     const ranges = scene._view.frustumCommandsList;
+    WaterFrame.updateVisibility(scene);
     this._multiFrustum = ranges.length > 1;
     if (ranges.length === 0) {
       release(this);
@@ -2111,13 +2112,11 @@ class _SceneGISDeferredLighting {
       if (this._vectorOverlays) {
         this._drawLight(this._vectorOverlays.group, passState, shared);
       }
-      const waterSurfaces = scene.frameState._sceneGISWater.surfaces;
-      this._waterBackground = waterSurfaces.some(
-        (surface) => surface._sceneGISWaterBackground === true,
-      );
+      const water = scene.frameState._sceneGISWater;
+      this._waterBackground = water.needsBackground;
       // Shared lighting radiance excludes clear depth. Suspended fluid also needs
       // the actual background already rendered into the main HDR color target.
-      if ((!shared || this._waterBackground) && waterSurfaces.length > 0) {
+      if (water.visible && (!shared || this._waterBackground)) {
         this._waterColor ??= new FramebufferManager({
           pixelDatatype: PixelDatatype.HALF_FLOAT,
         });

@@ -246,7 +246,7 @@ Object.defineProperties(SceneGISWindWaves.prototype, {
 /**
  * @private
  */
-SceneGISWindWaves.prototype._update = function (frameState, timeScale = 1) {
+SceneGISWindWaves.prototype._prepareSpectrum = function (frameState) {
   validate(this);
   const context = frameState.context,
     n = this.resolution;
@@ -305,15 +305,8 @@ SceneGISWindWaves.prototype._update = function (frameState, timeScale = 1) {
     fields.some((key, i) => this[key] !== state.config[i]) ||
     this.windDirection.x !== state.config[fields.length] ||
     this.windDirection.y !== state.config[fields.length + 1];
-  if (
-    !changed &&
-    state.halfLife === this.foamHalfLife &&
-    state.timeScale === timeScale &&
-    JulianDate.equals(state.time, frameState.time)
-  ) {
-    return;
-  }
   if (changed) {
+    state.draws = 0;
     const generated = this._spectrum(this);
     this._significantWaveHeight = generated.significantWaveHeight;
     this._maximumDisplacement = generated.maximumDisplacement;
@@ -339,32 +332,60 @@ SceneGISWindWaves.prototype._update = function (frameState, timeScale = 1) {
       state.bands[i].initial.copyFrom({
         source: { width: n, height: n, arrayBufferView: data.data },
       });
+      state.bands[i].seconds = undefined;
     }
     state.config = fields
       .map((key) => this[key])
       .concat(this.windDirection.x, this.windDirection.y);
   }
-  const nextSeconds =
-    JulianDate.secondsDifference(frameState.time, state.epoch) * timeScale;
-  const delta = nextSeconds - state.seconds;
-  const reset =
-    changed ||
-    state.timeScale !== timeScale ||
-    delta < 0 ||
-    this.foamHalfLife === 0;
-  state.foamDecay = reset ? 0 : Math.pow(2, -delta / this.foamHalfLife);
-  Cartesian2.normalize(this.windDirection, state.foamShift);
-  Cartesian2.multiplyByScalar(
-    state.foamShift,
-    reset ? 0 : this.windSpeed * 0.03 * delta,
-    state.foamShift,
-  );
-  state.halfLife = this.foamHalfLife;
-  state.timeScale = timeScale;
+  return state;
+};
+
+/** @private */
+SceneGISWindWaves.prototype._update = function (
+  frameState,
+  timeScale = 1,
+  historyOnly = false,
+  state = this._prepareSpectrum(frameState),
+) {
+  const context = state.context;
+  const n = this.resolution;
   state.seconds =
     JulianDate.secondsDifference(frameState.time, state.epoch) * timeScale;
-  state.draws = 0;
+  if (!JulianDate.equals(state.time, frameState.time)) {
+    state.draws = 0;
+  }
   for (const band of state.bands) {
+    const initialized = band.seconds !== undefined;
+    // The fine band has no whitecaps. Only foam-producing bands need a
+    // continuous history when no surface or underwater view can sample them.
+    if (
+      initialized &&
+      historyOnly &&
+      (this.whitecapIntensity === 0 || band.length < this.patchLength)
+    ) {
+      continue;
+    }
+    if (
+      band.seconds === state.seconds &&
+      band.timeScale === timeScale &&
+      band.halfLife === this.foamHalfLife
+    ) {
+      continue;
+    }
+    const delta = state.seconds - band.seconds;
+    const reset =
+      !initialized ||
+      band.timeScale !== timeScale ||
+      delta < 0 ||
+      this.foamHalfLife === 0;
+    state.foamDecay = reset ? 0 : Math.pow(2, -delta / this.foamHalfLife);
+    Cartesian2.normalize(this.windDirection, state.foamShift);
+    Cartesian2.multiplyByScalar(
+      state.foamShift,
+      reset ? 0 : this.windSpeed * 0.03 * delta,
+      state.foamShift,
+    );
     state.band = band;
     band.history = band.output.getColorTexture(1);
     band.output = band.output === band.primary ? band.alternate : band.primary;
@@ -389,6 +410,9 @@ SceneGISWindWaves.prototype._update = function (frameState, timeScale = 1) {
       t.generateMipmap();
       t.sampler = repeat;
     }
+    band.seconds = state.seconds;
+    band.timeScale = timeScale;
+    band.halfLife = this.foamHalfLife;
   }
   state.time = JulianDate.clone(frameState.time, state.time);
 };

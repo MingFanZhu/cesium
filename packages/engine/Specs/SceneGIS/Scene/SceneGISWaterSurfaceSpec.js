@@ -441,6 +441,48 @@ describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
       ).id,
     ).toEqual("box");
   });
+  it("skips unused water color and invisible wave bands while preserving whitecap history", function () {
+    borrowedWaves = new SceneGISWindWaves({
+      resolution: 32,
+      whitecapIntensity: 1,
+    });
+    setup(true, false, false, borrowedWaves);
+    const look = (x) =>
+      scene.camera.setView({
+        destination: point(x, 0, 12),
+        orientation: { direction: vector(0, 0, -1), up: vector(0, 1, 0) },
+      });
+    look(0);
+    render();
+    const state = borrowedWaves._state;
+    const fullDraws = state.draws;
+    const copy = spyOn(
+      scene._sceneGISDeferred._copyWater,
+      "execute",
+    ).and.callThrough();
+    look(512);
+    const later = JulianDate.addSeconds(time, 1, new JulianDate());
+    render(later);
+    expect(scene.frameState._sceneGISWater.visible).toBeFalse();
+    expect(copy).not.toHaveBeenCalled();
+    expect(state.draws).toBe((fullDraws * 2) / 3);
+    const history = state.bands[0].output;
+    look(0);
+    render(later);
+    expect(copy).toHaveBeenCalled();
+    expect(state.draws).toBe(fullDraws);
+    expect(state.bands[0].output).toBe(history);
+    look(512);
+    borrowedWaves.whitecapIntensity = 0;
+    render(later);
+    render(JulianDate.addSeconds(time, 2, new JulianDate()));
+    expect(state.draws).toBe(0);
+    look(0);
+    render(JulianDate.addSeconds(time, 3, new JulianDate()));
+    expect(state.draws).toBe(fullDraws);
+    expect(state.seconds).toBe(3);
+  });
+
   it("reflects an opaque object and shares SSR inputs without capturing water", async function () {
     setup();
     water.absorption = new Cartesian3(2, 2, 2);

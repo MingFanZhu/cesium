@@ -14,20 +14,6 @@ const sampler = new Sampler({
   magnificationFilter: TextureMagnificationFilter.LINEAR,
 });
 
-function hasVisibleWater(ranges, surfaces) {
-  if (surfaces.some((surface) => surface._underwater?.active)) {
-    return true;
-  }
-  for (const range of ranges) {
-    for (let i = 0; i < range.indices[Pass.OPAQUE]; ++i) {
-      if (SceneGISWaterFrame.isWater(range.commands[Pass.OPAQUE][i])) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 /**
  * Scene-owned opaque inputs and per-frustum water scheduling.
  * @private
@@ -51,11 +37,35 @@ const SceneGISWaterFrame = {
     state.ellipsoid = scene.ellipsoid;
     state.near = scene.camera.frustum.near;
     state.surfaces.length = 0;
+    state.visible = false;
+    state.needsBackground = false;
     state.ready = false;
     state.captureDraws = 0;
     state.borrowed = false;
     if (state.finalDepth) {
       state.finalDepth.captured = false;
+    }
+  },
+  updateVisibility(scene) {
+    const water = SceneGISWaterFrame.get(scene.frameState);
+    water.visible = water.surfaces.some(
+      (surface) => surface._underwater?.active,
+    );
+    water.needsBackground = false;
+    if (water.surfaces.length === 0) {
+      return;
+    }
+    for (const range of scene._view.frustumCommandsList) {
+      for (let i = 0; i < range.indices[Pass.OPAQUE]; i++) {
+        const owner = range.commands[Pass.OPAQUE][i].owner;
+        if (owner?._sceneGISWater) {
+          water.visible = true;
+          if (owner._sceneGISWaterBackground) {
+            water.needsBackground = true;
+            return;
+          }
+        }
+      }
     }
   },
   releaseFinalDepth(scene) {
@@ -75,7 +85,7 @@ const SceneGISWaterFrame = {
         scene._sceneGISEnvironmentEffectsPipeline?.needsSceneDepth) ||
         ranges.some((range) => range.indices[Pass.VOXELS] > 0)) &&
       !scene._sceneGISTemporalAntialiasing?._state?.active &&
-      hasVisibleWater(ranges, scene.frameState._sceneGISWater?.surfaces ?? []);
+      scene.frameState._sceneGISWater.visible;
     if (!needed) {
       SceneGISWaterFrame.releaseFinalDepth(scene);
       return;
@@ -183,11 +193,7 @@ const SceneGISWaterFrame = {
   },
   capture(scene) {
     const s = scene.frameState._sceneGISWater;
-    if (!s?.surfaces.length || !scene.frameState.passes.render) {
-      return;
-    }
-    const ranges = scene._view.frustumCommandsList;
-    if (!hasVisibleWater(ranges, s.surfaces)) {
+    if (!s?.visible || !scene.frameState.passes.render) {
       return;
     }
     const deferred = scene._sceneGISDeferred;

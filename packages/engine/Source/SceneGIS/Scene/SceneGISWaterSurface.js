@@ -780,15 +780,12 @@ SceneGISWaterSurface.prototype.update = function (frameState) {
   if (!this._command) {
     createResources(this, frameState);
   }
-  if (this._windWaves && frameState.passes.render) {
-    this._windWaves._update(frameState);
-  }
-  if (this._river && frameState.passes.render) {
-    this._river._waves._update(
-      frameState,
-      Math.sqrt(12 / this._river.currentRippleLength),
-    );
-  }
+  // Selection needs the current spectrum's conservative displacement bounds.
+  const wind =
+    frameState.passes.render && this._windWaves?._prepareSpectrum(frameState);
+  const current =
+    frameState.passes.render &&
+    this._river?._waves._prepareSpectrum(frameState);
   const command = this._command;
   command.modelMatrix = this.modelMatrix;
   command.boundingVolume = BoundingSphere.transform(
@@ -869,12 +866,26 @@ SceneGISWaterSurface.prototype.update = function (frameState) {
     this._underwater?.update(this, frameState);
     state.surfaces.push(this);
   }
+  const start = frameState.commandList.length;
   if (this._gridMesh) {
     this._gridMesh.update(this, frameState);
   } else if (this._mesh) {
     updateTiles(this, frameState);
   } else {
     frameState.commandList.push(command);
+  }
+  const historyOnly =
+    frameState.commandList.length === start && !this._underwater?.active;
+  if (wind) {
+    this._windWaves._update(frameState, 1, historyOnly, wind);
+  }
+  if (current) {
+    this._river._waves._update(
+      frameState,
+      Math.sqrt(12 / this._river.currentRippleLength),
+      historyOnly,
+      current,
+    );
   }
 };
 
