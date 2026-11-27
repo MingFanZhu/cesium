@@ -377,14 +377,20 @@ SceneGISPlanarQuadtree.prototype.setHeightRange = function (
 };
 
 SceneGISPlanarQuadtree.prototype.trim = function (tileCacheSize) {
+  if (this._tiles.size <= tileCacheSize) {
+    return;
+  }
   const candidates = [];
   for (const tile of this._tiles.values()) {
     if (!this._protectedKeys.has(tile.key)) {
       candidates.push(tile);
     }
   }
+  const removeCount = candidates.length - tileCacheSize;
+  if (removeCount <= 0) {
+    return;
+  }
   candidates.sort(compareEvictionCandidates);
-  const removeCount = Math.max(0, candidates.length - tileCacheSize);
   for (let i = 0; i < removeCount; ++i) {
     const tile = candidates[i];
     this._tiles.delete(tile.key);

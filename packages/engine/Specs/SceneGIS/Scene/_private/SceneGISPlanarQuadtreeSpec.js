@@ -149,6 +149,15 @@ describe("SceneGIS/Scene/SceneGISPlanarQuadtree", function () {
     quadtree.destroy();
   });
 
+  it("skips eviction traversal while all resident tiles fit the cache", function () {
+    const quadtree = createQuadtree();
+    const resident = quadtree.getOrCreateTile(0, 0, 0);
+    const visit = spyOn(quadtree._tiles, "values").and.callThrough();
+    quadtree.trim(1);
+    expect(visit).not.toHaveBeenCalled();
+    expect(quadtree.getTile(0, 0, 0)).toBe(resident);
+  });
+
   it("uses the northwest child order and has no ancestor overlap", function () {
     const quadtree = createQuadtree();
     const frameState = createFrameState({ position: new Cartesian3(0, 0, 0) });
