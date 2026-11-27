@@ -3,7 +3,7 @@
 - 类型与状态　跨扩展代码审阅计划，七轮已完成。作者角色为架构评审，2026-11-27 创建，2026-11-28 汇总。
 - 目标版本　`feature/scenegis-test-layout@e59d9b8a3a`，官方基线为 Cesium 1.144 的 `6d5d8b1f07`。
 - 归档位置　[Rendering Quality 总体计划](2026-09-18-rendering-quality-extension.md)。本次交付为审阅记录，后续实现由负责人讨论决定。
-- 审阅结果　[综合审阅、分轮证据与待讨论事项](../reviews/2026-11-27-webgl2-audit.md)。发现项未进入实现。
+- 审阅结果　[综合审阅、分轮证据与待讨论事项](../reviews/2026-11-27-webgl2-audit.md)。后续处置记录见[已完成的修复清单](2026-11-28-webgl2-remediation.md)。
 - 范围依据　[上游基线](../../../.scenegis/upstream-base.json)、[SGP 清单](../../../.scenegis/upstream-patches.json)、[SceneGIS 架构](../../../Documentation/SceneGIS/Architecture.md)及 [AgentDocs 扩展目录](../../README.md)。
 
 ## 目标与证据

@@ -10,8 +10,8 @@
 | Status                 | `active`                                                                                     |
 | Planning model         | `extension`                                                                                  |
 | Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)                                   |
-| Current phase          | WebGL2 审阅问题修复，当前轮次见清单                                                          |
-| Active phase plan      | [修复清单与逐轮计划](plans/2026-11-28-webgl2-remediation.md)                                 |
+| Current phase          | WebGL2 综合审阅的 11 项修复已完成                                                            |
+| Active phase plan      | 无。[已完成的 WebGL2 修复清单](plans/2026-11-28-webgl2-remediation.md)                       |
 | Active standalone plan | None; [completed twilight sky reflections fix](plans/2026-11-24-twilight-sky-reflections.md) |
 | Architecture contact   | Current task                                                                                 |
 | Execution contact      | Current task                                                                                 |
@@ -37,7 +37,7 @@
 
 ## Current handoff
 
-2026-11-28 开始按[WebGL2 审阅问题与修复清单](plans/2026-11-28-webgl2-remediation.md)分轮修复。清单记录当前阶段、验收条件及结果。
+2026-11-28 完成跨扩展 WebGL2 审阅的 11 项修复。各轮验收条件、实机结果、独立提交及两项条件性候选见[问题清单与检查点](plans/2026-11-28-webgl2-remediation.md)。
 
 2026-11-28 完成跨 31 个扩展的 WebGL2 审阅。半透明 Planar 地形在 16 个片元纹理单元的设备上可触发链接失败，另有水面、SSR、局部灯、矢量瓦片与流体的资源开销实测。覆盖范围、源码入口、复现条件与待讨论事项见[分轮计划](plans/2026-11-27-webgl2-audit.md)和[综合评审](reviews/2026-11-27-webgl2-audit.md)。本次交付为审阅文档。
 

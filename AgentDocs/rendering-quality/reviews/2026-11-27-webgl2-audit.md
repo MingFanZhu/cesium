@@ -1,6 +1,6 @@
 # SceneGIS WebGL2 扩展综合审阅
 
-2026-11-28 项目负责人已授权分轮修复。以下为审阅基线，各项最新处置与验证见[问题清单](../plans/2026-11-28-webgl2-remediation.md)。
+2026-11-28 分轮修复已完成。以下记录保留审阅时的实现与实测数据，11 项修复和两项条件性候选见[问题清单与实机复核](../plans/2026-11-28-webgl2-remediation.md)。
 
 - 类型与状态　跨扩展代码审阅。七轮排查已完成，发现项保持 open，待项目负责人讨论。
 - 作者与日期　架构评审，2026-11-27 创建，2026-11-28 汇总。审阅目标为 `feature/scenegis-test-layout@e59d9b8a3a` 的 SceneGIS 增量。
@@ -117,4 +117,4 @@ S3M 通过有界缓存、异步任务与原生 Model 进入绘制。分段高斯
 
 覆盖核对结果为 31/31 个扩展、62/62 个 active SGP。上游补丁审计通过，核对到 91 个已登记上游路径，本次交付涉及上游路径和生成文件均为 0。高斯分段覆盖与页所有权两个现有 Node 测试文件运行 32 项通过。全量 AgentDocs Markdownlint 通过，全量 Prettier 报出 697 个本次改动以外的既有文件。 [分轮接缝索引](../plans/2026-11-27-webgl2-audit.md#上游接缝索引)、[补丁审计](../../../scripts/scenegis/audit-upstream-patches.mjs)、[高斯覆盖测试](../../../Tools/GaussianSplatTiler/test/runtime/segmentedActiveCut.test.js)、[页所有权测试](../../../Tools/GaussianSplatTiler/test/runtime/segmentedAssetPageOwnership.test.js)。
 
-建议负责人先确定纹理超限时要求等价分批、预检拒绝和允许牺牲画质各自适用的产品条件。随后可独立讨论三个验收边界清楚的变更：水面无人消费的颜色复制、无清漆 SSR 资源布局、空飞沫池的步进。灯光上传与矢量覆盖适合在持续渲染的大场景上再按 CPU/GPU 帧时排序。所有发现均保留为 open，负责人选定范围后可由对应维护者制定实现与验证计划。
+建议负责人先确定纹理超限时要求等价分批、预检拒绝和允许牺牲画质各自适用的产品条件。随后可独立讨论三个验收边界清楚的变更：水面无人消费的颜色复制、无清漆 SSR 资源布局、空飞沫池的步进。灯光上传与矢量覆盖适合在持续渲染的大场景上再按 CPU/GPU 帧时排序。本段为首次审阅时的讨论建议。最新处置见[修复清单](../plans/2026-11-28-webgl2-remediation.md)。

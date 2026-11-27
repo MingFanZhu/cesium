@@ -1,6 +1,6 @@
 # WebGL2 审阅问题与修复清单
 
-- 类型与状态　跨扩展维护清单，进行中。架构与执行，2026-11-28。
+- 类型与状态　跨扩展维护清单，已完成。架构与执行，2026-11-28。
 - 总体计划　[渲染质量路线](2026-09-18-rendering-quality-extension.md)。来源为[七轮综合审阅](../reviews/2026-11-27-webgl2-audit.md)，版本基点为 `e59d9b8a3a`。
 - 负责人　地形、延迟管线、水体、反射、矢量、流体和 Planar 维护者负责对应实现，架构评审核对验收结果。每轮在本地留独立提交。
 
@@ -16,17 +16,17 @@
 | 8    | 环境三个阶段重复准备参考系                             | 同一组世界、时间和视图输入复用稳定结果，仍支持视图切换和投影抖动         | 已修复 |
 | 9    | Core 几何反向依赖 Scene，World 与 Camera 互引          | 清除这四条反向依赖和一组循环，顶点格式、拾取、相机计算与类型约束通过回归 | 已修复 |
 | 10   | 地形缓存未超限即排序                                   | 预算内跳过无用遍历或排序，超限时保留驱逐顺序和祖先保护                   | 已修复 |
-| 11   | 体素实例按 mesh 重复制同一输入                         | 同一任务按唯一数组快照、每实例单独变换，保留调用方所有权和原预算         | 已修复 |
+| 11   | 体素实例按 mesh 重复复制同一输入                       | 同一任务按唯一数组快照、每实例单独变换，保留调用方所有权和原预算         | 已修复 |
 
-额外跟进包括地形缓存未超限时的排序、实例化体素输入的重复拷贝，以及 Hi-Z 六级采样、静态观察者深度这两项有条件的复用。以能否证明冗余、能否保持现有语义和实际收益决定处置；原始证据和限制保留在综合审阅中。
+11 项已确认问题均已修复。Hi-Z 附件合并和观察者深度的跨帧复用属于有条件的候选，处置和重新评估条件见文末。
 
-阶段只在开始时细化。按渲染临界行为、按需 GPU 资源、静态输入与模拟、帧准备和分层依次处理。所需兼容策略采用项目已有契约；需要调整画质的情形另行形成产品决策。
+各轮沿用现有画面与所有权契约，以真实输入决定资源预算、重用和失效。
 
 ## 阶段记录
 
 ### 第一轮　容量与诊断
 
-状态为进行中，执行和评审由地形及延迟维护者负责。依据 [Planar 影像合成 ADR](../../../Documentation/SceneGIS/Decisions/ADR-0005-planar-imagery-runtime-and-composition.md)、[延迟管线 ADR](../../../Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md)及 [Filament 的材质份额](https://google.github.io/filament/main/materials.html#samplerusageinmaterials)。Planar 已约定每个瓦片单次合成，超限在请求与 GPU 分配前拒绝。只为真正接收局部灯的透明变体预留灯表，验证有灯、无灯、少一层及不透明的边界。对 SSR 共享 MRT 仅在两组输出无法分别容纳时给出包含所需数量和容量的诊断，保留已有等价拆绘。
+地形及延迟维护者负责本项执行和评审。依据 [Planar 影像合成 ADR](../../../Documentation/SceneGIS/Decisions/ADR-0005-planar-imagery-runtime-and-composition.md)、[延迟管线 ADR](../../../Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md)及 [Filament 的材质份额](https://google.github.io/filament/main/materials.html#samplerusageinmaterials)。Planar 已约定每个瓦片单次合成，超限在请求与 GPU 分配前拒绝。只为真正接收局部灯的透明变体预留灯表，验证有灯、无灯、少一层及不透明的边界。对 SSR 共享 MRT 仅在两组输出无法分别容纳时给出包含所需数量和容量的诊断，保留已有等价拆绘。
 
 第一轮评审已完成。按实际透明且受光的地形变体计入局部灯，`maximumTextureImageUnits` 错误列出各输入和总额。MRT 报告合并、拆分与两项设备容量。Chrome 158 实际 WebGL 运行 DeferredPlanar 和清漆限额共 9 项通过，覆盖满额无灯、有灯少一层、不受光、不透明和既有阴影/透明画面。改动均为自有文件，无 SGP。
 
@@ -89,3 +89,44 @@
 每次 Worker 任务内按相同 typed array 对象复用位置和索引副本，独立复制实例变换，继续按实例核算三角形和输入预算。验证不同偏移的子视图、输入所有权和实际 Worker 结果。[体素化契约](../../../Documentation/SceneGIS/Decisions/ADR-0198-static-mesh-voxelization.md)
 
 第十一轮评审已完成。同一几何的多个实例只传一份位置和索引，各实例保留独立变换；不同偏移的索引视图仍分别快照。三实例夹具由 6 份传输缓冲降为 3 份，调用方在提交后更改原数组仍能得到正确的独立占据格。31 项 Worker、原生 3D Tiles、i3dm、Draco、生命周期和预算测试通过。无上游改动。
+
+## 实机复核
+
+在与审阅基线相同的 RTX 3060 Ti、Chrome 158、ANGLE D3D11、800×600 场景重新采样。顶点、片元与合并纹理单元上限为 16、16、32，两项 MRT 上限均为 8。
+
+| 采样路径                                          | 审阅基线                                       | 修复后                                                      |
+| ------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| 屏外 128 分辨率风浪，开启白沫                     | 每帧 48 次模拟 draw、6 次 mipmap、1 次颜色复制 | 32 次模拟 draw、4 次 mipmap、0 次颜色复制                   |
+| 同场景关闭白沫后的稳态                            | 每个时刻合成三个频带                           | 0 次模拟 draw 和 mipmap                                     |
+| 同一屏外样本风浪更新，25 帧 GPU 计时              | 中位 0.258 ms                                  | 中位 0.170 ms，四分位区间 0.168–0.172 ms，disjoint 为 false |
+| 无清漆 SSR 跟踪、时域、重建，链接程序活跃 sampler | 10、9、6                                       | 9、6、4，清漆场景仍为 10、9、6                              |
+| 已加载的静止局部灯表                              | 每帧 3 次上传，共 28 KiB                       | 0 次上传                                                    |
+
+扩展材质场景的基础几何仍提交 8 次，启用分类后额外材质提交 6 次，照明提交均为 14 次，SSR 几何重捕获为 0。入镜水面仍能借用 SSR 的颜色，离开后保留地形绘制并停止水面复制。上述实机样本 GL 错误均为 0。风浪结果对应这个 pass 的 GPU 耗时。移动端帧时、物理 4 MRT 设备和驱动实际显存峰值仍待目标设备测量。
+
+## 有条件的优化候选
+
+- **六级 Hi-Z 采用现有布局。** 各级使用最小有效深度归约，保留奇数尺寸的边缘。采用 mip 链需要验证相邻级的读写反馈、尺寸和无命中行为。目前无清漆追踪只使用 9 个 sampler。重开条件是实际材质排列受到 sampler 预算限制，或在目标设备上能证明替代归约降低耗时且保持命中结果。责任方为反射维护者。[SSR ADR](../../../Documentation/SceneGIS/Decisions/ADR-0097-hierarchical-screen-space-reflections.md)、[AMD SSSR 的层级深度](https://gpuopen.com/manuals/fidelityfx_sdk/techniques/stochastic-screen-space-reflections/)
+- **观察者深度继续按分析视图更新。** 它使用自己的瓦片选择，还受异步内容就绪、遮挡物变换、裁剪与材质丢弃影响。当前接口没有覆盖这些变化的内容版本。将来若引入显式静态场景或内容失效契约，可对照独立视点和动态遮挡物测试跨帧复用。责任方为可视域维护者。[观察者 ADR](../../../Documentation/SceneGIS/Decisions/ADR-0176-observer-viewshed.md)、[three.js 静态阴影的显式更新](https://threejs.org/docs/pages/LightShadow.html#needsUpdate)
+
+## 本地检查点
+
+分支为 `feature/webgl2-audit-fixes`，清单基点为 `6021e71052`。每轮包含对应实现、回归与阶段记录。
+
+| 清单项 | 提交         | 代表性验证入口                                                                                                         |
+| ------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 1      | `efe213ee58` | [Planar 预算与真实材质](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredPlanarSpec.js)                   |
+| 2      | `652d0747ab` | [水面与波场消费者](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISWaterSurfaceSpec.js)                          |
+| 3      | `f4684b4b0c` | [SSR 清漆切换与历史](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISScreenSpaceReflectionsSpec.js)              |
+| 4      | `7082f784b5` | [瓦片灯光和实际纹理上传](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISLightTilesSpec.js)                      |
+| 5      | `a4ec749a8b` | [矢量覆盖与拾取](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISVectorTileLayerSpec.js)                         |
+| 6      | `74d7259069` | [飞沫寿命与步进](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISFluidSolverSpec.js)                             |
+| 7      | `93a682621c` | [共享视图布局与单次几何提交](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISScreenSpaceIndirectLightingSpec.js) |
+| 8      | `adbc7595cf` | [地平线、天文时间和视图抖动](../../../packages/engine/Specs/SceneGIS/Scene/SceneGISEnvironmentEffectsSpec.js)          |
+| 9      | `894f3187a3` | [Planar 相机与拾取](../../../packages/engine/Specs/SceneGIS/Scene/_private/SceneGISPlanarCameraSpec.js)                |
+| 10     | `d17c7be6a6` | [四叉树保护与驱逐](../../../packages/engine/Specs/SceneGIS/Scene/_private/SceneGISPlanarQuadtreeSpec.js)               |
+| 11     | `f2600f1207` | [体素化、实例变换与独立快照](../../../packages/engine/Specs/SceneGIS/Core/SceneGISVoxelizerSpec.js)                    |
+
+与 Cesium 1.144 官方基线核对，改动的 upstream-owned 文件为 0，新增或变更的 SGP 为 0，提交的生成物为 0。
+
+上游补丁审计通过，核对了 91 个登记路径。本次改动的 5 份文档均通过 Prettier，全量 AgentDocs 通过 Markdownlint；全量 Prettier 报告的 696 个文件均在本次改动之外。清单内 19 个本地链接均可解析。各轮执行相关 Jasmine 用例，提交时运行相应的 ESLint 和 TypeScript 检查。
