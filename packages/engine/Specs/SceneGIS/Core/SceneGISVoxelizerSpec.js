@@ -3,6 +3,7 @@ import {
   Matrix4,
   RuntimeError,
   SceneGISVoxelizer,
+  TaskProcessor,
   Transforms,
 } from "../../../index.js";
 
@@ -80,6 +81,37 @@ describe("SceneGIS/Core/SceneGISVoxelizer", function () {
     voxelizer.destroy();
     expect(voxelizer.isDestroyed()).toBe(true);
     expect(result.data.byteLength).toBe(512);
+  });
+
+  it("transfers one snapshot per shared view while preserving instance transforms and input budgets", async function () {
+    create();
+    const mesh = box();
+    const moved = {
+      ...mesh,
+      modelMatrix: Matrix4.fromTranslation(new Cartesian3(1, 0, 0)),
+    };
+    const partial = { ...mesh, indices: mesh.indices.subarray(3) };
+    const dispatch = spyOn(
+      TaskProcessor.prototype,
+      "scheduleTask",
+    ).and.callThrough();
+    const pending = voxelizer.voxelize([mesh, moved, partial]);
+    const [{ meshes }, transfer] = dispatch.calls.mostRecent().args;
+    expect(transfer.length).toBe(3);
+    expect(new Set(transfer).size).toBe(3);
+    expect(meshes[1].positions).toBe(meshes[0].positions);
+    expect(meshes[1].indices).toBe(meshes[0].indices);
+    expect(meshes[2].indices).not.toBe(meshes[0].indices);
+    expect(meshes[1].modelMatrix).not.toBe(moved.modelMatrix);
+    expect(meshes[1].modelMatrix).toEqual(moved.modelMatrix);
+    mesh.positions.fill(NaN);
+    const result = await pending;
+    expect(result.data[7 + 8 * (3 + 8 * 3)]).toBe(1);
+    expect(result.statistics.inputBytes).toBe(
+      3 * mesh.positions.byteLength +
+        2 * mesh.indices.byteLength +
+        partial.indices.byteLength,
+    );
   });
 
   it("does not fill open boxes or use the domain boundary to cap clipped geometry", async function () {

@@ -250,19 +250,21 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     }
   }
   const transfer = [];
-  const snapshots = meshes.map((mesh) => {
-    const positions = mesh.positions.slice();
-    const indices = mesh.indices?.slice();
-    transfer.push(positions.buffer);
-    if (indices) {
-      transfer.push(indices.buffer);
+  const copies = new Map();
+  function snapshot(view) {
+    let copy = copies.get(view);
+    if (!copy) {
+      copy = view.slice();
+      copies.set(view, copy);
+      transfer.push(copy.buffer);
     }
-    return {
-      positions,
-      indices,
-      modelMatrix: Matrix4.clone(mesh.modelMatrix ?? Matrix4.IDENTITY),
-    };
-  });
+    return copy;
+  }
+  const snapshots = meshes.map((mesh) => ({
+    positions: snapshot(mesh.positions),
+    indices: mesh.indices && snapshot(mesh.indices),
+    modelMatrix: Matrix4.clone(mesh.modelMatrix ?? Matrix4.IDENTITY),
+  }));
   this._processor ??= new TaskProcessor("SceneGISVoxelizeWorker", 1);
   let resolveJob;
   let rejectJob;
