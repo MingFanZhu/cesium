@@ -1,4 +1,5 @@
 import {
+  _SceneGISVectorTileRenderCover as renderCover,
   Cartesian2,
   Cartesian3,
   Color,
@@ -130,6 +131,20 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
   function polygon() {
     return feature(3, [[1888, 1888, 2208, 1888, 2208, 2208, 1888, 2208]]);
   }
+
+  it("retains the published render cover across stable frames and restores it after hiding", async function () {
+    spyOn(source, "requestTile").and.resolveTo(data([polygon()]));
+    const layer = add([definition("fill", { "fill-color": "red" })]);
+    await loaded(layer);
+    const select = spyOn(renderCover, "select").and.callThrough();
+    expect(read().color[0]).toBeGreaterThan(200);
+    expect(select).not.toHaveBeenCalled();
+    layer.show = false;
+    scene.renderForSpecs();
+    layer.show = true;
+    expect(read().color[0]).toBeGreaterThan(200);
+    expect(select).toHaveBeenCalledTimes(1);
+  });
 
   it("submits and picks omitted zoom bounds across zero and twenty-four while retaining explicit ranges and cached batches", async function () {
     spyOn(source, "requestTile").and.resolveTo(
@@ -1002,9 +1017,15 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     const vertexArray = resources._vertexArrays[0];
     const shader = resources._shaderProgram;
     const uploads = layer.statistics.uploads;
-    read();
+    expect(read().pick.id.featureId).toBe("7");
     const command = batch.renderCommands[0];
-    const pickCommand = command.derivedCommands.picking.pickCommand;
+    function currentPickCommand() {
+      const source = scene.frameState.useLogDepth
+        ? command.derivedCommands.logDepth.command
+        : command;
+      return source.derivedCommands.picking.pickCommand;
+    }
+    const pickCommand = currentPickCommand();
     expect(command.pickId).toBe("v_pickColor");
     expect(pickCommand.vertexArray).toBe(vertexArray);
     expect(pickCommand.uniformMap).toBe(command.uniformMap);
@@ -1021,7 +1042,7 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     expect(resources._vertexArrays[0]).toBe(vertexArray);
     expect(resources._shaderProgram).toBe(shader);
     expect(batch.renderCommands[0]).toBe(command);
-    expect(command.derivedCommands.picking.pickCommand).toBe(pickCommand);
+    expect(currentPickCommand()).toBe(pickCommand);
     expect(layer.statistics.uploads).toBe(uploads);
     expect(request.calls.count()).toBe(1);
     scene.primitives.remove(layer);

@@ -128,6 +128,7 @@ function prepareSources(tilingScheme, style, overrides) {
       visible: [],
       records: [],
       render: new Map(),
+      renderDirty: false,
     });
   }
   return result;
@@ -552,6 +553,7 @@ function createBatches(layer, state, entry, frameState, budget) {
   }
   entry.symbolSignatures = work.symbolSignatures;
   entry.state = "ready";
+  state.renderDirty ||= entry.signature === undefined;
   entry.signature = work.signature;
   entry.work = undefined;
   layer._uploads++;
@@ -608,6 +610,9 @@ function updateBackgrounds(layer, zoom, frameState) {
 }
 
 function selectRender(state) {
+  if (!state.renderDirty) {
+    return;
+  }
   state.render.clear();
   const regions = renderCover.select(
     state.visible,
@@ -621,6 +626,7 @@ function selectRender(state) {
     }
     bounds.push(region.bounds);
   }
+  state.renderDirty = false;
 }
 
 function updateEntry(
@@ -689,8 +695,9 @@ function updateSources(layer, zoom, frameState) {
               layer._ground ? layer._groundHeights : undefined,
             );
     const protectedKeys = new Set();
-    state.visible.length = 0;
-    for (const tile of desired) {
+    state.renderDirty ||= desired.length !== state.visible.length;
+    for (let i = 0; i < desired.length; i++) {
+      const tile = desired[i];
       protectedKeys.add(tile.key);
       let entry = state.entries.get(tile.key);
       if (entry === undefined) {
@@ -705,8 +712,10 @@ function updateSources(layer, zoom, frameState) {
         state.entries.set(tile.key, entry);
       }
       entry.lastUsed = frameState.frameNumber;
-      state.visible.push(entry);
+      state.renderDirty ||= state.visible[i] !== entry;
+      state.visible[i] = entry;
     }
+    state.visible.length = desired.length;
     selectRender(state);
     let spareSlots = layer._tileCacheSize - state.visible.length;
     for (const entry of state.render.keys()) {
@@ -728,15 +737,15 @@ function updateSources(layer, zoom, frameState) {
         candidates.push(entry);
       }
     }
-    candidates.sort((a, b) => a.lastUsed - b.lastUsed);
-    for (const entry of candidates) {
-      if (state.entries.size <= layer._tileCacheSize) {
-        break;
+    const excess = state.entries.size - layer._tileCacheSize;
+    if (excess > 0) {
+      candidates.sort((a, b) => a.lastUsed - b.lastUsed);
+      for (const entry of candidates.slice(0, excess)) {
+        state.renderDirty ||= state.render.has(entry);
+        release(layer, entry);
+        state.entries.delete(entry.key);
       }
-      release(layer, entry);
-      state.entries.delete(entry.key);
     }
-    selectRender(state);
     if (desired.length > 0 && state.source.credit !== undefined) {
       frameState.creditDisplay.addCreditToNextFrame(state.source.credit);
     }
@@ -1239,6 +1248,7 @@ SceneGISVectorTileLayer.prototype.update = function (frameState) {
       }
       for (const state of this._sources.values()) {
         state.render.clear();
+        state.renderDirty = true;
         for (const entry of state.entries.values()) {
           discardPreparation(entry);
           for (const batches of entry.batches.values()) {
