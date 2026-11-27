@@ -1,8 +1,10 @@
 uniform sampler2D u_base;
+#ifdef SCENEGIS_SSR_COAT_TARGETS
 uniform sampler2D u_coat;
+layout(location = 1) out vec4 sceneGISSSRCoat;
+#endif
 uniform sampler2D u_metadata;
 uniform float u_maximumRoughness;
-layout(location = 1) out vec4 sceneGISSSRCoat;
 
 vec4 sceneGISSSRReconstruct(sampler2D radiance, sampler2D rays, vec3 position)
 {
@@ -43,9 +45,13 @@ void main()
 {
     float depth = texelFetch(u_depth, ivec2(gl_FragCoord.xy), 0).r;
     out_FragColor = vec4(0.0);
+    #ifdef SCENEGIS_SSR_COAT_TARGETS
     sceneGISSSRCoat = vec4(0.0);
+    #endif
     if (depth <= 0.0) { return; }
     vec3 position = sceneGISSSRPosition(gl_FragCoord.xy, depth);
     out_FragColor = sceneGISSSRReconstruct(u_base, u_baseRay, position);
+    #ifdef SCENEGIS_SSR_COAT_TARGETS
     sceneGISSSRCoat = sceneGISSSRReconstruct(u_coat, u_coatRay, position);
+    #endif
 }

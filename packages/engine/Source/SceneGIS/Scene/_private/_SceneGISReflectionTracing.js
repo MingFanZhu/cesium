@@ -22,14 +22,13 @@ const mipSampler = new Sampler({
   magnificationFilter: TextureMagnificationFilter.LINEAR,
 });
 
-function target(context, width, height) {
+function target(context, width, height, coat) {
+  const formats = coat
+    ? [PixelDatatype.HALF_FLOAT, PixelDatatype.HALF_FLOAT, PixelDatatype.FLOAT]
+    : [PixelDatatype.HALF_FLOAT, PixelDatatype.FLOAT];
   return new Framebuffer({
     context,
-    colorTextures: [
-      PixelDatatype.HALF_FLOAT,
-      PixelDatatype.HALF_FLOAT,
-      PixelDatatype.FLOAT,
-    ].map(
+    colorTextures: formats.map(
       (pixelDatatype) =>
         new Texture({
           context,
@@ -71,6 +70,7 @@ const SceneGISReflectionTracing = {
             }),
         ),
         history: [],
+        variants: [],
         index: 0,
         valid: false,
         projection: new Matrix4(),
@@ -79,6 +79,16 @@ const SceneGISReflectionTracing = {
         previousView: new Matrix4(),
         previousFromCurrent: new Matrix4(),
       };
+      t.reduce = context.createViewportQuadCommand(reduce, {
+        owner: effect,
+        uniformMap: { u_source: () => t.reduceSource },
+      });
+    }
+    const variant = Number(s.coat);
+    const changed = t.coat !== s.coat;
+    if (!t.variants[variant]) {
+      const defines = s.coat ? ["SCENEGIS_SSR_COAT_TARGETS"] : [];
+      const metadata = s.coat ? 2 : 1;
       const shared = {
         u_depth: () => s.depth.getColorTexture(),
         u_baseRay: () => s.raw.getColorTexture(1),
@@ -89,12 +99,8 @@ const SceneGISReflectionTracing = {
       t.levels.forEach((buffer, i) => {
         levels[`u_level${i + 1}`] = () => buffer.getColorTexture();
       });
-      t.reduce = context.createViewportQuadCommand(reduce, {
-        owner: effect,
-        uniformMap: { u_source: () => t.reduceSource },
-      });
-      t.trace = context.createViewportQuadCommand(
-        new ShaderSource({ sources: [common, hierarchy, trace] }),
+      const traceCommand = context.createViewportQuadCommand(
+        new ShaderSource({ defines, sources: [common, hierarchy, trace] }),
         {
           owner: effect,
           uniformMap: {
@@ -109,18 +115,19 @@ const SceneGISReflectionTracing = {
           },
         },
       );
-      t.temporal = context.createViewportQuadCommand(
-        new ShaderSource({ sources: [common, temporal] }),
+      const temporalCommand = context.createViewportQuadCommand(
+        new ShaderSource({ defines, sources: [common, temporal] }),
         {
           owner: effect,
           uniformMap: {
             ...shared,
             u_base: () => t.raw.getColorTexture(0),
             u_coat: () => t.raw.getColorTexture(1),
-            u_metadata: () => t.raw.getColorTexture(2),
+            u_metadata: () => t.raw.getColorTexture(metadata),
             u_historyBase: () => t.history[1 - t.index].getColorTexture(0),
             u_historyCoat: () => t.history[1 - t.index].getColorTexture(1),
-            u_historyGeometry: () => t.history[1 - t.index].getColorTexture(2),
+            u_historyGeometry: () =>
+              t.history[1 - t.index].getColorTexture(metadata),
             u_previousProjection: () => t.previousProjection,
             u_previousInverseProjection: () => t.previousInverseProjection,
             u_previousFromCurrent: () => t.previousFromCurrent,
@@ -128,26 +135,36 @@ const SceneGISReflectionTracing = {
           },
         },
       );
-      t.reconstruct = context.createViewportQuadCommand(
-        new ShaderSource({ sources: [common, reconstruct] }),
+      const reconstructCommand = context.createViewportQuadCommand(
+        new ShaderSource({ defines, sources: [common, reconstruct] }),
         {
           owner: effect,
           uniformMap: {
             ...shared,
             u_base: () => t.filtered.getColorTexture(0),
             u_coat: () => t.filtered.getColorTexture(1),
-            u_metadata: () => t.raw.getColorTexture(2),
+            u_metadata: () => t.raw.getColorTexture(metadata),
             u_maximumRoughness: () => effect.maximumRoughness,
           },
         },
       );
+      t.variants[variant] = {
+        trace: traceCommand,
+        temporal: temporalCommand,
+        reconstruct: reconstructCommand,
+      };
+    }
+    if (changed) {
+      t.coat = s.coat;
+      Object.assign(t, t.variants[variant]);
     }
     const width = context.drawingBufferWidth;
     const height = context.drawingBufferHeight;
     if (
       t.width !== width ||
       t.height !== height ||
-      t.scale !== effect.resolutionScale
+      t.scale !== effect.resolutionScale ||
+      changed
     ) {
       releaseTargets(t);
       t.width = width;
@@ -155,7 +172,7 @@ const SceneGISReflectionTracing = {
       t.scale = effect.resolutionScale;
       t.traceWidth = Math.ceil(width * t.scale);
       t.traceHeight = Math.ceil(height * t.scale);
-      t.raw = target(context, t.traceWidth, t.traceHeight);
+      t.raw = target(context, t.traceWidth, t.traceHeight, s.coat);
       t.trace.renderState = t.temporal.renderState = viewport(
         t.traceWidth,
         t.traceHeight,
@@ -171,8 +188,8 @@ const SceneGISReflectionTracing = {
     }
     if (effect.temporalFiltering && t.history.length === 0) {
       t.history = [
-        target(context, t.traceWidth, t.traceHeight),
-        target(context, t.traceWidth, t.traceHeight),
+        target(context, t.traceWidth, t.traceHeight, s.coat),
+        target(context, t.traceWidth, t.traceHeight, s.coat),
       ];
       t.valid = false;
     }
@@ -231,9 +248,12 @@ const SceneGISReflectionTracing = {
     }
     releaseTargets(t);
     t.levels.forEach((buffer) => buffer.destroy());
-    for (const command of [t.reduce, t.trace, t.temporal, t.reconstruct]) {
-      command.shaderProgram.destroy();
-    }
+    t.reduce.shaderProgram.destroy();
+    t.variants.forEach((commands) => {
+      for (const command of Object.values(commands)) {
+        command.shaderProgram.destroy();
+      }
+    });
     s.tracing = undefined;
   },
 };

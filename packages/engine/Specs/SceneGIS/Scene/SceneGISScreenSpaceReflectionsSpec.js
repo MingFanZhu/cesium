@@ -299,6 +299,34 @@ describe("SceneGIS/Scene/SceneGISScreenSpaceReflections", function () {
       ContextLimits._maximumDrawBuffers = previous;
     }
   });
+  it("removes unused clearcoat inputs and invalidates only layout-dependent histories", async function () {
+    setup();
+    const { floor } = await models(true);
+    const s = effect._state;
+    const t = s.tracing;
+    const level = t.levels[0].getColorTexture();
+    const oldHistory = t.history.slice();
+    const coatProgram = t.temporal.shaderProgram;
+    expect(coatProgram.allUniforms.u_historyCoat).toBeDefined();
+    floor.show = false;
+    render();
+    expect(s.raw.framebuffer.numberOfColorAttachments).toBe(2);
+    expect(s.result.framebuffer.numberOfColorAttachments).toBe(1);
+    expect(t.raw.numberOfColorAttachments).toBe(2);
+    expect(
+      t.history.every((buffer) => buffer.numberOfColorAttachments === 2),
+    ).toBeTrue();
+    expect(t.trace.shaderProgram.allUniforms.u_coatRay).toBeUndefined();
+    expect(t.temporal.shaderProgram.allUniforms.u_historyCoat).toBeUndefined();
+    expect(t.reconstruct.shaderProgram.allUniforms.u_coat).toBeUndefined();
+    expect(oldHistory.every((buffer) => buffer.isDestroyed())).toBeTrue();
+    floor.show = true;
+    render();
+    expect(s.raw.framebuffer.numberOfColorAttachments).toBe(3);
+    expect(t.raw.numberOfColorAttachments).toBe(3);
+    expect(t.temporal.shaderProgram).toBe(coatProgram);
+    expect(t.levels[0].getColorTexture()).toBe(level);
+  });
   [false, true].forEach(function (directional) {
     it(`captures independent clearcoat and custom material directions after native evaluation (directional=${directional})`, async function () {
       setup();

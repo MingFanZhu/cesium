@@ -1,5 +1,9 @@
+#ifdef SCENEGIS_SSR_COAT_TARGETS
 layout(location = 1) out vec4 sceneGISSSRCoat;
 layout(location = 2) out vec4 sceneGISSSRMetadata;
+#else
+layout(location = 1) out vec4 sceneGISSSRMetadata;
+#endif
 
 void main()
 {
@@ -17,10 +21,14 @@ void main()
         }
     }
     out_FragColor = vec4(0.0);
+    #ifdef SCENEGIS_SSR_COAT_TARGETS
     sceneGISSSRCoat = vec4(0.0);
+    #endif
     sceneGISSSRMetadata = vec4(0.0, 0.0, offset, 0.0);
     if (nearest == 1.0e30) { return; }
     vec3 position = sceneGISSSRPosition(vec2(pixel) + 0.5, nearest);
     out_FragColor = sceneGISSSRTrace(position, texelFetch(u_baseRay, pixel, 0), sceneGISSSRMetadata.x);
+    #ifdef SCENEGIS_SSR_COAT_TARGETS
     sceneGISSSRCoat = sceneGISSSRTrace(position, texelFetch(u_coatRay, pixel, 0), sceneGISSSRMetadata.y);
+    #endif
 }

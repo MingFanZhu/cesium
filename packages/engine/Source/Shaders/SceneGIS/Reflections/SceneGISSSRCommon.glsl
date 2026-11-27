@@ -1,6 +1,8 @@
 uniform sampler2D u_depth;
 uniform sampler2D u_baseRay;
+#ifdef SCENEGIS_SSR_COAT_TARGETS
 uniform sampler2D u_coatRay;
+#endif
 uniform int u_stride;
 
 vec3 sceneGISSSRPosition(vec2 pixel, float depth)

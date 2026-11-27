@@ -33,28 +33,34 @@ function eligible(command) {
   );
 }
 
-function allocate(effect, scene) {
+function allocate(effect, scene, coat) {
   let s = effect._state;
   const context = scene.context;
   if (!defined(s)) {
     s = effect._state = {
-      raw: new FramebufferManager({
-        colorAttachmentsLength: 3,
-        pixelDatatype: PixelDatatype.HALF_FLOAT,
-      }),
       depth: new FramebufferManager({
         pixelFormat: PixelFormat.RED,
         pixelDatatype: PixelDatatype.FLOAT,
-      }),
-      result: new FramebufferManager({
-        colorAttachmentsLength: 2,
-        pixelDatatype: PixelDatatype.HALF_FLOAT,
       }),
       clear: new ClearCommand({
         color: Color.TRANSPARENT,
       }),
       clearColor: new ClearCommand({ color: Color.TRANSPARENT }),
     };
+  }
+  if (s.coat !== coat) {
+    ReflectionMrt.destroy(s);
+    s.raw?.destroy();
+    s.result?.destroy();
+    s.coat = coat;
+    s.raw = new FramebufferManager({
+      colorAttachmentsLength: coat ? 3 : 2,
+      pixelDatatype: PixelDatatype.HALF_FLOAT,
+    });
+    s.result = new FramebufferManager({
+      colorAttachmentsLength: coat ? 2 : 1,
+      pixelDatatype: PixelDatatype.HALF_FLOAT,
+    });
   }
   for (const f of [s.raw, s.depth, s.result]) {
     f.update(context, context.drawingBufferWidth, context.drawingBufferHeight);
@@ -92,7 +98,11 @@ SceneGISScreenSpaceReflections.execute = function (scene, passState) {
   ) {
     return;
   }
-  const s = allocate(effect, scene);
+  const selected = ReflectionMrt.layout(scene, passState, eligible, true);
+  if (!selected) {
+    return;
+  }
+  const s = allocate(effect, scene, selected.coat);
   s.captureDraws = 0;
   s.mainDraws = 0;
   s.radianceTexture = s.raw.getColorTexture();
@@ -101,6 +111,8 @@ SceneGISScreenSpaceReflections.execute = function (scene, passState) {
     s,
     passState,
     eligible,
+    true,
+    selected,
   );
   const ao = scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
   ao.mainPass = s.main.ao;

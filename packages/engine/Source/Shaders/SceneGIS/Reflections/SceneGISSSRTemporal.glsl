@@ -1,17 +1,21 @@
 // Virtual-image reprojection follows AMD FidelityFX Reflection Denoiser v1.1.4.
 // Copyright (C) 2024 Advanced Micro Devices, Inc. MIT; see Assets/SceneGIS/Reflections.
 uniform sampler2D u_base;
-uniform sampler2D u_coat;
 uniform sampler2D u_metadata;
 uniform sampler2D u_historyBase;
-uniform sampler2D u_historyCoat;
 uniform sampler2D u_historyGeometry;
 uniform mat4 u_previousProjection;
 uniform mat4 u_previousInverseProjection;
 uniform mat4 u_previousFromCurrent;
 uniform bool u_valid;
+#ifdef SCENEGIS_SSR_COAT_TARGETS
+uniform sampler2D u_coat;
+uniform sampler2D u_historyCoat;
 layout(location = 1) out vec4 sceneGISSSRCoat;
 layout(location = 2) out vec4 sceneGISSSRGeometry;
+#else
+layout(location = 1) out vec4 sceneGISSSRGeometry;
+#endif
 
 vec3 sceneGISSSRCompress(vec3 color) { return color / (1.0 + max(color.r, max(color.g, color.b))); }
 vec3 sceneGISSSRExpand(vec3 color) { return color / max(0.001, 1.0 - max(color.r, max(color.g, color.b))); }
@@ -112,16 +116,21 @@ void main()
     ivec2 source = sceneGISSSRSourcePixel(pixel, metadata.z);
     float depth = texelFetch(u_depth, source, 0).r;
     out_FragColor = vec4(0.0);
+    #ifdef SCENEGIS_SSR_COAT_TARGETS
     sceneGISSSRCoat = vec4(0.0);
+    #endif
     sceneGISSSRGeometry = vec4(0.0);
     if (depth <= 0.0) { return; }
     vec3 position = sceneGISSSRPosition(vec2(source) + 0.5, depth);
     vec4 base = texelFetch(u_baseRay, source, 0);
-    vec4 coat = texelFetch(u_coatRay, source, 0);
     float baseNormal = dot(base.xyz, base.xyz) > 0.5 ? sceneGISSSRPackNormal(sceneGISSSRNormal(position, base.xyz)) : 0.0;
-    float coatNormal = dot(coat.xyz, coat.xyz) > 0.5 ? sceneGISSSRPackNormal(sceneGISSSRNormal(position, coat.xyz)) : 0.0;
-    float material = floor(base.w * 255.0 + 0.5) + floor(coat.w * 255.0 + 0.5) * 256.0;
-    sceneGISSSRGeometry = vec4(depth, baseNormal, coatNormal, material + metadata.z * 65536.0);
+    float material = floor(base.w * 255.0 + 0.5) + metadata.z * 65536.0;
+    sceneGISSSRGeometry = vec4(depth, baseNormal, 0.0, material);
     out_FragColor = sceneGISSSRTemporal(u_base, u_historyBase, false, position, base, metadata.x);
+    #ifdef SCENEGIS_SSR_COAT_TARGETS
+    vec4 coat = texelFetch(u_coatRay, source, 0);
+    sceneGISSSRGeometry.z = dot(coat.xyz, coat.xyz) > 0.5 ? sceneGISSSRPackNormal(sceneGISSSRNormal(position, coat.xyz)) : 0.0;
+    sceneGISSSRGeometry.w += floor(coat.w * 255.0 + 0.5) * 256.0;
     sceneGISSSRCoat = sceneGISSSRTemporal(u_coat, u_historyCoat, true, position, coat, metadata.y);
+    #endif
 }

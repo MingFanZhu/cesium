@@ -315,7 +315,8 @@ describe("SceneGIS/Scene/SceneGISScreenSpaceIndirectLighting", function () {
       sourceShader.setUniform("u_emission", new Cartesian3(0, 0, 0));
       render();
       expect(output().slice(0, 3)).toEqualEpsilon([0, 0, 0], 0.00001);
-      expect(effect._state.mainDraws).toBe(2);
+      expect(scene._sceneGISDeferred.drawCount).toBe(2);
+      expect(effect._state.mainDraws).toBe(1);
     });
   });
   it("reconstructs orthographic depth without changing camera state", async function () {
@@ -410,7 +411,8 @@ describe("SceneGIS/Scene/SceneGISScreenSpaceIndirectLighting", function () {
     render();
     expect(output()).toEqualEpsilon(first, 0.0001);
     expect(ssr._state.captureDraws).toBe(0);
-    expect(ssr._state.mainDraws).toBe(2);
+    expect(scene._sceneGISDeferred.drawCount).toBe(2);
+    expect(ssr._state.mainDraws).toBe(1);
     expect(ssr._state.main.framebuffer.numberOfColorAttachments).toBe(7);
   });
   it("preserves finite range and linear model styling and rejects MSAA", async function () {
@@ -516,6 +518,7 @@ describe("SceneGIS/Scene/SceneGISScreenSpaceIndirectLighting", function () {
       effect._state.main.radiance.getColorTexture(),
     );
     expect(frame.depthTexture).toBe(effect._state.depth.getColorTexture());
-    expect(effect._state.mainDraws).toBe(2);
+    expect(scene._sceneGISDeferred.drawCount).toBe(2);
+    expect(effect._state.mainDraws).toBe(1);
   });
 });
