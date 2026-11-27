@@ -86,7 +86,7 @@ void main() {
                 vec3 normal = impact / impulse;
                 outward = normalize(outward - normal * min(dot(outward, normal), 0.0) + normal);
             }
-            float life = mix(0.35, 0.9, fluidSprayRandom(seed));
+            float life = mix(0.35, SCENEGIS_SPRAY_MAXIMUM_LIFETIME, fluidSprayRandom(seed));
             p = vec4(clamp(source.xyz + outward * u_spacing * 0.7,
                 u_minimum + u_spacing * 0.1, u_maximum - u_spacing * 0.1), life);
             // Passive sub-grid detail; it never feeds energy or mass into PBF.

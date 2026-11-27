@@ -362,10 +362,33 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
     expect(frames.every((frame) => frame.isDestroyed())).toBeTrue();
   });
 
+  it("skips drained spray steps and keeps the random sequence on resumption", function () {
+    const config = options({ maximumParticles: 16, sprayIntensity: 4 });
+    solver = new Solver(context, config);
+    solver.step(0.1, 0, config);
+    const draw = spyOn(solver.sprayCommand, "execute").and.callThrough();
+    config.sprayIntensity = 0;
+    for (let i = 0; i < 12; i++) {
+      solver.step(0.1, 0, config);
+    }
+    expect(draw).toHaveBeenCalledTimes(9);
+    expect(solver.sprayTimeRemaining).toBe(0);
+    expect(solver.sprayStep).toBe(13);
+    config.sprayIntensity = 4;
+    solver.step(0.1, 0, config);
+    expect(draw).toHaveBeenCalledTimes(10);
+    expect(solver.sprayStep).toBe(14);
+    solver.reset();
+    config.sprayIntensity = 0;
+    draw.calls.reset();
+    solver.step(0.1, 0, config);
+    expect(draw).not.toHaveBeenCalled();
+  });
+
   it("advances spray ballistically, expires, absorbs at bounds and reabsorbs into dense liquid", function () {
     const config = options();
     solver = new Solver(context, config);
-    solver.initializeSpray();
+    solver.step(1 / 60, 0, { ...config, sprayIntensity: 1 });
     function setSpray(positions, velocities) {
       for (const [channel, values] of [
         [0, positions],

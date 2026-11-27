@@ -24,6 +24,8 @@ import finish from "../../../Shaders/SceneGIS/Fluid/SceneGISFluidFinish.js";
 import shape from "../../../Shaders/SceneGIS/Fluid/SceneGISFluidShape.js";
 import spray from "../../../Shaders/SceneGIS/Fluid/SceneGISFluidSpray.js";
 
+const maximumSprayLifetime = 0.9;
+
 function target(solver, width, height, count = 1) {
   const textures = [];
   try {
@@ -278,6 +280,7 @@ SceneGISFluidSolver.prototype.reset = function () {
     this.sprayIndex = 1 - this.sprayIndex;
     this.sprayReset = false;
   }
+  this.sprayTimeRemaining = 0;
 };
 
 SceneGISFluidSolver.prototype.buildNeighborhood = function (position) {
@@ -323,12 +326,19 @@ SceneGISFluidSolver.prototype.step = function (dt, births, parameters) {
   this.index = 1 - this.index;
   this.cursor = (this.cursor + births) % this.capacity;
   this.serial = (this.serial + births) % 16777216;
-  if (parameters.sprayIntensity > 0 || this.spray) {
+  const emittingSpray = parameters.sprayIntensity > 0;
+  if (emittingSpray || this.sprayTimeRemaining > 0) {
     this.initializeSpray();
     this.inputPosition = this.position;
     this.inputVelocity = this.velocity;
     draw(this, this.sprayCommand, this.spray[1 - this.sprayIndex]);
     this.sprayIndex = 1 - this.sprayIndex;
+    // Match the shader's float lifetime subtraction, including fractional steps.
+    this.sprayTimeRemaining = emittingSpray
+      ? Math.fround(maximumSprayLifetime)
+      : Math.max(0, Math.fround(this.sprayTimeRemaining - Math.fround(dt)));
+  }
+  if (this.spray) {
     this.sprayStep = (this.sprayStep + 1) % 16777216;
   }
 };
@@ -341,7 +351,9 @@ SceneGISFluidSolver.prototype.initializeSpray = function () {
     target(this, this.width, this.height, 2),
     target(this, this.width, this.height, 2),
   ];
-  this.sprayCommand = command(this, spray);
+  this.sprayCommand = command(this, spray, [
+    `SCENEGIS_SPRAY_MAXIMUM_LIFETIME ${maximumSprayLifetime}`,
+  ]);
   this.sprayReset = true;
   draw(this, this.sprayCommand, this.spray[1 - this.sprayIndex]);
   this.sprayIndex = 1 - this.sprayIndex;
