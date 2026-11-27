@@ -10,12 +10,12 @@
 | Status                 | `active`                                                                                     |
 | Planning model         | `extension`                                                                                  |
 | Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)                                   |
-| Current phase          | None; R38 completed                                                                          |
-| Active phase plan      | None; [completed R38](plans/2026-10-29-r38-water-boundary-bvh.md)                            |
+| Current phase          | WebGL2 审阅问题修复，当前轮次见清单                                                          |
+| Active phase plan      | [修复清单与逐轮计划](plans/2026-11-28-webgl2-remediation.md)                                 |
 | Active standalone plan | None; [completed twilight sky reflections fix](plans/2026-11-24-twilight-sky-reflections.md) |
 | Architecture contact   | Current task                                                                                 |
 | Execution contact      | Current task                                                                                 |
-| Last updated           | `2026-11-24`                                                                                 |
+| Last updated           | `2026-11-28`                                                                                 |
 
 ## Scope
 
@@ -36,6 +36,10 @@
 - R1 example: [级联阴影](../../Test/Planar/级联阴影.html).
 
 ## Current handoff
+
+2026-11-28 开始按[WebGL2 审阅问题与修复清单](plans/2026-11-28-webgl2-remediation.md)分轮修复。清单记录当前阶段、验收条件及结果。
+
+2026-11-28 完成跨 31 个扩展的 WebGL2 审阅。半透明 Planar 地形在 16 个片元纹理单元的设备上可触发链接失败，另有水面、SSR、局部灯、矢量瓦片与流体的资源开销实测。覆盖范围、源码入口、复现条件与待讨论事项见[分轮计划](plans/2026-11-27-webgl2-audit.md)和[综合评审](reviews/2026-11-27-webgl2-audit.md)。本次交付为审阅文档。
 
 2026-11-24：R3 镜面天空捕获与漫反射共用夜间补光强度，按物理亮度缺口平滑衔接。
 平面和球面天顶探针在黄昏保持深夜下限，开发版与发行版各 7 项严格 WebGL Specs 通过。
