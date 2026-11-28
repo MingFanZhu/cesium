@@ -340,6 +340,13 @@ vec4 sceneGISCloudVarianceClip(
 {
     vec4 mean = moment1 / sampleCount;
     vec4 sigma = sqrt(max(moment2 / sampleCount - mean * mean, vec4(0.0)));
+    #ifdef SCENEGIS_GLOBE
+    // A 2x2 phase observes only part of an edge. Allow validated history
+    // to span adjacent phases, still bounded by the visible neighborhood.
+    if (u_cloudTracePhased) {
+        sigma *= 1.75;
+    }
+    #endif
     // Clamp both endpoints to preserve an ordered finite interval after rounding.
     vec4 lower = clamp(mean - sigma, minimumColor, maximumColor);
     vec4 upper = clamp(mean + sigma, minimumColor, maximumColor);
@@ -508,6 +515,10 @@ void main()
             1.0);
     }
     vec4 colorSum = vec4(0.0);
+    #ifdef SCENEGIS_GLOBE
+    vec4 directOptical = vec4(0.0);
+    bool hasDirectObservation = false;
+    #endif
     vec4 distanceSum = vec4(0.0);
     float shadowLengthSum = 0.0;
     float shadowLengthWeightSum = 0.0;
@@ -573,7 +584,8 @@ void main()
                 }
                 #endif
                 if (!u_cloudTracePhased) {
-                    vec2 delta = vec2(x, y) - (fraction - vec2(0.5));
+                    // A full-resolution ray lies at its own texel center.
+                    vec2 delta = vec2(x, y);
                     weight = sceneGISCloudDeterministicExp2Negative(
                         dot(delta, delta) * spatialSharpness);
                 }
@@ -635,6 +647,12 @@ void main()
                     continue;
                 }
                 if (weight > 0.0) {
+                    #ifdef SCENEGIS_GLOBE
+                    if (u_cloudTracePhased && all(equal(sourcePixel, ivec2(gl_FragCoord.xy)))) {
+                        directOptical = colorSample;
+                        hasDirectObservation = true;
+                    }
+                    #endif
                     colorSum += colorSample * weight;
                     weightSum += weight;
                     if (sampleValid) {
@@ -981,6 +999,18 @@ void main()
                 spatialColorMinimum, spatialColorMaximum);
         }
     }
+    #ifdef SCENEGIS_GLOBE
+    if (u_cloudTracePhased) {
+        // Only one of the four phases measures this ray. Give that observation
+        // priority on supported history. Interpolated phases refresh one
+        // quarter of the usual amount to avoid repeatedly blurring the edge.
+        if (hasDirectObservation) {
+            spatialColor = mix(spatialColor, directOptical, 0.75 * historyCompatible);
+        } else {
+            historyWeight = mix(1.0, historyWeight, 0.25);
+        }
+    }
+    #endif
     historyWeight *= historyCompatible;
     float shadowHistoryCompatible =
         abs(previousShadowLength - currentShadowLength) <=

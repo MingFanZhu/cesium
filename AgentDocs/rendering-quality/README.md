@@ -37,6 +37,8 @@
 
 ## Current handoff
 
+2026-11-28 R4 的纯天空 TAA 重建与体积云一并验证。[云缘计划](../atmosphere-clouds-effects/plans/2026-11-28-cloud-edge-reconstruction.md)记录现象、范围与验证方法。
+
 2026-11-28 完成跨扩展 WebGL2 审阅的 11 项修复。各轮验收条件、实机结果、独立提交及两项条件性候选见[问题清单与检查点](plans/2026-11-28-webgl2-remediation.md)。
 
 2026-11-28 完成跨 31 个扩展的 WebGL2 审阅。半透明 Planar 地形在 16 个片元纹理单元的设备上可触发链接失败，另有水面、SSR、局部灯、矢量瓦片与流体的资源开销实测。覆盖范围、源码入口、复现条件与待讨论事项见[分轮计划](plans/2026-11-27-webgl2-audit.md)和[综合评审](reviews/2026-11-27-webgl2-audit.md)。本次交付为审阅文档。

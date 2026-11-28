@@ -1204,3 +1204,16 @@ cloud detail for reduced grain. See the [plan](../../../AgentDocs/atmosphere-clo
 沿用既有 Shader、采样预算及帧缓冲。此规则修复暮光开雨后每帧清除云体历史的问题。
 见[实施计划](../../../AgentDocs/atmosphere-clouds-effects/plans/2026-11-26-rain-twilight-cloud-history.md)及
 [技术评审](../../../AgentDocs/atmosphere-clouds-effects/reviews/2026-11-26-rain-twilight-cloud-history.md)。
+
+## 2026-11-28 — 球面云的直接观测与相位补样
+
+中质量在已有的 3×3 合格邻域中保留目标像素本帧实际追踪的光学值（HDR 辐射与透射率）。
+有历史支持时，直接观测在本帧估计中占四分之三；重投影只有部分支持时按支持率降低这一比例。
+其余三个相位把邻域估计的刷新量减至通常的四分之一。首次绘制、遮挡或历史被拒绝时使用原有的空间重建。
+不同相位对轮廓的覆盖不同，中质量将方差裁剪范围扩为 1.75 倍标准差，并裁到当前合格邻域的最小值与最大值。
+几何支持和前景检查先于光学融合。距离、receiver 和光束长度仍沿用各自的估计。
+
+全分辨率的重建以目标 texel 的整数中心为准。两种质量均复用原有采样和纹理。
+无几何支持区域的最终 TAA 亚像素重建见 [ADR-0094](ADR-0094-temporal-antialiasing.md)。
+参考 [Takram 的相位判定与裁剪](https://github.com/takram-design-engineering/three-geospatial/blob/main/packages/clouds/src/shaders/cloudsResolve.frag)
+及 [yisky 的直接观测与历史支持](https://github.com/yisky/hillaire-sky-webgpu/blob/main/src/sky/clouds/skypro-wgsl.ts)。

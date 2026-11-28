@@ -129,3 +129,12 @@ to publish the current reconstruction. Color clipping, HDR compression and depth
 rejection retain their order and resource layout.
 
 See [night luminance verification](../../../AgentDocs/rendering-quality/reviews/2026-11-24-taa-night-luminance.md).
+
+## 2026-11-28 — 无几何支持的天空重建
+
+当 3×3 邻域全部缺少几何深度时，输出完全来自当前帧。截断的 Lanczos-2 核对线性亮度梯度留有随 Halton
+偏移变化的亚像素位置误差，在已稳定的云缘上可直接看见。此区域采用逐轴三点 Lagrange 插值；权重和为 1，
+一阶矩等于请求的亚像素偏移。使用现有 3×3 颜色范围裁剪，以限制亮暗边缘的过冲。
+复用深度邻域先选核，有几何支持的像素及其一像素轮廓继续使用原有 Lanczos-2 和深度拒绝规则。
+两种世界共用该天空处理。现有 pass、纹理及云历史布局均可复用。
+见[云缘评审](../../../AgentDocs/atmosphere-clouds-effects/reviews/2026-11-28-cloud-edge-reconstruction.md)。

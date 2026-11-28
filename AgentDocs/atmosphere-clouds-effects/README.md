@@ -4,6 +4,8 @@
 
 ## Status
 
+- [球面云缘的相位重建](plans/2026-11-28-cloud-edge-reconstruction.md)及[技术评审](reviews/2026-11-28-cloud-edge-reconstruction.md)已完成实机验证。
+  中质量薄边的最终亮度逐帧波动减少约 60%，慢转配准后的不透明度波动减少约 33%，对照影像待负责人视觉确认。
 - 已完成[基础大气异步准备](plans/2026-11-28-atmosphere-preparation.md)与[技术评审](reviews/2026-11-28-atmosphere-preparation.md)。
   球面冷启动的基础大气单次调用从 2312 ms 降至 11 ms，七项严格 WebGL 用例通过。
 - 最新修复 [降雨播放时的暮光云历史](plans/2026-11-26-rain-twilight-cloud-history.md)及

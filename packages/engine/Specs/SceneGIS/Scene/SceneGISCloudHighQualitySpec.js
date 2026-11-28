@@ -486,6 +486,36 @@ describe("SceneGIS/Scene/SceneGISCloudHighQuality", function () {
     expect(formerVariance).toBeGreaterThan(0.1);
   });
 
+  it("updates a traced phase from its own ray and limits interpolated refresh on valid history", function () {
+    initialize();
+    historyColor = texture(() => [0.42, 0.42, 0.42, 0.42]);
+    for (const phase of [0, 1]) {
+      phasedInputs(phase, (x, y) => {
+        const value = x === 2 && y === 2 ? 0.8 : 0.2;
+        return [value, value, value, value];
+      });
+      const cold = spatial()[0][3];
+      const expected =
+        phase === 0
+          ? 0.9 * 0.42 + 0.1 * (0.25 * cold + 0.75 * 0.8)
+          : 0.975 * 0.42 + 0.025 * cold;
+      expect(draw()[0])
+        .withContext(`phase ${phase}`)
+        .toEqualEpsilon([expected, expected, expected, expected], 0.001);
+    }
+  });
+
+  it("centers the full-resolution optical kernel on the traced ray", function () {
+    initialize();
+    currentColor = texture((x, y) => [
+      (x + 0.5) / size,
+      (y + 0.5) / size,
+      0.25,
+      0.5,
+    ]);
+    expect(spatial()[0]).toEqualEpsilon([0.5, 0.5, 0.25, 0.5], 0.001);
+  });
+
   it("keeps medium filtering on the visible receiver and clears unsupported history", function () {
     initialize();
     for (let phase = 0; phase < 4; phase++) {

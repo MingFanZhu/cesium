@@ -3,7 +3,7 @@
 ## Metadata
 
 - 2026-11-28 维护顺序：先完成[基础大气异步准备](2026-11-28-atmosphere-preparation.md)，
-  再优化体积云的薄边稳定性与细节保留。两项独立验证并提交。
+  再验证[球面云缘的相位重建](2026-11-28-cloud-edge-reconstruction.md)。两项独立验证并提交。
 - Plan type: `extension`
 - Status: `active`
 - Owner roles: Architecture Agent, Execution Agent

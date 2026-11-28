@@ -30,6 +30,19 @@ float lanczos2(float x)
     return b * a * a / 64.0;
 }
 
+vec3 reconstructionWeights(float jitter, bool background)
+{
+    if (background) {
+        // Without surface history the reconstruction must remove the entire
+        // Halton displacement each frame. The three Lagrange weights sum to
+        // one and their first moment is exactly the requested pixel offset.
+        float halfSquare = 0.5 * jitter * jitter;
+        return vec3(halfSquare - 0.5 * jitter, 1.0 - 2.0 * halfSquare,
+            halfSquare + 0.5 * jitter);
+    }
+    return vec3(lanczos2(-1.0 - jitter), lanczos2(-jitter), lanczos2(1.0 - jitter));
+}
+
 // Clip the history-to-current segment instead of clamping RGB independently.
 vec3 clipHistory(vec3 low, vec3 high, vec3 current, vec3 history)
 {
@@ -79,35 +92,17 @@ void main()
 {
     vec2 uv = v_textureCoordinates;
     vec2 size = vec2(textureSize(u_color, 0));
-    vec4 current = texture(u_color, uv);
+    vec4 current = textureLod(u_color, uv, 0.0);
     float depth = texture(u_depth, uv).r;
     float nearestDepth = depth;
     vec2 nearestOffset = vec2(0.0);
     vec4 adjacentDepth = vec4(1.0e30);
-    vec3 low9 = vec3(1.0e30), high9 = vec3(0.0);
-    vec3 low5 = vec3(1.0e30), high5 = vec3(0.0);
-    vec3 mean = vec3(0.0), square = vec3(0.0);
-    vec3 reconstructed = vec3(0.0);
-    float totalWeight = 0.0;
-    vec2 pixelJitter = u_jitter * size * 0.5;
     // Preserve each covered pixel's own surface. Only uncovered silhouette samples
     // borrow neighboring geometric support, together with that sample's coordinates.
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             vec2 offset = vec2(x, y);
-            // Reconstruct linear radiance before HDR compression. The sample offset
-            // stays within half a pixel, so the closest input sample is uv.
-            vec3 c = max(textureLod(u_color, uv + offset / size, 0.0).rgb, vec3(0.0));
-            low9 = min(low9, c); high9 = max(high9, c);
-            if (x == 0 || y == 0) {
-                low5 = min(low5, c); high5 = max(high5, c);
-                mean += c; square += c * c;
-            }
-            float weight = lanczos2(offset.x - pixelJitter.x)
-                * lanczos2(offset.y - pixelJitter.y);
-            reconstructed += c * weight;
-            totalWeight += weight;
-            float neighbor = texture(u_depth, uv + offset / size).r;
+            float neighbor = x == 0 && y == 0 ? depth : texture(u_depth, uv + offset / size).r;
             if (neighbor > 0.0) {
                 if (nearestDepth <= 0.0 || neighbor < nearestDepth) {
                     nearestDepth = neighbor;
@@ -118,6 +113,31 @@ void main()
                 if (x == 0 && y == -1) { adjacentDepth.z = neighbor; }
                 if (x == 0 && y == 1) { adjacentDepth.w = neighbor; }
             }
+        }
+    }
+    vec2 pixelJitter = u_jitter * size * 0.5;
+    bool background = nearestDepth <= 0.0;
+    vec3 weightsX = reconstructionWeights(pixelJitter.x, background);
+    vec3 weightsY = reconstructionWeights(pixelJitter.y, background);
+    vec3 low9 = vec3(1.0e30), high9 = vec3(0.0);
+    vec3 low5 = vec3(1.0e30), high5 = vec3(0.0);
+    vec3 mean = vec3(0.0), square = vec3(0.0);
+    vec3 reconstructed = vec3(0.0);
+    float totalWeight = 0.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            vec2 offset = vec2(x, y);
+            vec3 c = x == 0 && y == 0 ? current.rgb :
+                textureLod(u_color, uv + offset / size, 0.0).rgb;
+            c = max(c, vec3(0.0));
+            low9 = min(low9, c); high9 = max(high9, c);
+            if (x == 0 || y == 0) {
+                low5 = min(low5, c); high5 = max(high5, c);
+                mean += c; square += c * c;
+            }
+            float weight = weightsX[x + 1] * weightsY[y + 1];
+            reconstructed += c * weight;
+            totalWeight += weight;
         }
     }
     reconstructed = clamp(reconstructed / totalWeight, low9, high9);

@@ -1,18 +1,22 @@
 import {
+  BoundingRectangle,
   BoxGeometry,
   Cartesian2,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  FramebufferManager,
   GeometryInstance,
   Matrix4,
   OrthographicFrustum,
   PerInstanceColorAppearance,
   Primitive,
+  RenderState,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
   SceneGISTemporalAntialiasing,
+  Texture,
   Transforms,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
@@ -175,6 +179,73 @@ describe("SceneGIS/Scene/SceneGISTemporalAntialiasing", function () {
       expect(scene.pick(new Cartesian2(48, 48)).id).toBe("taa-box");
     });
   });
+  it("reconstructs a clear-sky gradient at the requested subpixel position", function () {
+    setup();
+    box.show = false;
+    taa.enabled = true;
+    render();
+    const context = scene.context;
+    const size = 5;
+    const pixels = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        pixels.set(
+          [128 + 32 * (x - 2), 128 + 32 * (y - 2), 96, 255],
+          (y * size + x) * 4,
+        );
+      }
+    }
+    const ramp = new Texture({
+      context,
+      source: { width: size, height: size, arrayBufferView: pixels },
+      flipY: false,
+    });
+    const output = new FramebufferManager();
+    output.update(context, size, size);
+    const jitter = new Cartesian2();
+    const resolve = taa._state.resolve;
+    const command = context.createViewportQuadCommand(
+      resolve.shaderProgram._fragmentShaderSource,
+      {
+        framebuffer: output.framebuffer,
+        renderState: RenderState.fromCache({
+          viewport: new BoundingRectangle(0, 0, size, size),
+        }),
+        uniformMap: {
+          ...resolve.uniformMap,
+          u_color: () => ramp,
+          u_jitter: () => jitter,
+          u_valid: () => false,
+        },
+      },
+    );
+    try {
+      for (const [x, y] of [
+        [0.375, -0.25],
+        [-0.375, 0.25],
+        [0, 0],
+      ]) {
+        jitter.x = (2 * x) / size;
+        jitter.y = (2 * y) / size;
+        command.execute(context);
+        const rgba = context.readPixels({
+          framebuffer: output.framebuffer,
+          x: 2,
+          y: 2,
+          width: 1,
+          height: 1,
+        });
+        expect(Math.abs(rgba[0] - (128 + 32 * x))).toBeLessThanOrEqual(1);
+        expect(Math.abs(rgba[1] - (128 + 32 * y))).toBeLessThanOrEqual(1);
+        expect(Array.from(rgba.slice(2))).toEqual([96, 255]);
+      }
+    } finally {
+      command.shaderProgram.destroy();
+      ramp.destroy();
+      output.destroy();
+    }
+  });
+
   it("publishes current color immediately on disocclusion and explicit reset", function () {
     setup();
     taa.enabled = true;
