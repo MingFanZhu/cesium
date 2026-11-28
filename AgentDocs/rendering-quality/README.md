@@ -4,18 +4,18 @@
 
 ## Metadata
 
-| Field                  | Value                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| Extension slug         | `rendering-quality`                                                                          |
-| Status                 | `active`                                                                                     |
-| Planning model         | `extension`                                                                                  |
-| Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)                                   |
-| Current phase          | 立面灯带与按视角光源管理均已完成                                                             |
-| Active phase plan      | 无（技术评审已完成）                                                                         |
-| Active standalone plan | None; [completed twilight sky reflections fix](plans/2026-11-24-twilight-sky-reflections.md) |
-| Architecture contact   | Current task                                                                                 |
-| Execution contact      | Current task                                                                                 |
-| Last updated           | `2026-11-28`                                                                                 |
+| Field                  | Value                                                       |
+| ---------------------- | ----------------------------------------------------------- |
+| Extension slug         | `rendering-quality`                                         |
+| Status                 | `active`                                                    |
+| Planning model         | `extension`                                                 |
+| Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)  |
+| Current phase          | 立面灯带、按视角光源管理及万灯街区验证已完成                |
+| Active phase plan      | 无（技术评审已完成）                                        |
+| Active standalone plan | 无，最近完成[万灯街区验证](plans/2026-11-28-city-lights.md) |
+| Architecture contact   | Current task                                                |
+| Execution contact      | Current task                                                |
+| Last updated           | `2026-11-29`                                                |
 
 ## Scope
 
@@ -36,6 +36,8 @@
 - R1 example: [级联阴影](../../Test/Planar/级联阴影.html).
 
 ## Current handoff
+
+[城市街区](../../Specs/e2e/SceneGIS/fixtures/Rendering/city-lights/index.html)提供 13,320 个逻辑光源，可巡游和切换视角、规模、距离、预算及灯种。路口的三类灯分别通过了画面对照，全城视角覆盖了零直接照明和 1,024 项满预算两种情况。[实机结果与复现](reviews/2026-11-29-city-lights.md)。
 
 [立面灯带](reviews/2026-11-28-facade-strip.md)与[按视角光源管理](reviews/2026-11-28-view-light-budget.md)均已完成技术评审，可用本地建筑示例查看近景、远景及调整预算的效果。
 
