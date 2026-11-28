@@ -12,6 +12,7 @@ import SceneGISSpotLight from "../SceneGISSpotLight.js";
 import SceneGISRectAreaLight from "../SceneGISRectAreaLight.js";
 import SceneGISStripLight from "../SceneGISStripLight.js";
 import LightTiles from "./_SceneGISLightTiles.js";
+import LightSelection from "./_SceneGISLightSelection.js";
 import Validation from "./_SceneGISLightValidation.js";
 
 const passes = [Pass.GLOBE, Pass.CESIUM_3D_TILE, Pass.OPAQUE, Pass.TRANSLUCENT];
@@ -23,7 +24,8 @@ function createState(collection) {
     tiles: undefined,
     receivers: new WeakMap(),
     shaders: new WeakMap(),
-    position: new Cartesian3(),
+    selection: new LightSelection(),
+    mainCount: 0,
     direction: new Cartesian3(),
     right: new Cartesian3(),
     up: new Cartesian3(),
@@ -39,20 +41,21 @@ function createState(collection) {
   return state;
 }
 
-function packLight(state, view, source, light, rectangle, spot, strip) {
+function packLight(state, view, entry) {
+  const { source, shape: light, rectangle, spot } = entry;
+  const strip = source !== light;
   const data = state.tiles.parameters;
   const offset = state.count++ * 16;
-  Matrix4.multiplyByPoint(view, light.position, state.position);
-  data[offset] = state.position.x;
-  data[offset + 1] = state.position.y;
-  data[offset + 2] = state.position.z;
+  data[offset] = entry.x;
+  data[offset + 1] = entry.y;
+  data[offset + 2] = entry.z;
   data[offset + 3] = source.range * source.range;
   const color = source.color;
-  data[offset + 4] = color.red * source.intensity;
-  data[offset + 5] = color.green * source.intensity;
-  data[offset + 6] = color.blue * source.intensity;
+  const intensity = source.intensity * entry.fade;
+  data[offset + 4] = color.red * intensity;
+  data[offset + 5] = color.green * intensity;
+  data[offset + 6] = color.blue * intensity;
   data[offset + 7] = rectangle ? 0 : light.radius * light.radius;
-  data[offset + 13] = strip ? light.width * 0.5 : 0;
   if (rectangle) {
     if (strip) {
       Cartesian3.clone(light.right, state.right);
@@ -66,7 +69,7 @@ function packLight(state, view, source, light, rectangle, spot, strip) {
     }
     Matrix4.multiplyByPointAsVector(view, state.right, state.right);
     Matrix4.multiplyByPointAsVector(view, state.up, state.up);
-    const axes = LightTiles.maximumLights * 16 + (state.count - 1) * 8;
+    const axes = state.tiles.capacity * 16 + (state.count - 1) * 8;
     data[axes] = state.right.x * light.width * 0.5;
     data[axes + 1] = state.right.y * light.width * 0.5;
     data[axes + 2] = state.right.z * light.width * 0.5;
@@ -92,7 +95,12 @@ function packLight(state, view, source, light, rectangle, spot, strip) {
 /** @private */
 const SceneGISLocalLights = {};
 
-SceneGISLocalLights.prepare = function (scene, camera = scene.camera) {
+SceneGISLocalLights.prepare = function (
+  scene,
+  camera = scene.camera,
+  width = scene.context.drawingBufferWidth,
+  height = scene.context.drawingBufferHeight,
+) {
   scene.frameState._sceneGISLocalLightTextureCount = 0;
   const collection = scene._sceneGISLights;
   if (!collection) {
@@ -100,64 +108,84 @@ SceneGISLocalLights.prepare = function (scene, camera = scene.camera) {
   }
   const state =
     collection._state ?? (collection._state = createState(collection));
+  const main = camera === scene.camera;
+  const selection = state.selection;
   state.count = 0;
+  if (main) {
+    state.mainCount = 0;
+    ++collection._pointFrame;
+  }
+  collection._validateBudget();
   if (typeof collection.show !== "boolean") {
     throw new DeveloperError("Light collection show must be a boolean.");
   }
-  for (const [strip, emitter] of collection._emitters) {
-    strip._validate();
-    emitter.show = strip.showEmitter;
-    const radiance = emitter.appearance.material.uniforms.radiance;
-    radiance.x = strip.color.red * strip.emissiveIntensity;
-    radiance.y = strip.color.green * strip.emissiveIntensity;
-    radiance.z = strip.color.blue * strip.emissiveIntensity;
-  }
-  if (!collection.show || collection.length === 0) {
-    state.tiles = state.tiles?.destroy();
-    return;
-  }
-  if (scene.mode !== SceneMode.SCENE3D) {
+  if (
+    scene.mode !== SceneMode.SCENE3D &&
+    collection.show &&
+    collection.length
+  ) {
     throw new DeveloperError("Local lighting requires SCENE3D.");
   }
-  let rectangles = false;
+  selection.begin(collection, camera, width, height);
+  const lighting = collection.show && collection.maximumLightsPerView > 0;
+  let hasEnabledSources = false;
   for (const light of collection._lights) {
-    const strip = light instanceof SceneGISStripLight;
-    const rectangle = strip || light instanceof SceneGISRectAreaLight;
-    const spot = light instanceof SceneGISSpotLight;
-    if (!strip) {
-      if (rectangle) {
-        Validation.rectangle(light);
-      } else {
-        Validation.point(light);
-        if (spot) {
-          Validation.spot(light);
+    if (light instanceof SceneGISStripLight) {
+      light._validate();
+      if (main) {
+        collection._updateStripEmitter(light);
+      }
+      if (lighting && light.show && light.intensity > 0) {
+        hasEnabledSources = true;
+        for (const segment of light._segments) {
+          selection.consider(light, segment, true, false);
         }
       }
-    }
-    if (!light.show || light.intensity === 0) {
       continue;
     }
-    state.tiles ??= new LightTiles(scene.context);
-    if (strip) {
-      for (const segment of light._segments) {
-        packLight(state, camera.viewMatrix, light, segment, true, false, true);
-      }
+    const rectangle = light instanceof SceneGISRectAreaLight;
+    const spot = light instanceof SceneGISSpotLight;
+    if (rectangle) {
+      Validation.rectangle(light);
     } else {
-      packLight(state, camera.viewMatrix, light, light, rectangle, spot, false);
+      Validation.point(light);
+      if (spot) {
+        Validation.spot(light);
+      }
     }
-    rectangles ||= rectangle;
+    if (main && light.emitterPixelSize > 0) {
+      collection._updatePointEmitter(light, light.emitterPixelSize, 1);
+    }
+    if (collection.show && light.show && light.intensity > 0) {
+      hasEnabledSources ||= lighting;
+      selection.consider(light, light, rectangle, spot);
+    }
   }
-  if (state.count) {
-    state.tiles.hasRectangles = rectangles;
-    scene.frameState._sceneGISLocalLightTextureCount = 1;
-    state.tiles.update(
-      state.count,
-      camera,
-      scene.context.drawingBufferWidth,
-      scene.context.drawingBufferHeight,
-    );
-  } else {
-    state.tiles = state.tiles?.destroy();
+  selection.finish();
+  if (main) {
+    collection._finishPointEmitters(selection);
+  }
+  const entries = selection.entries;
+  if (!entries.length) {
+    if (!hasEnabledSources) {
+      state.tiles = state.tiles?.destroy();
+    }
+    return;
+  }
+  if (!state.tiles || entries.length > state.tiles.capacity) {
+    state.tiles?.destroy();
+    state.tiles = new LightTiles(scene.context, entries.length);
+  }
+  state.tiles.hasRectangles = false;
+  const view = camera.viewMatrix;
+  for (const entry of entries) {
+    packLight(state, view, entry);
+    state.tiles.hasRectangles ||= entry.rectangle;
+  }
+  state.tiles.update(entries, width, height);
+  scene.frameState._sceneGISLocalLightTextureCount = 1;
+  if (main) {
+    state.mainCount = state.count;
   }
 };
 

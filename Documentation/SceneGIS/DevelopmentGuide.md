@@ -993,6 +993,10 @@ GPU 回归入口为 SceneGIS/Scene/SceneGISScreenSpaceReflections，关联 AO、
 
 ## 建筑立面灯带
 
+集合的 `maximumLightsPerView` 默认 256，允许 0 至 1024。视角内单独计算每条灯带的入选光段；`lights.length` 返回登记的逻辑光源数，`lights.activeLightCount` 返回主相机上一帧实际使用的照明项数。超预算优先保留画面贡献较高的灯。
+
+`minimumLightSize` 默认 4，量的是照明影响区域在视图中覆盖的像素面积平方根。小于等于阈值时只显示灯体，到两倍阈值恢复完整照明。`maximumLightingDistance` 默认无限远，可设置到影响范围的米制距离，最后 10% 平滑减弱。适合建筑群的示例设置为 `lights.maximumLightingDistance = 150`。点光、聚光和矩形光在屏内因预算或距离、像素阈值退出时，自动显示合批的 2 像素自发光点。可用 `lights.fallbackEmitterPixelSize` 调整全场自动灯点。绑定了 glTF 自发光灯具的灯设 `light.emitterPixelSize = 0`，即可只显示模型灯体；设为正数可持续显示该尺寸的光点。灯带使用自己的连续网格。
+
 将 `SceneGISStripLight` 加入场景的 `SceneGISLightCollection`。建筑局部中心线放在灯罩实际安装位置，逐点提供墙面外法线，并传入建筑的 `modelMatrix`。曲线可直接使用 CAD 或 `CatmullRomSpline` 的采样点。宽度、弦偏差及到灯段的影响范围均用世界米。
 
 ```js
@@ -1017,7 +1021,7 @@ viewer.scene.requestRender();
 
 ## 矩形面光源
 
-矩形光与点光、聚光共用 `SceneGISLightCollection`（总容量 256，含隐藏灯）：
+矩形光与点光、聚光、灯带共用 `SceneGISLightCollection`。场景可登记任意数量，直接照明按每个相机的视角和预算选择。
 
 ```js
 const lights = new Cesium.SceneGISLightCollection({ scene: viewer.scene });

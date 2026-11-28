@@ -4,7 +4,7 @@ import Frozen from "../../Core/Frozen.js";
 import Validation from "./_private/_SceneGISLightValidation.js";
 
 /**
- * 用于 {@link SceneGISLightCollection} 的全向局部光源。球面位置使用 ECEF，平面使用世界笛卡尔坐标，距离单位为米。使用平滑有限范围的平方反比衰减，在光源半径内限制最大值。不产生阴影或可见几何。属性可修改；按需渲染模式修改后调用 Scene.requestRender。此 CPU 描述对象可由集合共享，无需销毁。
+ * 用于 {@link SceneGISLightCollection} 的全向局部光源。球面位置使用 ECEF，平面使用世界笛卡尔坐标，距离单位为米。使用平滑有限范围的平方反比衰减，在光源半径内限制最大值。近景计算照明，远景可用自发光点显示光源。属性可修改；按需渲染模式修改后调用 Scene.requestRender。此 CPU 描述对象可由集合共享，无需销毁。
  *
  * @alias SceneGISPointLight
  * @constructor
@@ -14,6 +14,7 @@ import Validation from "./_private/_SceneGISLightValidation.js";
  * @param {number} [options.intensity=1] 距离衰减之前，一米处的非负 HDR 辐照度尺度。
  * @param {number} [options.range=100] 超出后光源无影响的正距离。
  * @param {number} [options.radius=0.1] 限制近场强度的正光源半径。
+ * @param {number} [options.emitterPixelSize] 自发光点直径，单位为像素。省略时，集合在照明降级时自动补充光点。0 使用模型自带灯体，正值持续显示。
  * @param {boolean} [options.show=true] 光源是否参与受光。
  * @exception {DeveloperError} 各值须有限且满足文档范围。
  */
@@ -53,6 +54,11 @@ function SceneGISPointLight(options = Frozen.EMPTY_OBJECT) {
    * @default true
    */
   this.show = options.show ?? true;
+  /**
+   * 自发光点直径，单位为像素。省略时使用集合的自动远景光点，0 禁用，正值持续显示。
+   * @type {number|undefined}
+   */
+  this.emitterPixelSize = options.emitterPixelSize;
   Validation.point(this);
 }
 

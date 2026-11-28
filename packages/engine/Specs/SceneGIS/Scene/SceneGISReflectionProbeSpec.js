@@ -65,6 +65,7 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
       new Cartesian3(),
     );
     const renderer = {
+      _owner: { nightAmbientIntensity: 1 },
       _mode: globe ? "globe" : "planar",
       _frame: { altitude: 10, east, north, vertical: up },
       _sunDirection: up,
@@ -363,7 +364,10 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
     const probe = addProbe();
     render();
     const before = pixel();
-    const parameters = Array.from(lights._state.tiles.parameters);
+    const mainCount = lights.activeLightCount;
+    const parameters = () =>
+      Array.from(lights._state.tiles.parameters.subarray(0, mainCount * 16));
+    const mainParameters = parameters();
     lights._tiled = false;
     let pending = collection.capture([receiver]);
     render();
@@ -376,7 +380,8 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
     const actual = sample(probe._maps.radiance, Cartesian3.UNIT_Y);
     expect(actual[0]).toBeGreaterThan(actual[1] + 0.1);
     expect(actual).toEqualEpsilon(reference, 0.002);
-    expect(Array.from(lights._state.tiles.parameters)).toEqual(parameters);
+    expect(lights.activeLightCount).toBe(mainCount);
+    expect(parameters()).toEqual(mainParameters);
     collection.show = false;
     expect(pixel()).toEqualEpsilon(before, 2);
   });

@@ -73,6 +73,9 @@ describe("SceneGIS/Scene/SceneGISStripLight", function () {
       lights.remove(strip);
       expect(body.isDestroyed()).toBe(true);
       lights.add(strip);
+      expect(lights._emitters.has(strip)).toBe(false);
+      strip.showEmitter = true;
+      scene.renderForSpecs();
       const again = lights._emitters.get(strip);
       scene.destroyForSpecs();
       expect(again.isDestroyed()).toBe(true);

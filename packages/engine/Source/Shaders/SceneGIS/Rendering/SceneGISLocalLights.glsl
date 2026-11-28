@@ -33,13 +33,15 @@ vec4 sceneGISLocalParameter(int index, int column)
 // Fit/license: Assets/SceneGIS/LocalLights/LICENSE.txt; ADR-0186 pins the source.
 vec4 sceneGISRectAxis(int index, int column)
 {
-    int texel = 1024 + index * 2 + column;
+    // Base rows hold four vec4s per light, axis rows hold two.
+    int axisRow = (u_sceneGISLightHeaderRow - 32) * 2 / 3;
+    int texel = axisRow * 256 + index * 2 + column;
     return uintBitsToFloat(texelFetch(u_sceneGISLightTable, ivec2(texel % 256, texel / 256), 0));
 }
 
 vec4 sceneGISLtcFetch(ivec2 point, int table)
 {
-    int texel = 1536 + table * 4096 + point.y * 64 + point.x;
+    int texel = (u_sceneGISLightHeaderRow - 32) * 256 + table * 4096 + point.y * 64 + point.x;
     return uintBitsToFloat(texelFetch(u_sceneGISLightTable, ivec2(texel % 256, texel / 256), 0));
 }
 

@@ -15,6 +15,7 @@ import Validation from "./_private/_SceneGISLightValidation.js";
  * @param {number} [options.intensity=1] 一米处的非负 HDR 辐照度尺度。
  * @param {number} [options.range=100] 正影响范围，单位为米。
  * @param {number} [options.radius=0.1] 正光源半径，单位为米。
+ * @param {number} [options.emitterPixelSize] 自发光点直径，单位为像素。省略时，集合在照明降级时自动补充光点。0 使用模型自带灯体，正值持续显示。
  * @param {boolean} [options.show=true] 光源是否参与受光。
  * @param {number} [options.innerConeAngle=0.39269908169872414] 完全受光区域的锥半角，>= 0。
  * @param {number} [options.outerConeAngle=0.7853981633974483] 零光照区域的半角，> inner 且 <= PI/2。

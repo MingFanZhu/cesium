@@ -10,8 +10,8 @@
 | Status                 | `active`                                                                                     |
 | Planning model         | `extension`                                                                                  |
 | Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)                                   |
-| Current phase          | 建筑立面灯带                                                                                 |
-| Active phase plan      | 无（灯带技术评审完成）                                                                       |
+| Current phase          | 立面灯带与按视角光源管理均已完成                                                             |
+| Active phase plan      | 无（技术评审已完成）                                                                         |
 | Active standalone plan | None; [completed twilight sky reflections fix](plans/2026-11-24-twilight-sky-reflections.md) |
 | Architecture contact   | Current task                                                                                 |
 | Execution contact      | Current task                                                                                 |
@@ -37,7 +37,7 @@
 
 ## Current handoff
 
-[立面灯带技术评审](reviews/2026-11-28-facade-strip.md)已完成。下一阶段评估各相机可见光源预算与远景灯体。
+[立面灯带](reviews/2026-11-28-facade-strip.md)与[按视角光源管理](reviews/2026-11-28-view-light-budget.md)均已完成技术评审，可用本地建筑示例查看近景、远景及调整预算的效果。
 
 2026-11-28 R4 的纯天空 TAA 重建与体积云一并验证。[云缘计划](../atmosphere-clouds-effects/plans/2026-11-28-cloud-edge-reconstruction.md)记录现象、范围与验证方法。
 

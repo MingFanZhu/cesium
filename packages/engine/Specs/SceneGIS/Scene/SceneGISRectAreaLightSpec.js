@@ -65,6 +65,26 @@ describe("SceneGIS/Scene/SceneGISRectAreaLight", function () {
     target = new FramebufferManager({ pixelDatatype: PixelDatatype.FLOAT });
     target.update(scene.context, 1, 1);
   }
+  it("preserves rectangle radiance and the LTC fit when the view table grows", function () {
+    setup();
+    const before = sample();
+    expect(before[1]).toBeGreaterThan(0);
+    lights.maximumLightsPerView = 512;
+    for (let i = 0; i < 300; ++i) {
+      lights.add(
+        new SceneGISPointLight({
+          position: light.position,
+          range: 50,
+          intensity: 0.001,
+        }),
+      );
+    }
+    const after = sample();
+    expect(lights.activeLightCount).toBe(301);
+    expect(lights._state.tiles.headerRow).toBe(44);
+    expect(after.slice(0, 2)).toEqualEpsilon(before.slice(0, 2), 1e-6);
+  });
+
   function sample() {
     LocalLights.prepare(scene);
     scene.context.uniformState.updateCamera(scene.camera);

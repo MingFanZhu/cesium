@@ -49,6 +49,9 @@ const SceneGISLightValidation = {
   },
   common(light) {
     vector("position", light.position);
+    if (light.emitterPixelSize !== undefined) {
+      number("emitterPixelSize", light.emitterPixelSize, 0);
+    }
     SceneGISLightValidation.emission(light);
   },
   point(light) {

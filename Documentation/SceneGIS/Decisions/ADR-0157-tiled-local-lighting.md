@@ -1,5 +1,7 @@
 # ADR-0157: Tiled Local Lighting
 
+2026-11-28 的 [ADR-0213](ADR-0213-view-local-light-budget.md) 更新了集合容量、每视角筛选和整数纹理增长策略。
+
 - Status: accepted for the WebGL2 deferred experiment
 - Date: 2026-10-13
 - Related: ADR-0090, ADR-0156; SGP-0019, SGP-0047

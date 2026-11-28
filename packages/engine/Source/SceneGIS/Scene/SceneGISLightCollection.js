@@ -1,6 +1,9 @@
+import Color from "../../Core/Color.js";
 import destroyObject from "../../Core/destroyObject.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import Frozen from "../../Core/Frozen.js";
+import BlendOption from "../../Scene/BlendOption.js";
+import PointPrimitiveCollection from "../../Scene/PointPrimitiveCollection.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import LightTiles from "./_private/_SceneGISLightTiles.js";
 import SceneGISPointLight from "./SceneGISPointLight.js";
@@ -9,7 +12,7 @@ import SceneGISStripLight from "./SceneGISStripLight.js";
 import createStripEmitter from "./_private/_SceneGISStripEmitter.js";
 
 /**
- * 绑定到单个 WebGL2 Scene 的分块局部光源集合，可在 Scene.light 之外使用最多 256 个点光、聚光、面光或灯带光段，不替换日月光源或其阴影。SCENE3D 下的受光 PBR 模型/3D Tiles、Phong 图元和球面/平面受光地形可接收；不改变 unlit 材质或自定义光照着色器。局部光不投影、不照亮参与介质，也不提供 GI；原生自发光材质与泛光独立。
+ * 绑定到单个 WebGL2 Scene 的分块局部光源集合，在 Scene.light 之外登记点光、聚光、面光和灯带，根据当前视角选择直接照明，不替换日月光源或其阴影。SCENE3D 下的受光 PBR 模型/3D Tiles、Phong 图元和球面/平面受光地形可接收；不改变 unlit 材质或自定义光照着色器。局部光不投影、不照亮参与介质，也不提供 GI；原生自发光材质与泛光独立。
  *
  * 集合归 Scene 所有，在 Context 前销毁；显式提前 destroy 会解除绑定。光源描述对象仅借用，不会被销毁。集合拥有共享 GPU 光源表，并为每条灯带管理一个自发光灯体。
  *
@@ -18,6 +21,10 @@ import createStripEmitter from "./_private/_SceneGISStripEmitter.js";
  * @param {object} options 包含以下属性的对象。
  * @param {Scene} options.scene 要附加的 Scene，仅允许一个存活集合。
  * @param {boolean} [options.show=true] 局部光是否参与受光。
+ * @param {number} [options.maximumLightsPerView=256] 单个视角的照明预算，0 至 1024 的整数，灯带以入选光段计。
+ * @param {number} [options.fallbackEmitterPixelSize=2] 普通光源退出直接照明后自动显示的光点直径，0 关闭自动光点。
+ * @param {number} [options.minimumLightSize=4] 可见照明影响投影的最小像素尺度，0 关闭像素筛选。
+ * @param {number} [options.maximumLightingDistance=Infinity] 相机到光照影响范围的最大距离，单位为米；默认无限远。
  * @exception {DeveloperError} 要求存活的 SCENE3D Scene，且未附加其他光源集合。
  * @example
  * const lights = new Cesium.SceneGISLightCollection({ scene: viewer.scene });
@@ -42,7 +49,37 @@ function SceneGISLightCollection(options = Frozen.EMPTY_OBJECT) {
   this._scene = scene;
   this._lights = [];
   this._emitters = new Map();
-  this._slots = 0;
+  this._members = new Set();
+  this._pointEmitters = new Map();
+  this._pointBatch = undefined;
+  this._markerColor = new Color();
+  this._pointFrame = 0;
+  /**
+   * 普通光源退为自发光时的默认光点直径，单位为像素。0 关闭自动光点；可由单灯 emitterPixelSize 覆盖。
+   * @type {number}
+   * @default 2
+   */
+  this.fallbackEmitterPixelSize = options.fallbackEmitterPixelSize ?? 2;
+  /**
+   * 单视角照明项预算，允许 0 到 1024。0 时只显示可见灯体。
+   * @type {number}
+   * @default 256
+   */
+  this.maximumLightsPerView =
+    options.maximumLightsPerView ?? LightTiles.defaultCapacity;
+  /**
+   * 可见影响区域面积平方根的像素阈值，在一至两倍阈值间平滑增加照明。0 关闭此筛选。
+   * @type {number}
+   * @default 4
+   */
+  this.minimumLightSize = options.minimumLightSize ?? 4;
+  /**
+   * 相机到光源影响范围的最远照明距离，单位为米，最后的十分之一平滑衰减。
+   * @type {number}
+   * @default Infinity
+   */
+  this.maximumLightingDistance = options.maximumLightingDistance ?? Infinity;
+  this._validateBudget();
   this._state = undefined;
   // Private street diagnostic: compare candidates with the complete GPU light table.
   this._tiled = true;
@@ -60,11 +97,41 @@ function SceneGISLightCollection(options = Frozen.EMPTY_OBJECT) {
 }
 
 /**
- *  集合的光源参数槽数，灯带按光段占用。
+ *  兼容旧版的默认视角预算。场景登记数量按应用内存决定。
  * @type {number}
  * @readonly
  */
-SceneGISLightCollection.MAXIMUM_LIGHTS = LightTiles.maximumLights;
+SceneGISLightCollection.MAXIMUM_LIGHTS = LightTiles.defaultCapacity;
+SceneGISLightCollection.prototype._validateBudget = function () {
+  if (
+    !Number.isFinite(this.fallbackEmitterPixelSize) ||
+    this.fallbackEmitterPixelSize < 0
+  ) {
+    throw new DeveloperError(
+      "fallbackEmitterPixelSize must be finite and nonnegative.",
+    );
+  }
+  const budget = this.maximumLightsPerView;
+  if (
+    !Number.isInteger(budget) ||
+    budget < 0 ||
+    budget > LightTiles.maximumLights
+  ) {
+    throw new DeveloperError(
+      "maximumLightsPerView must be an integer in [0, 1024].",
+    );
+  }
+  if (
+    !Number.isFinite(this.minimumLightSize) ||
+    this.minimumLightSize < 0 ||
+    !(this.maximumLightingDistance > 0) ||
+    typeof this.maximumLightingDistance !== "number"
+  ) {
+    throw new DeveloperError(
+      "minimumLightSize must be finite and nonnegative; maximumLightingDistance must be positive.",
+    );
+  }
+};
 
 Object.defineProperties(SceneGISLightCollection.prototype, {
   /**
@@ -78,13 +145,24 @@ Object.defineProperties(SceneGISLightCollection.prototype, {
       return this._lights.length;
     },
   },
+  /**
+   * 主相机最近一次准备的实际照明项数。每个入选灯段占一项。
+   * @memberof SceneGISLightCollection.prototype
+   * @type {number}
+   * @readonly
+   */
+  activeLightCount: {
+    get() {
+      return this._state?.mainCount ?? 0;
+    },
+  },
 });
 
 /**
  * 添加描述对象；重复添加同一实例时直接返回，不重复保存。
  * @param {SceneGISPointLight|SceneGISSpotLight|SceneGISRectAreaLight|SceneGISStripLight} light 要借用的光源。
  * @returns {SceneGISPointLight|SceneGISSpotLight|SceneGISRectAreaLight|SceneGISStripLight} 传入的光源。
- * @exception {DeveloperError} 必须支持此光源类型，且未超过容量。
+ * @exception {DeveloperError} 传入对象须为集合支持的光源类型。
  */
 SceneGISLightCollection.prototype.add = function (light) {
   if (
@@ -99,18 +177,10 @@ SceneGISLightCollection.prototype.add = function (light) {
   if (this.contains(light)) {
     return light;
   }
-  const strip = light instanceof SceneGISStripLight;
-  const slots = strip ? light._segments.length : 1;
-  if (this._slots + slots > SceneGISLightCollection.MAXIMUM_LIGHTS) {
-    throw new DeveloperError("A collection supports at most 256 local lights.");
+  if (light instanceof SceneGISStripLight && light.showEmitter) {
+    this._updateStripEmitter(light);
   }
-  if (strip) {
-    this._emitters.set(
-      light,
-      this._scene.primitives.add(createStripEmitter(light)),
-    );
-  }
-  this._slots += slots;
+  this._members.add(light);
   this._lights.push(light);
   this._scene.requestRender();
   return light;
@@ -126,8 +196,8 @@ SceneGISLightCollection.prototype.remove = function (light) {
     return false;
   }
   this._lights.splice(index, 1);
-  this._slots -=
-    light instanceof SceneGISStripLight ? light._segments.length : 1;
+  this._members.delete(light);
+  removePointEmitter(this, light);
   removeEmitter(this, light);
   this._scene.requestRender();
   return true;
@@ -139,18 +209,106 @@ SceneGISLightCollection.prototype.removeAll = function () {
   for (const light of this._emitters.keys()) {
     removeEmitter(this, light);
   }
-  this._slots = 0;
+  this._members.clear();
+  this._pointEmitters.clear();
+  if (this._pointBatch) {
+    removePrimitive(this, this._pointBatch);
+    this._pointBatch = undefined;
+  }
   this._lights.length = 0;
   this._scene.requestRender();
+};
+
+function removePrimitive(collection, primitive) {
+  collection._scene.primitives?.remove(primitive);
+  if (!primitive.isDestroyed()) {
+    primitive.destroy();
+  }
+}
+
+// Automatic light markers have no feature identity and must leave GIS picking to the scene.
+class EmitterPoints extends PointPrimitiveCollection {
+  update(frameState) {
+    if (frameState.passes.render && !frameState.passes.pick) {
+      super.update(frameState);
+    }
+  }
+}
+
+function removePointEmitter(collection, light) {
+  const point = collection._pointEmitters.get(light);
+  if (!point) {
+    return;
+  }
+  collection._pointBatch.remove(point.primitive);
+  collection._pointEmitters.delete(light);
+  if (!collection._pointEmitters.size) {
+    removePrimitive(collection, collection._pointBatch);
+    collection._pointBatch = undefined;
+  }
+}
+
+SceneGISLightCollection.prototype._updatePointEmitter = function (
+  light,
+  size,
+  alpha,
+) {
+  let entry = this._pointEmitters.get(light);
+  if (!entry) {
+    this._pointBatch ??= this._scene.primitives.add(
+      new EmitterPoints({ blendOption: BlendOption.TRANSLUCENT }),
+    );
+    entry = { primitive: this._pointBatch.add(), frame: 0 };
+    this._pointEmitters.set(light, entry);
+  }
+  entry.frame = this._pointFrame;
+  const point = entry.primitive;
+  point.position = light.position;
+  point.pixelSize = size;
+  const color = light.color;
+  const scale = Math.max(1, color.red, color.green, color.blue);
+  const marker = this._markerColor;
+  marker.red = color.red / scale;
+  marker.green = color.green / scale;
+  marker.blue = color.blue / scale;
+  marker.alpha = alpha;
+  point.color = marker;
+};
+
+SceneGISLightCollection.prototype._finishPointEmitters = function (selection) {
+  for (const light of selection.emitterCandidates) {
+    const alpha = 1 - (selection.mainWeights.get(light) ?? 0);
+    if (alpha > 0) {
+      this._updatePointEmitter(light, this.fallbackEmitterPixelSize, alpha);
+    }
+  }
+  for (const [light, entry] of this._pointEmitters) {
+    if (entry.frame !== this._pointFrame) {
+      removePointEmitter(this, light);
+    }
+  }
+};
+
+SceneGISLightCollection.prototype._updateStripEmitter = function (strip) {
+  let emitter = this._emitters.get(strip);
+  if (!emitter) {
+    if (!strip.showEmitter) {
+      return;
+    }
+    emitter = this._scene.primitives.add(createStripEmitter(strip));
+    this._emitters.set(strip, emitter);
+  }
+  emitter.show = strip.showEmitter;
+  const radiance = emitter.appearance.material.uniforms.radiance;
+  radiance.x = strip.color.red * strip.emissiveIntensity;
+  radiance.y = strip.color.green * strip.emissiveIntensity;
+  radiance.z = strip.color.blue * strip.emissiveIntensity;
 };
 
 function removeEmitter(collection, light) {
   const emitter = collection._emitters.get(light);
   if (emitter) {
-    collection._scene.primitives?.remove(emitter);
-    if (!emitter.isDestroyed()) {
-      emitter.destroy();
-    }
+    removePrimitive(collection, emitter);
     collection._emitters.delete(light);
   }
 }
@@ -159,7 +317,7 @@ function removeEmitter(collection, light) {
  * @returns {boolean} 集合是否包含此光源。
  */
 SceneGISLightCollection.prototype.contains = function (light) {
-  return this._lights.includes(light);
+  return this._members.has(light);
 };
 /**
  *  @param {number} index [0,length) 内的整数。

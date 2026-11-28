@@ -1,19 +1,17 @@
 import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
 import destroyObject from "../../../Core/destroyObject.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix4 from "../../../Core/Matrix4.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
+import ContextLimits from "../../../Renderer/ContextLimits.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 import createLtcData from "../../Renderer/_private/_SceneGISLtcData.js";
 
-const maximumLights = 256;
-const tileSize = 32;
+const defaultCapacity = 256;
+export const tileSize = 32;
 const tableWidth = 256;
 const indicesPerRow = tableWidth * 4;
-const parameterRows = (maximumLights * 4) / tableWidth;
 
 function texture(context, height) {
   return new Texture({
@@ -71,82 +69,28 @@ function uploadChanged(target, current, previous, length, firstRow, force) {
   }
 }
 
-// Project an enclosing range box clipped to the eye-space near plane. Clipping
-// before division keeps near intersections and camera-inside lights conservative.
-function bounds(tiles, parameters, index, camera, width, height) {
-  const p = index * 16;
-  const radius = Math.sqrt(parameters[p + 3]) + parameters[p + 13];
-  const x = parameters[p];
-  const y = parameters[p + 1];
-  const z = parameters[p + 2];
-  const nearZ = -camera.frustum.near;
-  const back = z - radius;
-  if (back > nearZ) {
-    return false;
-  }
-  const front = Math.min(z + radius, nearZ);
-  const projection = camera.frustum.projectionMatrix;
-  const corner = tiles._corner;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    Cartesian4.fromElements(
-      x + (i & 1 ? radius : -radius),
-      y + (i & 2 ? radius : -radius),
-      i & 4 ? front : back,
-      1,
-      corner,
-    );
-    Matrix4.multiplyByVector(projection, corner, corner);
-    const projectedX = corner.x / corner.w;
-    const projectedY = corner.y / corner.w;
-    minX = Math.min(minX, projectedX);
-    minY = Math.min(minY, projectedY);
-    maxX = Math.max(maxX, projectedX);
-    maxY = Math.max(maxY, projectedY);
-  }
-  // The existing TAA sequence moves the projection by less than half a pixel.
-  minX -= 2 / width;
-  maxX += 2 / width;
-  minY -= 2 / height;
-  maxY += 2 / height;
-  if (maxX < -1 || maxY < -1 || minX > 1 || minY > 1) {
-    return false;
-  }
-  const columns = tiles.grid.x;
-  const rows = tiles.grid.y;
-  const b = index * 4;
-  const box = tiles._bounds;
-  box[b] = Math.max(0, Math.floor((minX * 0.5 + 0.5) * columns));
-  box[b + 1] = Math.max(0, Math.floor((minY * 0.5 + 0.5) * rows));
-  box[b + 2] = Math.min(columns - 1, Math.floor((maxX * 0.5 + 0.5) * columns));
-  box[b + 3] = Math.min(rows - 1, Math.floor((maxY * 0.5 + 0.5) * rows));
-  return true;
-}
-
 /**
  * Scene-owned local-light tables. Camera preparation and all receivers share
  * these textures; no geometry or depth readback is required.
  * @private
  */
-function SceneGISLightTiles(context) {
+function SceneGISLightTiles(context, count) {
   if (!context.webgl2) {
     throw new DeveloperError("Tiled local lighting requires WebGL2.");
   }
+  const capacity = Math.max(defaultCapacity, 2 ** Math.ceil(Math.log2(count)));
+  this.capacity = capacity;
+  this.parameterRows = (capacity * 4) / tableWidth;
+  this.axisRows = (capacity * 2) / tableWidth;
   this._context = context;
   this.grid = new Cartesian2();
-  this.parameters = new Float32Array(maximumLights * 24);
+  this.parameters = new Float32Array(capacity * 24);
   this._parameterBits = new Uint32Array(this.parameters.buffer);
-  this._baseBits = this._parameterBits.subarray(0, maximumLights * 16);
-  this._axisBits = this._parameterBits.subarray(maximumLights * 16);
+  this._baseBits = this._parameterBits.subarray(0, capacity * 16);
+  this._axisBits = this._parameterBits.subarray(capacity * 16);
   this._uploadedBase = new Uint32Array(this._baseBits.length);
   this._uploadedAxes = new Uint32Array(this._axisBits.length);
-  this._projection = new Matrix4();
-  this._bounds = new Int32Array(maximumLights * 4);
-  this._visible = new Uint8Array(maximumLights);
-  this._corner = new Cartesian4();
+  this._bounds = new Int32Array(capacity * 4);
   this._headers = undefined;
   this._cursor = undefined;
   this._indices = undefined;
@@ -156,19 +100,15 @@ function SceneGISLightTiles(context) {
   this.maximumTileCount = 0;
   this.byteLength = 0;
   this.hasRectangles = false;
-  this.headerRow = parameterRows;
+  this.headerRow = this.parameterRows;
   this._ltc = undefined;
   this._ltcTexture = undefined;
 }
 
-SceneGISLightTiles.maximumLights = maximumLights;
+SceneGISLightTiles.defaultCapacity = defaultCapacity;
+SceneGISLightTiles.maximumLights = 1024;
 
-SceneGISLightTiles.prototype._updateGrid = function (
-  count,
-  camera,
-  width,
-  height,
-) {
+SceneGISLightTiles.prototype._updateGrid = function (count, width, height) {
   const columns = Math.ceil(width / tileSize);
   const rows = Math.ceil(height / tileSize);
   const context = this._context;
@@ -184,10 +124,6 @@ SceneGISLightTiles.prototype._updateGrid = function (
   headers.fill(0);
   const box = this._bounds;
   for (let i = 0; i < count; i++) {
-    this._visible[i] = bounds(this, this.parameters, i, camera, width, height);
-    if (!this._visible[i]) {
-      continue;
-    }
     const b = i * 4;
     for (let y = box[b + 1]; y <= box[b + 3]; y++) {
       for (let x = box[b]; x <= box[b + 2]; x++) {
@@ -195,30 +131,43 @@ SceneGISLightTiles.prototype._updateGrid = function (
       }
     }
   }
+  const headerRows = headers.length / indicesPerRow;
+  this.headerRow =
+    this.parameterRows + (this.hasRectangles ? this.axisRows + 32 : 0);
+  this.indexRow = this.headerRow + headerRows;
+  const availableRows = ContextLimits.maximumTextureSize - this.indexRow;
+  const availableIndices = availableRows * indicesPerRow;
   let total = 0;
   let maximum = 0;
   let references = 0;
   for (let i = 0; i < columns * rows; i++) {
-    const length = headers[i * 4 + 1];
+    let length = headers[i * 4 + 1];
+    // A complete tile walks the view table directly. Use that representation
+    // for any list which cannot fit in the remaining device texture height.
+    if (length !== count && total + length > availableIndices) {
+      length = headers[i * 4 + 1] = count;
+    }
     headers[i * 4] = length === count ? 0 : total;
     this._cursor[i] = total;
-    // A complete tile is the ordered global table; no index indirection is needed.
     if (length !== count) {
       total += length;
     }
     references += length;
     maximum = Math.max(maximum, length);
   }
-  const indexRows = Math.max(1, Math.ceil(total / indicesPerRow));
-  if (!this._indices || this._indices.length < indexRows * indicesPerRow) {
+  const indexRows = Math.ceil(total / indicesPerRow);
+  if (
+    indexRows &&
+    (!this._indices || this._indices.length < indexRows * indicesPerRow)
+  ) {
     this._indices = new Uint32Array(
-      indicesPerRow * 2 ** Math.ceil(Math.log2(indexRows)),
+      indicesPerRow *
+        Math.min(availableRows, 2 ** Math.ceil(Math.log2(indexRows))),
     );
   }
-  const headerRows = headers.length / indicesPerRow;
-  this.headerRow = parameterRows + (this.hasRectangles ? 34 : 0);
-  this.indexRow = this.headerRow + headerRows;
-  const capacityRows = this.indexRow + this._indices.length / indicesPerRow;
+  const capacityRows =
+    this.indexRow +
+    Math.min(availableRows, (this._indices?.length ?? 0) / indicesPerRow);
   if (!this.texture || this.texture.height < capacityRows) {
     this.texture?.destroy();
     this.texture = texture(context, capacityRows);
@@ -226,9 +175,6 @@ SceneGISLightTiles.prototype._updateGrid = function (
   // Ascending descriptor order preserves accumulation order relative to the
   // global-list reference, including all lights in a fully overlapping tile.
   for (let i = 0; i < count; i++) {
-    if (!this._visible[i]) {
-      continue;
-    }
     const b = i * 4;
     for (let y = box[b + 1]; y <= box[b + 3]; y++) {
       for (let x = box[b]; x <= box[b + 2]; x++) {
@@ -248,25 +194,34 @@ SceneGISLightTiles.prototype._updateGrid = function (
   this.byteLength = this.texture.width * this.texture.height * 16;
 };
 
-SceneGISLightTiles.prototype.update = function (count, camera, width, height) {
-  const projection = camera.frustum.projectionMatrix;
+SceneGISLightTiles.prototype.update = function (entries, width, height) {
+  const count = entries.length;
   const layoutChanged = this.hasRectangles !== this._hadRectangles;
   let gridChanged =
     layoutChanged ||
     count !== this._count ||
     width !== this._width ||
-    height !== this._height ||
-    camera.frustum.near !== this._near ||
-    !Matrix4.equals(this._projection, projection);
-  // Position, range and strip half-length affect the enclosing tile bounds.
-  for (let i = 0; !gridChanged && i < count; i++) {
-    gridChanged =
-      this._baseBits[i * 16 + 13] !== this._uploadedBase[i * 16 + 13] ||
-      !equalRange(this._baseBits, this._uploadedBase, i * 16, i * 16 + 4);
+    height !== this._height;
+  const bounds = this._bounds;
+  for (let i = 0; i < count; ++i) {
+    const entry = entries[i];
+    const k = i * 4;
+    if (
+      bounds[k] !== entry.left ||
+      bounds[k + 1] !== entry.bottom ||
+      bounds[k + 2] !== entry.right ||
+      bounds[k + 3] !== entry.top
+    ) {
+      gridChanged = true;
+      bounds[k] = entry.left;
+      bounds[k + 1] = entry.bottom;
+      bounds[k + 2] = entry.right;
+      bounds[k + 3] = entry.top;
+    }
   }
   const previousTexture = this.texture;
   if (gridChanged) {
-    this._updateGrid(count, camera, width, height);
+    this._updateGrid(count, width, height);
   }
   const replaced = this.texture !== previousTexture;
   uploadChanged(
@@ -283,7 +238,7 @@ SceneGISLightTiles.prototype.update = function (count, camera, width, height) {
       this._axisBits,
       this._uploadedAxes,
       count * 8,
-      parameterRows,
+      this.parameterRows,
       replaced || layoutChanged,
     );
     if (this._ltcTexture !== this.texture) {
@@ -291,7 +246,7 @@ SceneGISLightTiles.prototype.update = function (count, camera, width, height) {
         const data = createLtcData();
         this._ltc = new Uint32Array(data.buffer);
       }
-      upload(this.texture, this._ltc, parameterRows + 2, 32);
+      upload(this.texture, this._ltc, this.parameterRows + this.axisRows, 32);
       this._ltcTexture = this.texture;
     }
   } else {
@@ -299,8 +254,6 @@ SceneGISLightTiles.prototype.update = function (count, camera, width, height) {
     this._ltcTexture = undefined;
   }
   if (gridChanged) {
-    Matrix4.clone(projection, this._projection);
-    this._near = camera.frustum.near;
     this._count = count;
     this._width = width;
     this._height = height;

@@ -1,7 +1,9 @@
 import {
   _SceneGISLocalLights as LocalLights,
   BoundingRectangle,
+  Camera,
   Cartesian3,
+  ContextLimits,
   Color,
   FramebufferManager,
   Matrix4,
@@ -180,7 +182,10 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     expect(grid).not.toHaveBeenCalled();
     light.position.x += 1;
     prepare();
-    scene.camera.frustum.width *= 1.1;
+    expect(grid).not.toHaveBeenCalled();
+    light.position.x += 9;
+    prepare();
+    scene.camera.frustum.width *= 2;
     prepare();
     expect(grid).toHaveBeenCalledTimes(2);
   });
@@ -188,15 +193,19 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
   it("preserves all 256 sources and spot cones while culling outside each tile", function () {
     for (let i = 0; i < 256; i++) {
       add(
-        new Cartesian3((i % 16) * 3 - 22, Math.floor(i / 16) * 3 - 22, -10),
-        5,
+        new Cartesian3(
+          (i % 16) * 2 - 15,
+          Math.floor(i / 16) * 1.5 - 11.25,
+          -10,
+        ),
+        3,
         i % 3 === 0,
       );
     }
     equivalent();
     const tiles = lights._state.tiles;
     expect(lights._state.count).toBe(256);
-    expect(tiles.maximumTileCount).toBeLessThan(80);
+    expect(tiles.maximumTileCount).toBeLessThanOrEqual(80);
     expect(tiles.referenceCount).toBeLessThan(
       256 * tiles.grid.x * tiles.grid.y,
     );
@@ -276,6 +285,97 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     expect(at(116, 48)).toBeGreaterThan(0.05);
     expect(at(64, 64)).toBe(0);
     expect(lights._state.count).toBe(1);
+  });
+
+  it("admits visible influence before spending slots and applies stable overflow priority", function () {
+    for (let i = 0; i < 1024; ++i) {
+      add(new Cartesian3(300 + i, 0, -8), 4);
+    }
+    const edge = add(new Cartesian3(18, 0, -8), 6);
+    const first = add(new Cartesian3(0, 0, -8), 8);
+    const strong = add(new Cartesian3(0, 0, -8), 8);
+    lights.maximumLightsPerView = 2;
+    strong.intensity = 2;
+    prepare();
+    const selected = () => lights._state.selection.entries.map((e) => e.source);
+    expect(lights.length).toBe(1027);
+    expect(selected()).toEqual([first, strong]);
+    expect(lights.activeLightCount).toBe(2);
+    lights.maximumLightsPerView = 3;
+    prepare();
+    expect(selected()).toEqual([edge, first, strong]);
+    lights.maximumLightsPerView = 1;
+    first.intensity = 2;
+    prepare();
+    expect(selected()).toEqual([first]);
+    strong.intensity = 2.05;
+    prepare();
+    expect(selected()).toEqual([first]);
+    strong.intensity = 3;
+    prepare();
+    expect(selected()).toEqual([strong]);
+  });
+
+  it("fades small projected lighting and uses the capture target pixel size independently", function () {
+    const light = add(new Cartesian3(0, 0, -8), 1.5);
+    lights.minimumLightSize = 8;
+    prepare();
+    // Three metres span twelve pixels in this orthographic view.
+    expect(lights._state.tiles.parameters[4]).toEqualEpsilon(
+      light.color.red * light.intensity * 0.5,
+      1e-6,
+    );
+    const capture = Camera.clone(scene.camera);
+    LocalLights.prepare(scene, capture, 32, 24);
+    expect(lights._state.count).toBe(0);
+    expect(lights.activeLightCount).toBe(1);
+    expect(scene.frameState._sceneGISLocalLightTextureCount).toBe(0);
+    prepare();
+    expect(lights.activeLightCount).toBe(1);
+    lights.minimumLightSize = 0;
+    lights.maximumLightingDistance = 6;
+    prepare();
+    expect(lights.activeLightCount).toBe(0);
+    lights.maximumLightingDistance = 6.8;
+    prepare();
+    const scaled =
+      lights._state.tiles.parameters[4] / (light.color.red * light.intensity);
+    expect(scaled).toBeGreaterThan(0);
+    expect(scaled).toBeLessThan(1);
+  });
+
+  it("uses a full view list for tiles whose indices would exceed the device height", function () {
+    lights.maximumLightsPerView = 512;
+    for (let i = 0; i < 512; ++i) {
+      add(new Cartesian3(i % 2 ? -12 : 12, 0, -8), 12);
+    }
+    const limit = ContextLimits._maximumTextureSize;
+    try {
+      // The viewport is independent of the small pixel-readback framebuffer.
+      ContextLimits._maximumTextureSize = 256;
+      LocalLights.prepare(scene, scene.camera, 1152, 1152);
+      const tiles = lights._state.tiles;
+      expect(tiles.texture.height).toBeLessThanOrEqual(256);
+      expect(tiles._headers[(36 * 34 + 34) * 4 + 1]).toBe(512);
+      const reference = read(false);
+      const tiled = read(true);
+      expect(tiled).toEqual(reference);
+    } finally {
+      ContextLimits._maximumTextureSize = limit;
+    }
+  });
+
+  it("packs four pages into one sampler and preserves every overlapping light", function () {
+    lights.maximumLightsPerView = 1024;
+    for (let i = 0; i < 1030; ++i) {
+      add(new Cartesian3(0, 0, -8), 80);
+    }
+    prepare();
+    expect(lights.activeLightCount).toBe(1024);
+    expect(lights._state.tiles.maximumTileCount).toBe(1024);
+    expect(lights._state.tiles.capacity).toBe(1024);
+    expect(scene.frameState._sceneGISLocalLightTextureCount).toBe(1);
+    equivalent();
   });
 
   it("does not truncate 256 overlapping lights or alter their accumulation order", function () {

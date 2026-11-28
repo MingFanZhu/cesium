@@ -338,7 +338,7 @@ function captureProbe(collection, probe, frameState) {
       if (shadow) {
         shadow.update(frameState);
       }
-      LocalLights.prepare(scene, state.camera);
+      LocalLights.prepare(scene, state.camera, size, size);
       SurfaceWeather.prepare(scene, state.camera);
       state.passState.framebuffer = state.frames[state.face];
       state.clear.execute(context, state.passState);

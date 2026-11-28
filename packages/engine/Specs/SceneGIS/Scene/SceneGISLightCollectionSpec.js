@@ -206,7 +206,7 @@ describe("SceneGIS/Scene/SceneGISLightCollection", function () {
     scene = lights = world = shader = ibl = undefined;
   });
 
-  it("validates descriptors, clones inputs and borrows lights with bounded capacity", function () {
+  it("validates descriptors, clones inputs and borrows lights independently of the view budget", function () {
     setup();
     expect(() => new SceneGISPointLight()).toThrowDeveloperError();
     expect(
@@ -245,7 +245,10 @@ describe("SceneGIS/Scene/SceneGISLightCollection", function () {
     }
     scene.renderForSpecs();
     expect(lights._state.count).toBe(256);
-    expect(() => lamp()).toThrowDeveloperError();
+    lamp();
+    expect(lights.length).toBe(257);
+    scene.renderForSpecs();
+    expect(lights.activeLightCount).toBe(256);
     expect(lights.remove(light)).toBe(true);
     expect(lights.remove(light)).toBe(false);
     lights.destroy();
@@ -256,6 +259,68 @@ describe("SceneGIS/Scene/SceneGISLightCollection", function () {
     scene = undefined;
     expect(lights.isDestroyed()).toBe(true);
     expect(light.position).toEqual(position);
+  });
+
+  it("automatically displays an unmodeled emitter when budget or distance removes its direct lighting", function () {
+    setup();
+    const strong = lamp(-4),
+      weak = lamp(4);
+    strong.intensity *= 4;
+    lights.maximumLightsPerView = 1;
+    expect(lights.fallbackEmitterPixelSize).toBe(2);
+    const emitted = sample(4);
+    expect(emitted[0]).toBeGreaterThan(emitted[1] + 10);
+    expect(lights._pointEmitters.has(weak)).toBe(true);
+    const markerPosition = SceneTransforms.worldToWindowCoordinates(
+      scene,
+      weak.position,
+    );
+    expect(scene.pick(markerPosition)).toBeUndefined();
+    expect(lights._pointEmitters.has(strong)).toBe(false);
+    lights.maximumLightsPerView = 2;
+    expect(sample(4)[0]).toBeLessThan(emitted[0] - 10);
+    expect(lights._pointBatch).toBeUndefined();
+    lights.maximumLightingDistance = 10;
+    strong.range = weak.range = 4;
+    sample(4);
+    expect(lights.activeLightCount).toBe(0);
+    expect(lights._pointBatch.length).toBe(2);
+    expect(scene.frameState._sceneGISLocalLightTextureCount).toBe(0);
+    weak.emitterPixelSize = 0;
+    sample(4);
+    expect(lights._pointBatch.length).toBe(1);
+    lights.fallbackEmitterPixelSize = 0;
+    sample(4);
+    expect(lights._pointBatch).toBeUndefined();
+  });
+
+  it("keeps unlit fixture markers in one batch when lighting is disabled and releases the batch", function () {
+    setup();
+    const light = lamp();
+    light.emitterPixelSize = 9;
+    const other = lamp(4);
+    other.emitterPixelSize = 5;
+    lights.maximumLightsPerView = 0;
+    const lit = sample();
+    expect(lit[0]).toBeGreaterThan(lit[1] + 40);
+    expect(lights.activeLightCount).toBe(0);
+    expect(scene.frameState._sceneGISLocalLightTextureCount).toBe(0);
+    const batch = lights._pointBatch;
+    expect(batch.length).toBe(2);
+    light.emitterPixelSize = 0;
+    expect(sample()[0]).toBeLessThan(lit[0] - 40);
+    expect(batch.length).toBe(1);
+    lights.remove(other);
+    expect(batch.isDestroyed()).toBe(true);
+    expect(
+      () =>
+        new SceneGISPointLight({
+          position: Cartesian3.ZERO,
+          emitterPixelSize: -1,
+        }),
+    ).toThrowDeveloperError();
+    lights.maximumLightsPerView = 1025;
+    expect(() => scene.renderForSpecs()).toThrowDeveloperError();
   });
 
   [true, false].forEach(function (planar) {
