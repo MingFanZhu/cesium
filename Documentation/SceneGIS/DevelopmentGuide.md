@@ -991,6 +991,30 @@ MRT 用带宽/显存换取绘制和完整着色次数下降；必须在真实场
 GPU 回归入口为 SceneGIS/Scene/SceneGISScreenSpaceReflections，关联 AO、sky reflections、physical model
 和原生 IBL pipeline Specs；Shader 修改须先 gulp build。验证记录见 R6 review，架构边界见 ADR-0086。
 
+## 建筑立面灯带
+
+将 `SceneGISStripLight` 加入场景的 `SceneGISLightCollection`。建筑局部中心线放在灯罩实际安装位置，逐点提供墙面外法线，并传入建筑的 `modelMatrix`。曲线可直接使用 CAD 或 `CatmullRomSpline` 的采样点。宽度、弦偏差及到灯段的影响范围均用世界米。
+
+```js
+const V = Cesium.Cartesian3;
+const strip = lights.add(
+  new Cesium.SceneGISStripLight({
+    modelMatrix: buildingFrame,
+    positions: [new V(-6, -0.4, 5), new V(0, -0.4, 5.5), new V(2, 0, 6)],
+    normals: [new V(0, -1, 0), new V(0, -1, 0), new V(1, 0, 0)],
+    width: 0.12,
+    range: 4,
+    color: new Cesium.Color(1, 0.55, 0.26),
+    intensity: 16,
+    emissiveIntensity: 4,
+  }),
+);
+strip.show = false; // Keep the luminous diffuser visible.
+viewer.scene.requestRender();
+```
+
+`showEmitter` 控制连续灯体，可关闭以使用模型自带的发光灯罩。`show` 和集合的 `show` 控制照明。移除灯带将同时释放集合中的灯体。
+
 ## 矩形面光源
 
 矩形光与点光、聚光共用 `SceneGISLightCollection`（总容量 256，含隐藏灯）：

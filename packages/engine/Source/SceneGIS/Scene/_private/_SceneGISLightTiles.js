@@ -75,7 +75,7 @@ function uploadChanged(target, current, previous, length, firstRow, force) {
 // before division keeps near intersections and camera-inside lights conservative.
 function bounds(tiles, parameters, index, camera, width, height) {
   const p = index * 16;
-  const radius = Math.sqrt(parameters[p + 3]);
+  const radius = Math.sqrt(parameters[p + 3]) + parameters[p + 13];
   const x = parameters[p];
   const y = parameters[p + 1];
   const z = parameters[p + 2];
@@ -258,14 +258,11 @@ SceneGISLightTiles.prototype.update = function (count, camera, width, height) {
     height !== this._height ||
     camera.frustum.near !== this._near ||
     !Matrix4.equals(this._projection, projection);
-  // Only position and squared range affect tile coverage.
+  // Position, range and strip half-length affect the enclosing tile bounds.
   for (let i = 0; !gridChanged && i < count; i++) {
-    gridChanged = !equalRange(
-      this._baseBits,
-      this._uploadedBase,
-      i * 16,
-      i * 16 + 4,
-    );
+    gridChanged =
+      this._baseBits[i * 16 + 13] !== this._uploadedBase[i * 16 + 13] ||
+      !equalRange(this._baseBits, this._uploadedBase, i * 16, i * 16 + 4);
   }
   const previousTexture = this.texture;
   if (gridChanged) {

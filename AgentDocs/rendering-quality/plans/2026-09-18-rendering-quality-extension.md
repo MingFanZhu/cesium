@@ -550,3 +550,10 @@ local/curved/profile behavior. ADR-0204; no SDK/upstream changes.
 R38 technical gate is complete: [review](../reviews/2026-10-29-r38-water-boundary-bvh.md)
 records 94 release cases, two browser cases, direct GPU comparison and memory.
 Owner visual acceptance remains separate; no next implementation phase is active.
+
+## 建筑夜景光源，2026-11-28
+
+1. [立面灯带](2026-11-28-facade-strip.md)。接受建筑折线及曲线采样，验证连续发光灯体、墙面照明、共享资源和释放。
+2. 按视角管理局部光源。灯带验证提交后进入，覆盖多建筑登记、视角筛选、远景发光和高重叠场景。
+
+第一阶段[评审](../reviews/2026-11-28-facade-strip.md)已通过。

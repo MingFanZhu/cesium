@@ -107,9 +107,14 @@ bool sceneGISRectLight(int index, vec3 positionEC, out vec3 center, out vec3 rig
     up = sceneGISRectAxis(index, 1).xyz;
     // cross(up, right) points along the authored emission normal.
     float side = dot(-center, cross(up, right));
-    float ratio = dot(center, center) / positionRange.w;
+    // Strip walls fade from the closest point on the finite segment.
+    vec3 separation = center;
+    if (axis.w < 0.0) {
+        separation -= right * clamp(dot(center, right) / dot(right, right), -1.0, 1.0);
+    }
+    float ratio = dot(separation, separation) / positionRange.w;
     radiance = vec3(0.0);
-    if (ratio >= 1.0 || side == 0.0 || (side < 0.0 && axis.w == 0.0)) { return false; }
+    if (ratio >= 1.0 || side == 0.0 || (side < 0.0 && axis.w <= 0.0)) { return false; }
     float fade = 1.0 - ratio * ratio;
     radiance = sceneGISLocalParameter(index, 1).rgb * fade * fade;
     return true;

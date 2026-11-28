@@ -10,6 +10,7 @@ import localLights from "../../../Shaders/SceneGIS/Rendering/SceneGISLocalLights
 import localPbr from "../../../Shaders/SceneGIS/Rendering/SceneGISLocalPbr.js";
 import SceneGISSpotLight from "../SceneGISSpotLight.js";
 import SceneGISRectAreaLight from "../SceneGISRectAreaLight.js";
+import SceneGISStripLight from "../SceneGISStripLight.js";
 import LightTiles from "./_SceneGISLightTiles.js";
 import Validation from "./_SceneGISLightValidation.js";
 
@@ -38,6 +39,56 @@ function createState(collection) {
   return state;
 }
 
+function packLight(state, view, source, light, rectangle, spot, strip) {
+  const data = state.tiles.parameters;
+  const offset = state.count++ * 16;
+  Matrix4.multiplyByPoint(view, light.position, state.position);
+  data[offset] = state.position.x;
+  data[offset + 1] = state.position.y;
+  data[offset + 2] = state.position.z;
+  data[offset + 3] = source.range * source.range;
+  const color = source.color;
+  data[offset + 4] = color.red * source.intensity;
+  data[offset + 5] = color.green * source.intensity;
+  data[offset + 6] = color.blue * source.intensity;
+  data[offset + 7] = rectangle ? 0 : light.radius * light.radius;
+  data[offset + 13] = strip ? light.width * 0.5 : 0;
+  if (rectangle) {
+    if (strip) {
+      Cartesian3.clone(light.right, state.right);
+      Cartesian3.clone(light.up, state.up);
+    } else {
+      Cartesian3.normalize(light.direction, state.direction);
+      Cartesian3.normalize(light.up, state.up);
+      Cartesian3.cross(state.direction, state.up, state.right);
+      Cartesian3.normalize(state.right, state.right);
+      Cartesian3.cross(state.right, state.direction, state.up);
+    }
+    Matrix4.multiplyByPointAsVector(view, state.right, state.right);
+    Matrix4.multiplyByPointAsVector(view, state.up, state.up);
+    const axes = LightTiles.maximumLights * 16 + (state.count - 1) * 8;
+    data[axes] = state.right.x * light.width * 0.5;
+    data[axes + 1] = state.right.y * light.width * 0.5;
+    data[axes + 2] = state.right.z * light.width * 0.5;
+    data[axes + 3] = strip ? -1 : light.twoSided ? 1 : 0;
+    data[axes + 4] = state.up.x * light.height * 0.5;
+    data[axes + 5] = state.up.y * light.height * 0.5;
+    data[axes + 6] = state.up.z * light.height * 0.5;
+    data[offset + 12] = -2;
+  } else if (spot) {
+    Cartesian3.normalize(light.direction, state.direction);
+    Matrix4.multiplyByPointAsVector(view, state.direction, state.direction);
+    const outer = Math.cos(light.outerConeAngle);
+    data[offset + 8] = state.direction.x;
+    data[offset + 9] = state.direction.y;
+    data[offset + 10] = state.direction.z;
+    data[offset + 11] = outer;
+    data[offset + 12] = 1 / (Math.cos(light.innerConeAngle) - outer);
+  } else {
+    data[offset + 12] = -1;
+  }
+}
+
 /** @private */
 const SceneGISLocalLights = {};
 
@@ -53,6 +104,14 @@ SceneGISLocalLights.prepare = function (scene, camera = scene.camera) {
   if (typeof collection.show !== "boolean") {
     throw new DeveloperError("Light collection show must be a boolean.");
   }
+  for (const [strip, emitter] of collection._emitters) {
+    strip._validate();
+    emitter.show = strip.showEmitter;
+    const radiance = emitter.appearance.material.uniforms.radiance;
+    radiance.x = strip.color.red * strip.emissiveIntensity;
+    radiance.y = strip.color.green * strip.emissiveIntensity;
+    radiance.z = strip.color.blue * strip.emissiveIntensity;
+  }
   if (!collection.show || collection.length === 0) {
     state.tiles = state.tiles?.destroy();
     return;
@@ -60,65 +119,33 @@ SceneGISLocalLights.prepare = function (scene, camera = scene.camera) {
   if (scene.mode !== SceneMode.SCENE3D) {
     throw new DeveloperError("Local lighting requires SCENE3D.");
   }
-  const view = camera.viewMatrix;
   let rectangles = false;
   for (const light of collection._lights) {
-    const rectangle = light instanceof SceneGISRectAreaLight;
-    if (rectangle) {
-      Validation.rectangle(light);
-    } else {
-      Validation.point(light);
-    }
+    const strip = light instanceof SceneGISStripLight;
+    const rectangle = strip || light instanceof SceneGISRectAreaLight;
     const spot = light instanceof SceneGISSpotLight;
-    if (spot) {
-      Validation.spot(light);
+    if (!strip) {
+      if (rectangle) {
+        Validation.rectangle(light);
+      } else {
+        Validation.point(light);
+        if (spot) {
+          Validation.spot(light);
+        }
+      }
     }
     if (!light.show || light.intensity === 0) {
       continue;
     }
     state.tiles ??= new LightTiles(scene.context);
-    const data = state.tiles.parameters;
-    const offset = state.count++ * 16;
-    Matrix4.multiplyByPoint(view, light.position, state.position);
-    data[offset] = state.position.x;
-    data[offset + 1] = state.position.y;
-    data[offset + 2] = state.position.z;
-    data[offset + 3] = light.range * light.range;
-    const color = light.color;
-    data[offset + 4] = color.red * light.intensity;
-    data[offset + 5] = color.green * light.intensity;
-    data[offset + 6] = color.blue * light.intensity;
-    data[offset + 7] = rectangle ? 0 : light.radius * light.radius;
-    if (rectangle) {
-      rectangles = true;
-      Cartesian3.normalize(light.direction, state.direction);
-      Cartesian3.normalize(light.up, state.up);
-      Cartesian3.cross(state.direction, state.up, state.right);
-      Cartesian3.normalize(state.right, state.right);
-      Cartesian3.cross(state.right, state.direction, state.up);
-      Matrix4.multiplyByPointAsVector(view, state.right, state.right);
-      Matrix4.multiplyByPointAsVector(view, state.up, state.up);
-      const axes = LightTiles.maximumLights * 16 + (state.count - 1) * 8;
-      data[axes] = state.right.x * light.width * 0.5;
-      data[axes + 1] = state.right.y * light.width * 0.5;
-      data[axes + 2] = state.right.z * light.width * 0.5;
-      data[axes + 3] = light.twoSided ? 1 : 0;
-      data[axes + 4] = state.up.x * light.height * 0.5;
-      data[axes + 5] = state.up.y * light.height * 0.5;
-      data[axes + 6] = state.up.z * light.height * 0.5;
-      data[offset + 12] = -2;
-    } else if (spot) {
-      Cartesian3.normalize(light.direction, state.direction);
-      Matrix4.multiplyByPointAsVector(view, state.direction, state.direction);
-      const outer = Math.cos(light.outerConeAngle);
-      data[offset + 8] = state.direction.x;
-      data[offset + 9] = state.direction.y;
-      data[offset + 10] = state.direction.z;
-      data[offset + 11] = outer;
-      data[offset + 12] = 1 / (Math.cos(light.innerConeAngle) - outer);
+    if (strip) {
+      for (const segment of light._segments) {
+        packLight(state, camera.viewMatrix, light, segment, true, false, true);
+      }
     } else {
-      data[offset + 12] = -1;
+      packLight(state, camera.viewMatrix, light, light, rectangle, spot, false);
     }
+    rectangles ||= rectangle;
   }
   if (state.count) {
     state.tiles.hasRectangles = rectangles;

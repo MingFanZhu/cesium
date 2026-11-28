@@ -13,6 +13,7 @@ import {
   SceneGISPointLight,
   SceneGISRectAreaLight,
   SceneGISSpotLight,
+  SceneGISStripLight,
 } from "../../../index.js";
 import localLightsShader from "../../../Source/Shaders/SceneGIS/Rendering/SceneGISLocalLights.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
@@ -248,6 +249,33 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     equivalent();
     expect(lights._state.tiles.headerRow).toBe(38);
     expect(lights._state.tiles.maximumTileCount).toBeLessThan(80);
+  });
+
+  it("lights both ends of a long facade strip using one segment", function () {
+    const normal = Matrix4.multiplyByPointAsVector(
+      scene.camera.inverseViewMatrix,
+      Cartesian3.UNIT_Z,
+      new Cartesian3(),
+    );
+    const positions = [-14, -7, 0, 7, 14].map((x) =>
+      world(new Cartesian3(x, 0, -10)),
+    );
+    lights.add(
+      new SceneGISStripLight({
+        positions,
+        normals: positions.map(() => normal),
+        width: 0.5,
+        range: 3,
+        intensity: 20,
+      }),
+    );
+    equivalent();
+    const pixels = read(true);
+    const at = (x, y) => pixels[(y * width + x) * 4];
+    expect(at(12, 48)).toBeGreaterThan(0.05);
+    expect(at(116, 48)).toBeGreaterThan(0.05);
+    expect(at(64, 64)).toBe(0);
+    expect(lights._state.count).toBe(1);
   });
 
   it("does not truncate 256 overlapping lights or alter their accumulation order", function () {

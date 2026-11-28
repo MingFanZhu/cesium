@@ -24,8 +24,9 @@ function vector(name, value) {
 
 /** @private */
 const SceneGISLightValidation = {
-  common(light) {
-    vector("position", light.position);
+  number,
+  vector,
+  emission(light) {
     const color = light.color;
     if (
       !color ||
@@ -45,6 +46,10 @@ const SceneGISLightValidation = {
     }
     number("intensity", light.intensity, 0);
     number("range", light.range, 0, false);
+  },
+  common(light) {
+    vector("position", light.position);
+    SceneGISLightValidation.emission(light);
   },
   point(light) {
     SceneGISLightValidation.common(light);

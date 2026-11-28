@@ -10,8 +10,8 @@
 | Status                 | `active`                                                                                     |
 | Planning model         | `extension`                                                                                  |
 | Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)                                   |
-| Current phase          | WebGL2 综合审阅的 11 项修复已完成                                                            |
-| Active phase plan      | 无。[已完成的 WebGL2 修复清单](plans/2026-11-28-webgl2-remediation.md)                       |
+| Current phase          | 建筑立面灯带                                                                                 |
+| Active phase plan      | 无（灯带技术评审完成）                                                                       |
 | Active standalone plan | None; [completed twilight sky reflections fix](plans/2026-11-24-twilight-sky-reflections.md) |
 | Architecture contact   | Current task                                                                                 |
 | Execution contact      | Current task                                                                                 |
@@ -36,6 +36,8 @@
 - R1 example: [级联阴影](../../Test/Planar/级联阴影.html).
 
 ## Current handoff
+
+[立面灯带技术评审](reviews/2026-11-28-facade-strip.md)已完成。下一阶段评估各相机可见光源预算与远景灯体。
 
 2026-11-28 R4 的纯天空 TAA 重建与体积云一并验证。[云缘计划](../atmosphere-clouds-effects/plans/2026-11-28-cloud-edge-reconstruction.md)记录现象、范围与验证方法。
 

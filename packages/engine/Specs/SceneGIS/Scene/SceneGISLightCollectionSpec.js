@@ -76,7 +76,8 @@ describe("SceneGIS/Scene/SceneGISLightCollection", function () {
       world.show = terrain;
     } else if (terrain) {
       world = scene.globe = new Globe();
-      world.baseColor = Color.WHITE;
+      // Leave headroom for measuring additional radiance in the LDR readback.
+      world.baseColor = new Color(0.2, 0.2, 0.2, 1);
       world.enableLighting = true;
       world.showGroundAtmosphere = false;
       world.lightingFadeOutDistance = 0;
@@ -501,7 +502,10 @@ describe("SceneGIS/Scene/SceneGISLightCollection", function () {
         await pollToPromise(
           () => {
             scene.renderForSpecs();
-            return world.tilesLoaded;
+            return (
+              world.tilesLoaded &&
+              (planar || scene.frameState._sceneGISGlobeLighting?.active)
+            );
           },
           { timeout: 10000 },
         );
@@ -561,7 +565,8 @@ describe("SceneGIS/Scene/SceneGISLightCollection", function () {
     sample();
     expect(hdrTexture.isDestroyed()).toBe(true);
     const ldrTexture = scene.postProcessStages.getOutputTexture(bloom.name);
-    expect(ldrTexture.pixelDatatype).toBe(PixelDatatype.UNSIGNED_BYTE);
+    // Deferred storage stays linear HDR with either display curve.
+    expect(ldrTexture.pixelDatatype).toBe(PixelDatatype.HALF_FLOAT);
     scene.destroyForSpecs();
     scene = undefined;
     expect(ldrTexture.isDestroyed()).toBe(true);
