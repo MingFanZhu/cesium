@@ -208,6 +208,7 @@ function destroyResources(resources) {
   destroyResource(resources.cloudHistoryFramebuffer0);
   destroyResource(resources.cloudHistoryFramebuffer1);
   destroyResource(resources.backgroundProgram);
+  destroyResource(resources.diffuseIrradianceProgram);
   destroyResource(resources.starsProgram);
   destroyResource(resources.starsVertexArray);
   destroyResource(resources.starsVertexBuffer);
@@ -508,7 +509,7 @@ function createCloudStbnTexture(context, buffer) {
   });
 }
 
-function createProgram(
+function acquireProgram(
   context,
   fragmentSource,
   globe,
@@ -517,7 +518,6 @@ function createProgram(
   globeCloudLibrarySource = globeCloudSource,
   vertexShaderSource = vertexSource,
   locations = attributeLocations,
-  waitForLink = true,
 ) {
   const defines = globe
     ? [
@@ -561,21 +561,32 @@ function createProgram(
     defines,
     sources,
   });
-  const program = ShaderProgram.fromCache({
+  return ShaderProgram.fromCache({
     context,
     vertexShaderSource,
     fragmentShaderSource,
     attributeLocations: locations,
   });
+}
+
+function createProgram(...args) {
+  const program = acquireProgram(...args);
   try {
-    if (waitForLink) {
-      program._bind();
-    }
+    program._bind();
   } catch (error) {
     destroyResource(program);
     throw error;
   }
   return program;
+}
+
+function preparePrograms(programs) {
+  let ready = true;
+  // Submit every link on the first visit, including those after a pending one.
+  for (const program of Object.values(programs)) {
+    ready = program._prepare() && ready;
+  }
+  return ready;
 }
 
 function createPostProgram(context, fragmentSource, waitForLink = true) {
@@ -874,16 +885,11 @@ function ensureGlobeShadowResources(renderer, context, resolution) {
     if (!defined(programs)) {
       programs = {};
       renderer._pendingShadowPrograms = programs;
-      programs.program = createProgram(
+      programs.program = acquireProgram(
         context,
         cloudShadowFragmentSource,
         renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE,
         ["SCENEGIS_CLOUD_SHADOW_PASS"],
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        false,
       );
       programs.resolveProgram = createPostProgram(
         context,
@@ -1380,7 +1386,7 @@ function publishShadowHistorySnapshot(renderer) {
   snapshot.detail = cloudQualityProfiles[owner._cloudQuality].detail;
 }
 
-function createStars(renderer, context, candidate, globe) {
+function createStars(renderer, context, candidate) {
   // Fixed seed and uniform solid-angle sampling: no poles, cube seams or
   // frame-dependent noise. These directions do not represent real constellations.
   let seed = 0x6d2b79f5;
@@ -1437,16 +1443,6 @@ function createStars(renderer, context, candidate, globe) {
   });
   // The VAO owns both buffers, including the shared instance attributes.
   candidate.starsVertexBuffer = candidate.starsQuadBuffer = undefined;
-  candidate.starsProgram = createProgram(
-    context,
-    starsFragmentSource,
-    globe,
-    undefined,
-    undefined,
-    undefined,
-    starsVertexSource,
-    starAttributeLocations,
-  );
   candidate.starsCommand = new DrawCommand({
     vertexArray: candidate.starsVertexArray,
     shaderProgram: candidate.starsProgram,
@@ -1592,17 +1588,15 @@ function createGlobeDirectionalIrradiance(context, resources) {
     sampler: linearSampler,
   });
   let framebuffer;
-  let program;
   try {
     framebuffer = new Framebuffer({
       context,
       colorTextures: [atlas],
       destroyAttachments: false,
     });
-    program = createProgram(context, diffuseIrradianceFragmentSource, true);
     const command = new DrawCommand({
       vertexArray: resources.vertexArray,
-      shaderProgram: program,
+      shaderProgram: resources.diffuseIrradianceProgram,
       uniformMap: {
         u_transmittanceTexture: () => resources.transmittanceTexture,
         u_scatteringTexture: () => resources.scatteringTexture,
@@ -1623,14 +1617,67 @@ function createGlobeDirectionalIrradiance(context, resources) {
     atlas.destroy();
     throw error;
   } finally {
-    destroyResource(program);
     destroyResource(framebuffer);
   }
 }
 
-function createResources(renderer, context, buffers) {
-  const candidate = {};
+function acquireAtmospherePrograms(context, globe, programs) {
+  programs.backgroundProgram = acquireProgram(
+    context,
+    backgroundFragmentSource,
+    globe,
+  );
+  programs.starsProgram = acquireProgram(
+    context,
+    starsFragmentSource,
+    globe,
+    undefined,
+    undefined,
+    undefined,
+    starsVertexSource,
+    starAttributeLocations,
+  );
+  if (globe) {
+    programs.diffuseIrradianceProgram = acquireProgram(
+      context,
+      diffuseIrradianceFragmentSource,
+      globe,
+    );
+  }
+}
+
+function acquireAerialProgram(context, globe, useLogDepth, withClouds) {
+  const defines = withClouds ? [] : ["SCENEGIS_NO_CLOUDS"];
+  if (useLogDepth) {
+    defines.push("LOG_DEPTH", "LOG_DEPTH_READ_ONLY");
+  }
+  return acquireProgram(context, aerialFragmentSource, globe, defines);
+}
+
+function createResources(renderer, context, buffers, prepared) {
+  const candidate = prepared ?? {};
+  const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
+  const withClouds = !defined(prepared) && defined(buffers.cloudShape);
   try {
+    if (!defined(prepared)) {
+      // Explicit generation replacement validates both encodings before swapping.
+      acquireAtmospherePrograms(context, globe, candidate);
+      candidate.aerialProgram = acquireAerialProgram(
+        context,
+        globe,
+        false,
+        withClouds,
+      );
+      candidate.aerialLogDepthProgram = acquireAerialProgram(
+        context,
+        globe,
+        true,
+        withClouds,
+      );
+      for (const program of Object.values(candidate)) {
+        program._bind();
+      }
+    }
     candidate.vertexBuffer = Buffer.createVertexBuffer({
       context,
       typedArray: fullscreenQuad,
@@ -1649,27 +1696,6 @@ function createResources(renderer, context, buffers) {
     });
     // VertexArray owns its vertex buffers after successful construction.
     candidate.vertexBuffer = undefined;
-    const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
-    candidate.backgroundProgram = createProgram(
-      context,
-      backgroundFragmentSource,
-      globe,
-    );
-    const aerialDefines = defined(buffers.cloudShape)
-      ? []
-      : ["SCENEGIS_NO_CLOUDS"];
-    candidate.aerialProgram = createProgram(
-      context,
-      aerialFragmentSource,
-      globe,
-      aerialDefines,
-    );
-    candidate.aerialLogDepthProgram = createProgram(
-      context,
-      aerialFragmentSource,
-      globe,
-      [...aerialDefines, "LOG_DEPTH", "LOG_DEPTH_READ_ONLY"],
-    );
     candidate.transmittanceTexture = createTexture2D(
       context,
       256,
@@ -1696,6 +1722,8 @@ function createResources(renderer, context, buffers) {
         candidate,
       );
       original.destroy();
+      destroyResource(candidate.diffuseIrradianceProgram);
+      candidate.diffuseIrradianceProgram = undefined;
     }
     const renderState = RenderState.fromCache({
       cull: { enabled: false },
@@ -1713,20 +1741,20 @@ function createResources(renderer, context, buffers) {
     });
     candidate.aerialCommand = new DrawCommand({
       vertexArray: candidate.vertexArray,
-      shaderProgram: candidate.aerialProgram,
+      shaderProgram: candidate.aerialProgram ?? candidate.aerialLogDepthProgram,
       uniformMap: renderer._uniformMap,
       renderState,
       primitiveType: PrimitiveType.TRIANGLE_STRIP,
       count: 4,
       owner: renderer,
     });
-    if (defined(buffers.cloudShape)) {
+    if (withClouds) {
       Object.assign(
         candidate,
         createCloudResources(renderer, context, buffers, candidate.vertexArray),
       );
     }
-    createStars(renderer, context, candidate, globe);
+    createStars(renderer, context, candidate);
   } catch (error) {
     destroyResources(candidate);
     throw error;
@@ -2097,6 +2125,7 @@ function SceneGISEnvironmentEffectsRenderer(options) {
   this._owner = options.owner;
   this._resources = undefined;
   this._pendingCloudResources = undefined;
+  this._pendingAtmospherePrograms = undefined;
   this._bloomResources = undefined;
   this._worldToStars = Matrix3.clone(Matrix3.IDENTITY);
   this._starObserver = new Cartesian3();
@@ -2470,12 +2499,70 @@ SceneGISEnvironmentEffectsRenderer.prototype.publishResources = function (
   buffers,
 ) {
   const candidate = createResources(this, context, buffers);
+  this.cancelAtmospherePreparation();
   this.cancelCloudPreparation();
   const previous = this._resources;
   this._resources = candidate;
   this.invalidateCloudHistory("generation-replacement");
   destroyResources(previous);
 };
+
+SceneGISEnvironmentEffectsRenderer.prototype.cancelAtmospherePreparation =
+  function () {
+    destroyResources(this._pendingAtmospherePrograms);
+    this._pendingAtmospherePrograms = undefined;
+  };
+
+SceneGISEnvironmentEffectsRenderer.prototype.currentAerialProgram =
+  function () {
+    if (!defined(this._scene)) {
+      return undefined;
+    }
+    return this._scene.frameState.useLogDepth
+      ? this._resources?.aerialLogDepthProgram
+      : this._resources?.aerialProgram;
+  };
+
+SceneGISEnvironmentEffectsRenderer.prototype.prepareAtmosphereResources =
+  function (context, buffers) {
+    if (defined(this.currentAerialProgram())) {
+      if (defined(this._pendingAtmospherePrograms)) {
+        this.cancelAtmospherePreparation();
+      }
+      return true;
+    }
+    try {
+      let programs = this._pendingAtmospherePrograms;
+      if (!defined(programs)) {
+        programs = {};
+        this._pendingAtmospherePrograms = programs;
+        const globe = this._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
+        if (!defined(this._resources)) {
+          acquireAtmospherePrograms(context, globe, programs);
+        }
+        const logDepth = this._scene.frameState.useLogDepth;
+        programs[logDepth ? "aerialLogDepthProgram" : "aerialProgram"] =
+          acquireAerialProgram(context, globe, logDepth, false);
+      }
+      if (preparePrograms(programs)) {
+        this._pendingAtmospherePrograms = undefined;
+        if (defined(this._resources)) {
+          Object.assign(this._resources, programs);
+        } else {
+          this._resources = createResources(this, context, buffers, programs);
+          this.invalidateCloudHistory("generation-replacement");
+        }
+        if (defined(this.currentAerialProgram())) {
+          return true;
+        }
+      }
+      this._scene.requestRender();
+      return false;
+    } catch (error) {
+      this.cancelAtmospherePreparation();
+      throw error;
+    }
+  };
 
 SceneGISEnvironmentEffectsRenderer.prototype.hasCloudResources = function () {
   const resources = this._resources;
@@ -2518,6 +2605,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.prepareCloudResources = function (
   let pending = this._pendingCloudResources;
   try {
     if (!defined(pending)) {
+      this.cancelAtmospherePreparation();
       pending = { useLogDepth, resources: {} };
       this._pendingCloudResources = pending;
       const globe = this._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
@@ -2528,25 +2616,15 @@ SceneGISEnvironmentEffectsRenderer.prototype.prepareCloudResources = function (
         ["cloudResolve", cloudResolveFragmentSource],
         ["aerial", aerialFragmentSource],
       ]) {
-        pending.resources[`${name}${suffix}`] = createProgram(
+        pending.resources[`${name}${suffix}`] = acquireProgram(
           context,
           source,
           globe,
           defines,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          false,
         );
       }
     }
-    let ready = true;
-    // Visit every program even while an earlier one is pending, submitting all links.
-    for (const program of Object.values(pending.resources)) {
-      ready = program._prepare() && ready;
-    }
-    if (!ready) {
+    if (!preparePrograms(pending.resources)) {
       this._scene.requestRender();
       return false;
     }
@@ -3569,6 +3647,14 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
   if (isUnderground(this)) {
     return colorTexture;
   }
+  const aerialProgram = this.currentAerialProgram();
+  if (!defined(aerialProgram)) {
+    // The native depth mode may change after the controller update.
+    this._scene.requestRender();
+    return bloomActive
+      ? executeBloom(this, context, colorTexture, depthTexture)
+      : colorTexture;
+  }
   void idTexture;
   const deferred = this._scene._sceneGISDeferred;
   this._linearSceneDepth = deferred?.ready === true;
@@ -3619,9 +3705,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
   this._inputColorTexture = colorTexture;
   this._depthTexture = depthTexture;
   const command = this._resources.aerialCommand;
-  command.shaderProgram = this._scene.frameState.useLogDepth
-    ? this._resources.aerialLogDepthProgram
-    : this._resources.aerialProgram;
+  command.shaderProgram = aerialProgram;
   command.framebuffer = framebuffer.framebuffer;
   if (!defined(this._aerialPassState)) {
     this._aerialPassState = new PassState(context);
@@ -3659,6 +3743,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
+  this.cancelAtmospherePreparation();
   this.cancelCloudPreparation();
   this.releaseGlobeLighting();
   destroyResources(this._resources);

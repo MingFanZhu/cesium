@@ -335,6 +335,7 @@ function setPipelineEnabled(controller, enabled) {
   pipeline.invalidateCloudHistory(enabled ? "enable" : "disable");
   pipeline.enabled = enabled;
   if (!enabled) {
+    pipeline.cancelAtmospherePreparation();
     pipeline.cancelCloudPreparation();
     pipeline.releaseGlobeLighting();
     pipeline.detach();
@@ -527,13 +528,10 @@ function publishPendingResources(controller, scene) {
   try {
     if (defined(controller._pendingBuffers)) {
       const buffers = controller._pendingBuffers;
+      if (!pipeline.prepareAtmosphereResources(scene.context, buffers)) {
+        return;
+      }
       controller._pendingBuffers = undefined;
-      // Publish the atmosphere while cloud programs compile independently.
-      pipeline.publishResources(scene.context, {
-        transmittance: buffers.transmittance,
-        scattering: buffers.scattering,
-        irradiance: buffers.irradiance,
-      });
       if (defined(buffers.cloudShape)) {
         controller._pendingCloudBuffers = buffers;
       }
@@ -541,8 +539,12 @@ function publishPendingResources(controller, scene) {
     }
     if (!controller._showClouds) {
       pipeline.cancelCloudPreparation();
-    } else if (
-      controller._ready &&
+    }
+    if (!controller._ready) {
+      return;
+    }
+    if (
+      controller._showClouds &&
       (defined(controller._pendingCloudBuffers) || pipeline.hasCloudTextures())
     ) {
       if (
@@ -553,9 +555,10 @@ function publishPendingResources(controller, scene) {
       ) {
         controller._pendingCloudBuffers = undefined;
       }
+    } else {
+      pipeline.prepareAtmosphereResources(scene.context);
     }
     if (
-      controller._ready &&
       controller._showClouds &&
       !pipeline.hasCloudTextures() &&
       !controller._cloudGenerationStarted
@@ -563,6 +566,8 @@ function publishPendingResources(controller, scene) {
       void fetchEnvironmentAssets(controller, controller._generation, true);
     }
   } catch (error) {
+    controller._pendingBuffers = undefined;
+    controller._pendingCloudBuffers = undefined;
     raiseGenerationError(controller, controller._generation, error);
   }
 }
@@ -930,7 +935,9 @@ Object.defineProperties(SceneGISEnvironmentEffects.prototype, {
     get: function () {
       return (
         this._ready &&
-        (!this._enabled || !this._showClouds || this._pipeline.cloudsReady())
+        (!this._enabled ||
+          (defined(this._pipeline.currentAerialProgram()) &&
+            (!this._showClouds || this._pipeline.cloudsReady())))
       );
     },
   },

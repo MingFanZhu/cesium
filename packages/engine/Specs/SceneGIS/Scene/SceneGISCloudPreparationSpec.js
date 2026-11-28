@@ -8,7 +8,7 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
   let held;
   let queries;
 
-  async function initialize() {
+  async function initialize(holdAtmosphere = false) {
     scene = createScene();
     scene.globe = new Globe();
     scene.globe.showGroundAtmosphere = false;
@@ -32,14 +32,25 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
       showLensFlare: false,
     });
     effects.connectedCallback({});
+    if (holdAtmosphere) {
+      holdCompletion();
+    }
     effects.firstUpdate(scene, scene.frameState.time);
     await pollToPromise(
       () => {
         effects.update(scene, scene.frameState.time);
-        return effects.ready;
+        return holdAtmosphere
+          ? !!effects._pipeline._pendingAtmospherePrograms
+          : effects.ready;
       },
       { timeout: 60000 },
     );
+    if (!holdAtmosphere) {
+      holdCompletion();
+    }
+  }
+
+  function holdCompletion() {
     const gl = scene.context._gl;
     const extension = gl.getExtension("KHR_parallel_shader_compile");
     if (!extension) {
@@ -58,6 +69,29 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     effects.update(scene, scene.frameState.time);
   }
 
+  async function waitForAtmosphere() {
+    let failure;
+    const removeListener = effects.errorEvent.addEventListener(
+      (owner, error) => {
+        failure = error;
+      },
+    );
+    try {
+      await pollToPromise(
+        () => {
+          update();
+          if (failure) {
+            throw failure;
+          }
+          return effects.ready;
+        },
+        { timeout: 60000 },
+      );
+    } finally {
+      removeListener();
+    }
+  }
+
   async function startClouds() {
     effects.showClouds = true;
     await pollToPromise(() => {
@@ -72,6 +106,83 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     effects = undefined;
     scene = undefined;
   });
+
+  it("publishes the atmosphere after all current-depth programs finish and prepares the other depth without rebuilding the LUTs", async function () {
+    await initialize(true);
+    const pipeline = effects._pipeline;
+    expect(Object.keys(pipeline._pendingAtmospherePrograms).sort()).toEqual([
+      "aerialLogDepthProgram",
+      "backgroundProgram",
+      "diffuseIrradianceProgram",
+      "starsProgram",
+    ]);
+    expect(pipeline.hasResources()).toBe(false);
+    expect(effects.ready).toBe(false);
+    expect(
+      queries.calls
+        .allArgs()
+        .some((args) => args[1] === scene.context._gl.LINK_STATUS),
+    ).toBe(false);
+    const atlasProgram =
+      pipeline._pendingAtmospherePrograms.diffuseIrradianceProgram;
+    held = false;
+    await waitForAtmosphere();
+    const resources = pipeline._resources;
+    const atlas = resources.irradianceTexture;
+    const log = pipeline.currentAerialProgram();
+    expect(log).toBe(resources.aerialLogDepthProgram);
+    expect(resources.aerialProgram).toBeUndefined();
+    expect(resources.diffuseIrradianceProgram).toBeUndefined();
+    // Scene ends the draw frame before the next initializeFrame sweeps the cache.
+    scene.context.endFrame();
+    scene.context.shaderCache.destroyReleasedShaderPrograms();
+    expect(atlasProgram.isDestroyed()).toBe(true);
+
+    held = true;
+    scene.frameState.useLogDepth = false;
+    update();
+    expect(effects.ready).toBe(false);
+    expect(pipeline.currentAerialProgram()).toBeUndefined();
+    expect(Object.keys(pipeline._pendingAtmospherePrograms)).toEqual([
+      "aerialProgram",
+    ]);
+    held = false;
+    await waitForAtmosphere();
+    expect(pipeline.currentAerialProgram()).toBe(resources.aerialProgram);
+    expect(resources.irradianceTexture).toBe(atlas);
+    scene.frameState.useLogDepth = true;
+    update();
+    expect(pipeline.currentAerialProgram()).toBe(log);
+    expect(pipeline._pendingAtmospherePrograms).toBeUndefined();
+  }, 120000);
+
+  it("releases uncommitted atmosphere programs on disable and on a failed generation", async function () {
+    await initialize(true);
+    const pipeline = effects._pipeline;
+    const cancelled = Object.values(pipeline._pendingAtmospherePrograms);
+    effects.enabled = false;
+    scene.context.shaderCache.destroyReleasedShaderPrograms();
+    expect(cancelled.every((program) => program.isDestroyed())).toBe(true);
+    expect(pipeline._pendingAtmospherePrograms).toBeUndefined();
+    effects.enabled = true;
+    await pollToPromise(() => {
+      update();
+      return !!pipeline._pendingAtmospherePrograms;
+    });
+    const pending = Object.values(pipeline._pendingAtmospherePrograms);
+    const error = new Error("atmosphere preparation failure");
+    spyOn(pending[0], "_prepare").and.throwError(error);
+    const errors = jasmine.createSpy("errors");
+    effects.errorEvent.addEventListener(errors);
+    update();
+    update();
+    expect(errors.calls.allArgs()).toEqual([[effects, error]]);
+    expect(effects.ready).toBe(false);
+    expect(pipeline.hasResources()).toBe(false);
+    expect(effects._pendingBuffers).toBeUndefined();
+    scene.context.shaderCache.destroyReleasedShaderPrograms();
+    expect(pending.every((program) => program.isDestroyed())).toBe(true);
+  }, 120000);
 
   it("publishes three current-depth programs atomically, then reuses assets and both depth variants", async function () {
     await initialize();

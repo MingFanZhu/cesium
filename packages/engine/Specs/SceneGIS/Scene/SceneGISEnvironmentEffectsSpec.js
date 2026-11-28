@@ -599,7 +599,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
     return world;
   }
 
-  async function publishPlanarResources() {
+  async function publishPlanarResources(warmBothDepths = false) {
     // These existing medium fixtures exercise warm cloud resources. Cold loading
     // is covered by SceneGISDefaultEnvironmentSpec.
     const showClouds = effects.showClouds;
@@ -613,6 +613,18 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
       },
       { timeout: 60000 },
     );
+    if (warmBothDepths) {
+      const initialDepth = scene.frameState.useLogDepth;
+      scene.frameState.useLogDepth = !initialDepth;
+      await pollToPromise(
+        () => {
+          effects.update(scene, scene.frameState.time);
+          return effects.ready;
+        },
+        { timeout: 60000 },
+      );
+      scene.frameState.useLogDepth = initialDepth;
+    }
     effects.showClouds = showClouds;
   }
 
@@ -10149,7 +10161,7 @@ ${hardCascadeLibrary}`;
       return;
     }
 
-    await publishPlanarResources();
+    await publishPlanarResources(true);
     expect(fetch).toHaveBeenCalledTimes(8);
     const assetUrls = fetch.calls.all().map((call) => String(call.args[0]));
     for (const url of assetUrls.slice(0, 3)) {
@@ -10314,7 +10326,7 @@ ${hardCascadeLibrary}`;
     if (!SceneGISEnvironmentEffects.isSupported(scene)) {
       return;
     }
-    await publishPlanarResources();
+    await publishPlanarResources(true);
     const resources = effects._pipeline._resources;
     const command = resources.aerialCommand;
     const input = scene.context.defaultTexture;
@@ -10927,8 +10939,7 @@ ${hardCascadeLibrary}`;
     expect(fetch).not.toHaveBeenCalled();
     expect(compile).not.toHaveBeenCalled();
     expect(effects._pipeline._resources).toBe(resources);
-    expect(resources.aerialProgram.isDestroyed()).toBe(false);
-    expect(resources.aerialLogDepthProgram.isDestroyed()).toBe(false);
+    expect(effects._pipeline.currentAerialProgram().isDestroyed()).toBe(false);
     function setCalibrationScale(property, value) {
       effects[property] = value;
     }

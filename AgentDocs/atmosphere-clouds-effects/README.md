@@ -4,6 +4,8 @@
 
 ## Status
 
+- 已完成[基础大气异步准备](plans/2026-11-28-atmosphere-preparation.md)与[技术评审](reviews/2026-11-28-atmosphere-preparation.md)。
+  球面冷启动的基础大气单次调用从 2312 ms 降至 11 ms，七项严格 WebGL 用例通过。
 - 最新修复 [降雨播放时的暮光云历史](plans/2026-11-26-rain-twilight-cloud-history.md)及
   [评审](reviews/2026-11-26-rain-twilight-cloud-history.md)。Viewer 停雨对照确认云历史逐帧失效，
   本地引擎复测保留连续降雨帧的历史。无上游文件或 SGP 改动。
