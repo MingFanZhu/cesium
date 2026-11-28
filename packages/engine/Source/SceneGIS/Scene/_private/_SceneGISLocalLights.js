@@ -8,12 +8,13 @@ import ShaderSource from "../../../Renderer/ShaderSource.js";
 import SceneMode from "../../../Scene/SceneMode.js";
 import localLights from "../../../Shaders/SceneGIS/Rendering/SceneGISLocalLights.js";
 import localPbr from "../../../Shaders/SceneGIS/Rendering/SceneGISLocalPbr.js";
-import SceneGISSpotLight from "../SceneGISSpotLight.js";
-import SceneGISRectAreaLight from "../SceneGISRectAreaLight.js";
-import SceneGISStripLight from "../SceneGISStripLight.js";
+import LightInputs, {
+  rectangleKind,
+  spotKind,
+  stripKind,
+} from "./_SceneGISLightInputs.js";
 import LightTiles from "./_SceneGISLightTiles.js";
 import LightSelection from "./_SceneGISLightSelection.js";
-import Validation from "./_SceneGISLightValidation.js";
 
 const passes = [Pass.GLOBE, Pass.CESIUM_3D_TILE, Pass.OPAQUE, Pass.TRANSLUCENT];
 const phongPattern = /czm_(?:private_phong|phong|translucentPhong)\s*\(/;
@@ -95,6 +96,43 @@ function packLight(state, view, entry) {
 /** @private */
 const SceneGISLocalLights = {};
 
+function prepareBlock(collection, inputs, block, selection, main, direct) {
+  const length = direct ? block.end - block.start : block.emitters.length;
+  for (let j = 0; j < length; ++j) {
+    const i = direct ? block.start + j : block.emitters[j];
+    const light = collection._lights[i];
+    const kind = inputs.kinds[i];
+    if (kind === stripKind) {
+      if (main) {
+        collection._updateStripEmitter(light);
+      }
+      if (direct && light.show && light.intensity > 0) {
+        for (const segment of light._segments) {
+          selection.consider(light, segment, true, false, inputs.luminances[i]);
+        }
+      }
+      continue;
+    }
+    if (main && light.emitterPixelSize > 0) {
+      collection._updatePointEmitter(light, light.emitterPixelSize, 1);
+    }
+    if (!collection.show || !light.show || light.intensity === 0) {
+      continue;
+    }
+    if (direct) {
+      selection.consider(
+        light,
+        light,
+        kind === rectangleKind,
+        kind === spotKind,
+        inputs.luminances[i],
+      );
+    } else if (light.emitterPixelSize === undefined) {
+      selection.considerEmitter(light, inputs.luminances[i]);
+    }
+  }
+}
+
 SceneGISLocalLights.prepare = function (
   scene,
   camera = scene.camera,
@@ -110,11 +148,6 @@ SceneGISLocalLights.prepare = function (
     collection._state ?? (collection._state = createState(collection));
   const main = camera === scene.camera;
   const selection = state.selection;
-  state.count = 0;
-  if (main) {
-    state.mainCount = 0;
-    ++collection._pointFrame;
-  }
   collection._validateBudget();
   if (typeof collection.show !== "boolean") {
     throw new DeveloperError("Light collection show must be a boolean.");
@@ -126,39 +159,38 @@ SceneGISLocalLights.prepare = function (
   ) {
     throw new DeveloperError("Local lighting requires SCENE3D.");
   }
+  const inputs = collection._inputs ?? (collection._inputs = new LightInputs());
+  inputs.refresh(collection._lights);
+  if (
+    main &&
+    inputs.mainViewReady &&
+    selection.matchesView(collection, camera, width, height)
+  ) {
+    scene.frameState._sceneGISLocalLightTextureCount = state.count > 0 ? 1 : 0;
+    return;
+  }
+  // A probe borrows the same table. Only a successfully prepared main view can be reused.
+  inputs.mainViewReady = false;
+  state.count = 0;
+  if (main) {
+    state.mainCount = 0;
+    ++collection._pointFrame;
+  }
   selection.begin(collection, camera, width, height);
   const lighting = collection.show && collection.maximumLightsPerView > 0;
+  const distance = collection.maximumLightingDistance;
+  const position = camera.positionWC;
   let hasEnabledSources = false;
-  for (const light of collection._lights) {
-    if (light instanceof SceneGISStripLight) {
-      light._validate();
-      if (main) {
-        collection._updateStripEmitter(light);
-      }
-      if (lighting && light.show && light.intensity > 0) {
-        hasEnabledSources = true;
-        for (const segment of light._segments) {
-          selection.consider(light, segment, true, false);
-        }
-      }
-      continue;
+  for (const block of inputs.blocks) {
+    if (block.dirty) {
+      block.update(collection._lights);
     }
-    const rectangle = light instanceof SceneGISRectAreaLight;
-    const spot = light instanceof SceneGISSpotLight;
-    if (rectangle) {
-      Validation.rectangle(light);
-    } else {
-      Validation.point(light);
-      if (spot) {
-        Validation.spot(light);
-      }
-    }
-    if (main && light.emitterPixelSize > 0) {
-      collection._updatePointEmitter(light, light.emitterPixelSize, 1);
-    }
-    if (collection.show && light.show && light.intensity > 0) {
-      hasEnabledSources ||= lighting;
-      selection.consider(light, light, rectangle, spot);
+    const enabled = lighting && block.hasEnabledSources;
+    hasEnabledSources ||= enabled;
+    const direct =
+      enabled && (distance === Infinity || !block.beyond(position, distance));
+    if (direct || main) {
+      prepareBlock(collection, inputs, block, selection, main, direct);
     }
   }
   selection.finish();
@@ -170,22 +202,23 @@ SceneGISLocalLights.prepare = function (
     if (!hasEnabledSources) {
       state.tiles = state.tiles?.destroy();
     }
-    return;
+  } else {
+    if (!state.tiles || entries.length > state.tiles.capacity) {
+      state.tiles?.destroy();
+      state.tiles = new LightTiles(scene.context, entries.length);
+    }
+    state.tiles.hasRectangles = false;
+    const view = camera.viewMatrix;
+    for (const entry of entries) {
+      packLight(state, view, entry);
+      state.tiles.hasRectangles ||= entry.rectangle;
+    }
+    state.tiles.update(entries, width, height);
+    scene.frameState._sceneGISLocalLightTextureCount = 1;
   }
-  if (!state.tiles || entries.length > state.tiles.capacity) {
-    state.tiles?.destroy();
-    state.tiles = new LightTiles(scene.context, entries.length);
-  }
-  state.tiles.hasRectangles = false;
-  const view = camera.viewMatrix;
-  for (const entry of entries) {
-    packLight(state, view, entry);
-    state.tiles.hasRectangles ||= entry.rectangle;
-  }
-  state.tiles.update(entries, width, height);
-  scene.frameState._sceneGISLocalLightTextureCount = 1;
   if (main) {
     state.mainCount = state.count;
+    inputs.mainViewReady = true;
   }
 };
 

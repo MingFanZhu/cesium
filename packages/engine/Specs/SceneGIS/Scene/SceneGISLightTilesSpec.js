@@ -146,6 +146,77 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     expect(maximum).toBeLessThan(0.000001);
   }
 
+  it("reuses the main light table until a camera, target or validated input changes", function () {
+    const point = add(new Cartesian3(0, 0, -8), 4);
+    const spot = add(new Cartesian3(0, 0, -8), 4, true);
+    prepare();
+    const { selection, tiles } = lights._state;
+    const select = spyOn(selection, "begin").and.callThrough();
+    scene.frameState._sceneGISLocalLightTextureCount = 0;
+    prepare();
+    expect(select).not.toHaveBeenCalled();
+    expect(scene.frameState._sceneGISLocalLightTextureCount).toBe(1);
+
+    // A later invalid edit must not hide an earlier change on the next frame.
+    point.color.red = 2;
+    const direction = spot.direction;
+    spot.direction = Cartesian3.ZERO;
+    expect(prepare).toThrowDeveloperError();
+    spot.direction = direction;
+    prepare();
+    expect(tiles.parameters[4]).toEqualEpsilon(2 * point.intensity, 1e-6);
+    expect(select).toHaveBeenCalledTimes(1);
+
+    scene.camera.position.x += 1;
+    prepare();
+    const mainX = tiles.parameters[0];
+    const probe = Camera.clone(scene.camera);
+    probe.position.x += 3;
+    LocalLights.prepare(scene, probe, 64, 48);
+    expect(tiles.parameters[0]).not.toBe(mainX);
+    prepare();
+    expect(tiles.parameters[0]).toBe(mainX);
+    prepare();
+    expect(select).toHaveBeenCalledTimes(4);
+  });
+
+  it("skips distant blocks while retaining their emitters and tracking lights that move into range", function () {
+    lights.maximumLightingDistance = 15;
+    const far = add(new Cartesian3(0, 0, -60), 2);
+    for (let i = 1; i < 64; ++i) {
+      add(new Cartesian3(0, 0, -60), 2).emitterPixelSize = 0;
+    }
+    const near = add(new Cartesian3(0, 0, -8), 4);
+    const consider = spyOn(
+      lights._state.selection,
+      "consider",
+    ).and.callThrough();
+    prepare();
+    expect(consider).toHaveBeenCalledTimes(1);
+    expect(lights._state.selection.entries[0].source).toBe(near);
+    expect(lights._pointEmitters.has(far)).toBe(true);
+
+    Cartesian3.clone(near.position, far.position);
+    prepare();
+    expect(lights.activeLightCount).toBe(2);
+    expect(lights._pointEmitters.has(far)).toBe(false);
+    lights.removeAll();
+    const strip = lights.add(
+      new SceneGISStripLight({
+        positions: [
+          world(new Cartesian3(0, 0, -8)),
+          world(new Cartesian3(240, 0, -8)),
+        ],
+        normals: [Cartesian3.UNIT_Z, Cartesian3.UNIT_Z],
+        range: 3,
+        showEmitter: false,
+      }),
+    );
+    prepare();
+    expect(lights.activeLightCount).toBe(1);
+    expect(lights._state.selection.entries[0].source).toBe(strip);
+  });
+
   it("uploads only changed light rows and rebuilds coverage only for spatial edits", function () {
     const light = add(new Cartesian3(0, 0, -8), 4);
     const panel = lights.add(

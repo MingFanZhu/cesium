@@ -48,6 +48,7 @@ function SceneGISLightCollection(options = Frozen.EMPTY_OBJECT) {
   }
   this._scene = scene;
   this._lights = [];
+  this._inputs = undefined;
   this._emitters = new Map();
   this._members = new Set();
   this._pointEmitters = new Map();
@@ -196,6 +197,7 @@ SceneGISLightCollection.prototype.remove = function (light) {
     return false;
   }
   this._lights.splice(index, 1);
+  this._inputs = undefined;
   this._members.delete(light);
   removePointEmitter(this, light);
   removeEmitter(this, light);
@@ -216,6 +218,7 @@ SceneGISLightCollection.prototype.removeAll = function () {
     this._pointBatch = undefined;
   }
   this._lights.length = 0;
+  this._inputs = undefined;
   this._scene.requestRender();
 };
 

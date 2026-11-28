@@ -70,19 +70,19 @@ function project(view, p, rx, ry, rz, box) {
     h = view._height;
   // Pad only coverage for the subpixel TAA jitter, never the LOD estimate.
   if (
-    right < -1 - 2 / w ||
-    top < -1 - 2 / h ||
-    left > 1 + 2 / w ||
-    bottom > 1 + 2 / h
+    right < -1 - view._padX ||
+    top < -1 - view._padY ||
+    left > 1 + view._padX ||
+    bottom > 1 + view._padY
   ) {
     return -1;
   }
   const px = Math.max(0, Math.min(1, right) - Math.max(-1, left)) * w * 0.5;
   const py = Math.max(0, Math.min(1, top) - Math.max(-1, bottom)) * h * 0.5;
-  box.left = tileIndex(left - 2 / w, view._columns);
-  box.right = tileIndex(right + 2 / w, view._columns);
-  box.bottom = tileIndex(bottom - 2 / h, view._rows);
-  box.top = tileIndex(top + 2 / h, view._rows);
+  box.left = left;
+  box.right = right;
+  box.bottom = bottom;
+  box.top = top;
   return px * py;
 }
 
@@ -96,31 +96,62 @@ class SceneGISLightSelection {
     this._box = {};
     this._position = new Cartesian3();
     this._axis = new Cartesian3();
+    this._view = new Matrix4();
+    this._projection = new Matrix4();
+  }
+
+  matchesView(collection, camera, width, height) {
+    return (
+      this._width === width &&
+      this._height === height &&
+      this._near === camera.frustum.near &&
+      this._far === camera.frustum.far &&
+      this._show === collection.show &&
+      this._budget === collection.maximumLightsPerView &&
+      this._fallbackSize === collection.fallbackEmitterPixelSize &&
+      this._minimumSize === collection.minimumLightSize &&
+      this._distance === collection.maximumLightingDistance &&
+      Matrix4.equals(this._view, camera.viewMatrix) &&
+      Matrix4.equals(this._projection, camera.frustum.projectionMatrix)
+    );
   }
 
   begin(collection, camera, width, height) {
     this.entries.length = 0;
     this.emitterCandidates.length = 0;
     this.candidates = 0;
-    this._view = camera.viewMatrix;
-    this._projection = camera.frustum.projectionMatrix;
+    Matrix4.clone(camera.viewMatrix, this._view);
+    Matrix4.clone(camera.frustum.projectionMatrix, this._projection);
     this._near = camera.frustum.near;
     this._far = camera.frustum.far;
     this._width = width;
     this._height = height;
+    this._padX = 2 / width;
+    this._padY = 2 / height;
     this._columns = Math.ceil(width / tileSize);
     this._rows = Math.ceil(height / tileSize);
     this._budget = collection.maximumLightsPerView;
     this._fallbackSize = collection.fallbackEmitterPixelSize;
     this._minimumSize = collection.minimumLightSize;
     this._distance = collection.maximumLightingDistance;
+    this._show = collection.show;
     this._main = camera === collection._scene.camera;
   }
 
-  consider(source, shape, rectangle, spot) {
-    const color = source.color;
-    const luminance =
-      color.red * 0.2126 + color.green * 0.7152 + color.blue * 0.0722;
+  considerEmitter(source, luminance) {
+    if (this._fallbackSize > 0 && luminance > 0) {
+      const p = Matrix4.multiplyByPoint(
+        this._view,
+        source.position,
+        this._position,
+      );
+      if (this._centerVisible(p)) {
+        this.emitterCandidates.push(source);
+      }
+    }
+  }
+
+  consider(source, shape, rectangle, spot, luminance) {
     if (luminance === 0) {
       return;
     }
@@ -138,9 +169,6 @@ class SceneGISLightSelection {
       this._centerVisible(p)
     ) {
       this.emitterCandidates.push(source);
-    }
-    if (!this._budget) {
-      return;
     }
     const range = source.range;
     let rx = range;
@@ -164,6 +192,12 @@ class SceneGISLightSelection {
       dy -= axis.y * nearest;
       dz -= axis.z * nearest;
     }
+    const distanceSquared = dx * dx + dy * dy + dz * dz;
+    const outerDistance = this._distance + range;
+    // Marker visibility is already recorded. Reject distant influence before projection.
+    if (distanceSquared > outerDistance * outerDistance) {
+      return;
+    }
     const box = this._box;
     const area = project(this, p, rx, ry, rz, box);
     if (area < 0) {
@@ -171,7 +205,6 @@ class SceneGISLightSelection {
     }
     const minSize = this._minimumSize;
     let fade = minSize === 0 ? 1 : smooth(Math.sqrt(area) / minSize - 1);
-    const distanceSquared = dx * dx + dy * dy + dz * dz;
     if (Number.isFinite(this._distance)) {
       const toInfluence = Math.max(0, Math.sqrt(distanceSquared) - range);
       fade *= smooth((this._distance - toInfluence) / (0.1 * this._distance));
@@ -251,7 +284,14 @@ class SceneGISLightSelection {
     }
     if (this._main) {
       this.mainWeights.clear();
-      for (const entry of this.entries) {
+    }
+    // Only surviving lights need integer tile bounds, including on probe faces.
+    for (const entry of this.entries) {
+      entry.left = tileIndex(entry.left - this._padX, this._columns);
+      entry.right = tileIndex(entry.right + this._padX, this._columns);
+      entry.bottom = tileIndex(entry.bottom - this._padY, this._rows);
+      entry.top = tileIndex(entry.top + this._padY, this._rows);
+      if (this._main) {
         this.mainWeights.set(entry.shape, entry.fade);
       }
     }

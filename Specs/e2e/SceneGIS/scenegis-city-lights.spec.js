@@ -54,6 +54,16 @@ function pixels(page, baseline = false) {
 function timings(page) {
   return page.evaluate(async () => {
     const { viewer } = window.example;
+    const { _SceneGISLocalLights: localLights } =
+      await import("/Build/CesiumUnminified/index.js");
+    const prepare = localLights.prepare;
+    let lightElapsed;
+    function timedPrepare(...args) {
+      const start = performance.now();
+      const result = prepare.apply(this, args);
+      lightElapsed += performance.now() - start;
+      return result;
+    }
     const gl = viewer.scene.context._gl;
     const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
     const next = () => new Promise(requestAnimationFrame);
@@ -62,6 +72,7 @@ function timings(page) {
     let minActive = Infinity,
       maxActive = 0;
     const cpu = [],
+      lightCpu = [],
       gpu = [],
       queries = [];
     if (ext) {
@@ -73,9 +84,16 @@ function timings(page) {
       if (q) {
         gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
       }
-      const start = performance.now();
-      viewer.render();
-      cpu.push(performance.now() - start);
+      lightElapsed = 0;
+      localLights.prepare = timedPrepare;
+      try {
+        const start = performance.now();
+        viewer.render();
+        cpu.push(performance.now() - start);
+        lightCpu.push(lightElapsed);
+      } finally {
+        localLights.prepare = prepare;
+      }
       if (q) {
         gl.endQuery(ext.TIME_ELAPSED_EXT);
         queries.push(q);
@@ -117,6 +135,7 @@ function timings(page) {
     const endEye = viewer.camera.positionWC;
     return {
       cpuMs: median(cpu),
+      lightCpuMs: median(lightCpu),
       gpuMs: median(gpu),
       cpuSamples: cpu.length,
       gpuSamples: gpu.length,

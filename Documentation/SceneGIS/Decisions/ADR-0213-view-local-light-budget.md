@@ -8,6 +8,8 @@
 
 共享整数纹理按入选数以 256、512、1024 项增长，矩形 LTC、分块头和索引跟随实际布局。受光范围与分块共用一次投影，覆盖未变时复用上传结果。密集视角超过设备允许的纹理高度时，放不下索引的分块遍历本视角的完整表。没有入选项时局部着色器不绑定光照纹理；已使用的表可留待镜头移回，关闭集合或清空、销毁时释放。
 
+2026-11-29 更新。每个集合按灯种保存实际参与渲染的双精度输入值，支持直接替换对象或原位修改分量。每次准备检查输入，只校验新增和编辑过的灯。主相机视图、投影、目标尺寸、集合选项与输入均未变化时复用已准备的光表和灯体。探针面借用同一光表，捕获结束后恢复主视角。有限照明距离下，按连续登记顺序把光源分组，以世界空间的保守包围盒整组排除远处的直接照明，独立处理仍可见的灯体。CPU 输入快照占用随登记数量增长，GPU 照明表继续随视角预算分配。[街区 CPU 实测](../../../AgentDocs/rendering-quality/reviews/2026-11-29-local-light-cpu.md)
+
 灯体独立于直接照明。模型灯具使用已有自发光材质，灯带使用连续发光网格。裸点光、聚光和矩形光的灯心位于画面内且照明被筛除时，默认用一个共享的原生不受光点集合显示 2 像素灯点。像素和距离渐隐时，自动灯点按剩余权重显现。灯点接受深度测试，每个场景仅在需要时分配这个绘制批次。已有模型灯具可设 `emitterPixelSize=0`，显式正值持续显示点标记；集合的 `fallbackEmitterPixelSize=0` 可统一关闭自动灯点。
 
 按相机预算参考 Unity URP Forward+ 的做法；距离渐隐参考 Unreal 的局部灯光设置。具体预算、贡献排序和像素尺度属于本项目选择。[Unity 文档](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@15.0/manual/rendering/forward-plus-rendering-path.html) · [Unreal 文档](https://dev.epicgames.com/documentation/en-us/unreal-engine/point-lights-in-unreal-engine)
