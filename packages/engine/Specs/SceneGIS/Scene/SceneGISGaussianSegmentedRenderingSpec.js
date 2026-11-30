@@ -17,6 +17,8 @@ import {
   ClippingPlaneCollection,
   ClippingPolygon,
   ClippingPolygonCollection,
+  PolygonHierarchy,
+  SceneGISModelFlatten,
 } from "../../../index.js";
 import { createFrozenFinalA4Bytes } from "./Gaussian/SceneGISGaussianSegmentedGlobalA4Fixture.js";
 import { createMacroChunkRuntimeManifest } from "../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianManifest.js";
@@ -297,6 +299,95 @@ describe("SceneGIS/Scene/SceneGISGaussianSegmentedRendering", function () {
       expect(primitive.statistics.globalSortDispatchCount).toBe(sortCount);
       expect(primitive.statistics.gpuAtlasAllocatedBytes).toBe(allocated);
 
+      const flatten = new SceneGISModelFlatten({
+        modelMatrix: transform,
+        polygonHierarchy: new PolygonHierarchy([
+          new Cartesian3(0, 0, 0),
+          new Cartesian3(22, 0, 0),
+          new Cartesian3(22, 22, 0),
+          new Cartesian3(0, 22, 0),
+        ]),
+        height: -12,
+      });
+      const waitForFlatten = (height, inverse = false) =>
+        pollToPromise(
+          () => {
+            scene.renderForSpecs();
+            if (primitive.error) {
+              throw primitive.error;
+            }
+            const current = controller._d3.current;
+            return (
+              current &&
+              current.flatten?.height === height &&
+              (current.flatten?.inverse ?? false) === inverse
+            );
+          },
+          { timeout: 15000 },
+        );
+      try {
+        primitive.customShader = flatten;
+        await waitForFlatten(-12);
+        const renderResources = controller._renderResources;
+        const flattenTexture = renderResources._flattenTexture;
+        const flattened = renderPixels();
+        expect(flattened).not.toEqual(colorBeforePick);
+        expect(scene.pickPosition(windowPosition)).toBeUndefined();
+        const projected = point(11.011764526367188, 11.011764526367188, -12);
+        const projectedPixel = SceneTransforms.worldToWindowCoordinates(
+          scene,
+          projected,
+        );
+        const flattenedHit = scene.pickPosition(projectedPixel);
+        expect(flattenedHit).toBeDefined();
+        expect(Cartesian3.distance(flattenedHit, projected)).toBeLessThan(3);
+        primitive.clippingPlanes = new ClippingPlaneCollection({
+          planes: [new ClippingPlane(Cartesian3.UNIT_Z, 0)],
+        });
+        renderPixels();
+        expect(scene.pickPosition(projectedPixel)).toBeUndefined();
+        primitive.clippingPlanes = undefined;
+        expect(primitive.statistics.globalSortDispatchCount).toBeGreaterThan(
+          sortCount,
+        );
+        expect(primitive.statistics.gpuAtlasAllocatedBytes).toBe(allocated);
+        expect(primitive.boundingSphere.radius).toBeGreaterThan(
+          controller._sourceBoundingSphere.radius,
+        );
+        flatten.height = -18;
+        await waitForFlatten(-18);
+        expect(renderResources._flattenTexture).toBe(flattenTexture);
+        expect(renderPixels()).not.toEqual(flattened);
+        const orientation = { direction: vector(0, 1, 0), up: vector(0, 0, 1) };
+        scene.camera.setView({ destination: point(22, -65, -88), orientation });
+        flatten.height = -88;
+        await waitForFlatten(-88);
+        const lowered = SceneTransforms.worldToWindowCoordinates(
+          scene,
+          point(11.011764526367188, 11.011764526367188, -88),
+        );
+        expect(scene.pickPosition(lowered)).toBeDefined();
+        scene.camera.setView({ destination: point(22, -65, 22), orientation });
+        flatten.height = -18;
+        flatten.inverse = true;
+        await waitForFlatten(-18, true);
+        expect(scene.pickPosition(windowPosition)).toBeDefined();
+        flatten.enabled = false;
+        await waitForFlatten(undefined);
+        const restoredHit = scene.pickPosition(windowPosition);
+        expect(restoredHit).toBeDefined();
+        expect(Cartesian3.distance(restoredHit, sourcePosition)).toBeLessThan(
+          2,
+        );
+        expect(scene.pickPosition(projectedPixel)).toBeUndefined();
+        expect(controller._d3.current.command.shaderProgram).toBe(
+          renderResources.getProgram("base"),
+        );
+      } finally {
+        primitive.customShader = undefined;
+        flatten.destroy();
+      }
+
       const before = primitive.boundingSphere.center.clone();
       primitive.modelMatrix = Matrix4.multiplyByTranslation(
         transform,
@@ -307,6 +398,9 @@ describe("SceneGIS/Scene/SceneGISGaussianSegmentedRendering", function () {
         Cartesian3.distance(before, primitive.boundingSphere.center),
       ).toEqualEpsilon(5, 1e-6);
       expect(scene.context._gl.getError()).toBe(0);
+      const flattenTexture = controller._renderResources._flattenTexture;
+      scene.primitives.remove(primitive);
+      expect(flattenTexture.isDestroyed()).toBe(true);
     });
   });
 

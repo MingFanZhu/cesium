@@ -226,6 +226,9 @@ class SegmentedGlobalPresentationOwner {
   get resources() {
     return ownerStates.get(this).drawResources;
   }
+  get flatten() {
+    return ownerStates.get(this).flatten;
+  }
   get presentation() {
     return ownerStates.get(this).d1Presentation;
   }
@@ -692,6 +695,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
       dispatchAttemptIdentity: `segmented-dispatch:${state.serial}`,
       selectedSplatCount: state.composition.selectedSplatCount,
       sortCenter: [...(state.input.sortCenter ?? [0, 0, 0])],
+      flatten: state.input.flatten,
       fragmentCorePageIds: state.composition.fragmentCorePageIds,
       fragmentPageLocalStarts: state.composition.fragmentPageLocalStarts,
       fragmentCounts: state.composition.fragmentCounts,
@@ -918,6 +922,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
           this.refreshContentView(ticket, {
             viewGeneration: currentView,
             sortCenter: currentState.sortCenter,
+            flatten: currentState.flatten,
           });
           return Object.freeze({
             state: state.phase,
@@ -1072,6 +1077,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
       state.phase = "SORTING";
       state.input.viewGeneration = latestView;
       state.input.sortCenter = [...currentState.sortCenter];
+      state.input.flatten = currentState.flatten;
       state.sortResult = undefined;
       this._enqueueSortOwner(state, "CONTENT");
       throw new DeveloperError(
@@ -1210,6 +1216,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
       ticket,
       viewGeneration: state.input.viewGeneration ?? 1,
       sortCenter: [...(state.input.sortCenter ?? [0, 0, 0])],
+      flatten: state.input.flatten,
       physicalSnapshot,
       pageAuthorities: new Map(state.sortPageAuthorities),
     };
@@ -1311,6 +1318,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
     }
     state.input.viewGeneration = options.viewGeneration;
     state.input.sortCenter = [...options.sortCenter];
+    state.input.flatten = options.flatten;
     state.sortIntent = undefined;
     state.sortResult = undefined;
     state.sortError = undefined;
@@ -1449,6 +1457,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
       state.orderingUploadBinding = undefined;
       state.input.viewGeneration = viewGeneration;
       state.input.sortCenter = [...options.sortCenter];
+      state.input.flatten = options.flatten;
       this._enqueueSortOwner(state, "ORDERING");
       return Object.freeze({ serial: state.serial, viewGeneration });
     }
@@ -1478,6 +1487,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
         mappingGeneration: ownerState.d1Presentation.mappingGeneration,
         viewGeneration,
         sortCenter: [...options.sortCenter],
+        flatten: options.flatten,
       },
       composition: ownerState.composition,
       physicalSnapshot: ownerState.physicalSnapshot,
@@ -1668,6 +1678,7 @@ export default class _SceneGISGaussianSegmentedGlobalPresentationAdapter {
         state.ownerState.command = command;
         state.ownerState.viewGeneration = state.viewGeneration;
         state.ownerState.sortCenter = [...state.sortCenter];
+        state.ownerState.flatten = state.input.flatten;
         state.orderingTexture = undefined;
         this._orderingWork = undefined;
         this._statistics.orderingOnlyPublicationCount++;

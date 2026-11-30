@@ -78,6 +78,7 @@ export function validateFrozenView(view) {
           "drawingBufferHeight",
           "projectionKind",
           "additionalViews",
+          "flatten",
         ].includes(key),
     ) ||
     typeof view.viewIdentity !== "string" ||

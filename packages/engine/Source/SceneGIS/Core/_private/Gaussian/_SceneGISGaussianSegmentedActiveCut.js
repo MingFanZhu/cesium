@@ -11,6 +11,7 @@ import {
 import { SEGMENTED_VISUAL_ERROR_METRIC } from "./_SceneGISGaussianSegmentedHierarchyRuntimeIndex.js";
 import { createSegmentedViewGeometry } from "./_SceneGISGaussianSegmentedViewGeometry.js";
 import { createSegmentedCropBoundsReader } from "./_SceneGISGaussianSegmentedCropBounds.js";
+import GaussianFlattenMath from "./_SceneGISGaussianFlattenMath.js";
 
 const INVALID_INDEX = 0xffffffff;
 const MAX_SEGMENTED_CHILDREN = 8;
@@ -147,6 +148,7 @@ function frozenViewProof(view) {
     drawingBufferWidth: view.drawingBufferWidth,
     drawingBufferHeight: view.drawingBufferHeight,
     projectionKind: view.projectionKind,
+    ...(view.flatten && { flatten: view.flatten }),
     ...(view.additionalViews && {
       additionalViews: Object.freeze(view.additionalViews.map(frozenViewProof)),
     }),
@@ -164,6 +166,7 @@ function sameViewProof(left, right) {
       left.drawingBufferWidth === candidate.drawingBufferWidth &&
       left.drawingBufferHeight === candidate.drawingBufferHeight &&
       left.projectionKind === candidate.projectionKind &&
+      left.flatten === candidate.flatten &&
       arraysEqual(left.cameraPositionScene, candidate.cameraPositionScene) &&
       arraysEqual(left.sceneToClipMatrix, candidate.sceneToClipMatrix) &&
       left.frustumPlanesScene.length === candidate.frustumPlanesScene.length &&
@@ -699,6 +702,9 @@ function evaluateSingleViewNode(
   index.readNodeContentBounds(nodeIndex, boundsScratch);
   for (let component = 0; component < 6; component++) {
     mathBoundsScratch[component] = boundsScratch[component];
+  }
+  if (view.flatten) {
+    GaussianFlattenMath.expandBounds(view.flatten, mathBoundsScratch);
   }
   const visible = aabbIntersectsFrustum(
     mathBoundsScratch,
@@ -1997,6 +2003,7 @@ function createViewPriorityGeometry(index, view) {
   const readCropBounds = createSegmentedCropBoundsReader(index);
   const crop = new Float64Array(4);
   const rankingBounds = new Float64Array(6);
+  const projectedBounds = view.flatten ? new Float64Array(6) : undefined;
   const contentGeometry = new Float64Array(2);
   const pixelFraction =
     1 / (view.drawingBufferWidth * view.drawingBufferHeight);
@@ -2018,9 +2025,16 @@ function createViewPriorityGeometry(index, view) {
       result[1] = 1;
       return result;
     }
+    if (view.flatten) {
+      GaussianFlattenMath.expandBounds(view.flatten, rankingBounds);
+    }
     geometry.measure(rankingBounds, result);
     if (result[0] === 0) {
-      geometry.measure(contentBounds, contentGeometry);
+      if (projectedBounds) {
+        projectedBounds.set(contentBounds);
+        GaussianFlattenMath.expandBounds(view.flatten, projectedBounds);
+      }
+      geometry.measure(projectedBounds ?? contentBounds, contentGeometry);
       if (contentGeometry[0] > 0) {
         result[0] = Math.min(contentGeometry[0], pixelFraction);
         result[1] = contentGeometry[1];

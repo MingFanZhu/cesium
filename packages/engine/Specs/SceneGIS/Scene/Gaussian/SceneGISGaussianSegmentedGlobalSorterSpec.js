@@ -11,6 +11,10 @@ import {
 
 import { computeSegmentedAtlasPageFootprint } from "../../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianSegmentedAssetPageOwnership.js";
 import TaskProcessor from "../../../../Source/Core/TaskProcessor.js";
+import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
+import Matrix4 from "../../../../Source/Core/Matrix4.js";
+import PolygonHierarchy from "../../../../Source/Core/PolygonHierarchy.js";
+import SceneGISModelFlatten from "../../../../Source/SceneGIS/Scene/SceneGISModelFlatten.js";
 
 describe("SceneGIS/Scene/SceneGISGaussianSegmentedGlobalSorter", function () {
   function identity(pageIndex, count, options = {}) {
@@ -288,6 +292,42 @@ describe("SceneGIS/Scene/SceneGISGaussianSegmentedGlobalSorter", function () {
     generation = 0;
     const second = registerAndSort(request, positions.slice());
     expect([...second.ordering]).toEqual([...result.ordering]);
+  });
+
+  it("sorts the projected centers while respecting holes and inverse flattening", function () {
+    const ring = (minX, minY, maxX, maxY) => [
+      new Cartesian3(minX, minY, 0),
+      new Cartesian3(maxX, minY, 0),
+      new Cartesian3(maxX, maxY, 0),
+      new Cartesian3(minX, maxY, 0),
+    ];
+    const flatten = new SceneGISModelFlatten({
+      polygonHierarchy: new PolygonHierarchy(ring(0, 0, 3, 3), [
+        new PolygonHierarchy(ring(0.5, 1.5, 1.5, 2.5)),
+      ]),
+      modelMatrix: Matrix4.IDENTITY,
+      height: 0,
+    });
+    const positions = [1, 1, 12, 4, 1, 10, 1, 2, 8, 0, 0, 0];
+    const ordering = (shape) =>
+      Array.from(
+        registerAndSort(
+          { ...intent(), flatten: shape },
+          positions,
+        ).ordering.subarray(0, 4),
+      );
+    try {
+      expect(ordering()).toEqual([0, 1, 2, 3]);
+      expect(ordering(flatten._snapshotForGaussian(Matrix4.IDENTITY))).toEqual([
+        1, 2, 0, 3,
+      ]);
+      flatten.inverse = true;
+      expect(ordering(flatten._snapshotForGaussian(Matrix4.IDENTITY))).toEqual([
+        0, 1, 2, 3,
+      ]);
+    } finally {
+      flatten.destroy();
+    }
   });
 
   it("radix fusion: preserves canonical ties and output across zero through four effective byte passes", function () {

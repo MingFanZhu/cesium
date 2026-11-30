@@ -632,6 +632,7 @@ export default class _SceneGISGaussianSegmentedGlobalSorter {
         dispatchAttemptIdentity: intent.dispatchAttemptIdentity,
         selectedSplatCount: intent.selectedSplatCount,
         sortCenter: [...intent.sortCenter],
+        ...(intent.flatten && { flatten: intent.flatten }),
         retainedPages: intent.retainedPages,
         fragmentCorePageIds: intent.fragmentCorePageIds,
         fragmentPageLocalStarts: intent.fragmentPageLocalStarts,

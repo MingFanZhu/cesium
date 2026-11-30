@@ -3,14 +3,14 @@
 ## Metadata
 
 - Extension slug: `gaussian-splats`
-- Status: completed; navigation depth integration qualified
+- Status: completed; 剖切和压平已通过技术验证
 - Planning model: extension
-- Active extension plan: [剖切与压平](plans/2026-11-30-spatial-edits.md)
-- Current phase: 剖切
-- Active phase plan: [剖切](plans/2026-11-30-section.md)
+- Active extension plan: 无；[已完成剖切与压平](plans/2026-11-30-spatial-edits.md)
+- Current phase: 剖切和压平完成
+- Active phase plan: 无；[已完成压平](plans/2026-11-30-flatten.md)
 - Active standalone plan: 无；[已完成导航深度接入](plans/2026-11-02-navigation-depth.md)
 - Architecture / execution contact: 本任务
-- Last updated: 2026-11-02
+- Last updated: 2026-11-30
 
 ## Scope
 
@@ -26,14 +26,16 @@
 - Example: [分段高斯泼溅](../../Test/Rendering/分段高斯泼溅.html)
 - API: [使用说明](../../Documentation/SceneGIS/GaussianSplats.md)
 - Integration branch: `scenegis/develop`
-- Current maintenance commit branch: `feature/mvt-building-materials`
+- Current maintenance commit branch: `feature/gaussian-section-flatten`
 - ADR: [ADR-0188](../../Documentation/SceneGIS/Decisions/ADR-0188-segmented-gaussian-migration.md)
 - SGP: SGP-0067（`Renderer/createUniform.js`）
 
 ## Current handoff
 
 2026-11-30：负责人确认范围为 SceneGIS 自有分段高斯，并要求沿用 3D Tiles API。
-[压平和剖切讨论](discussions/2026-11-30-flatten-and-section.md)保留两种数据路径的接入差异。
+已接入 `clippingPlanes`、`clippingPolygons` 与 `customShader = SceneGISModelFlatten`。
+证据见[剖切 review](reviews/2026-11-30-section.md)、[压平 review](reviews/2026-11-30-flatten.md)。
+后续使用真实资产检查大批量高斯选区的画质和响应时间。
 
 2026-11-02：SDK 导航深度反馈已定位为示例与接入说明遗漏 `scene.pickTranslucentDepth=true`。
 旧版本示例显式启用；当前引擎深度重放路径仍有效。两个示例及指南已补齐，3 项严格

@@ -136,6 +136,16 @@ void main() {
     vec2 scaleYz = unpackHalf2x16(ext1.z);
     vec3 scales = exp(vec3(blueScale.y, scaleYz));
     vec4 quaternion = decodeQuatOctXy1010R12(ext1.w);
+    vec3 centerRelative = center - u_viewOriginLocal;
+#ifdef SCENEGIS_GAUSSIAN_FLATTEN
+    vec3 local = (u_gaussianSourceToFlatten * vec4(center, 1.0)).xyz;
+    bool flattened = sgFlattenContains(local.xy) != u_sgFlattenInverse;
+    vec3 normalMC = vec3(u_gaussianSourceToFlatten[0][2],
+        u_gaussianSourceToFlatten[1][2], u_gaussianSourceToFlatten[2][2]);
+    if (flattened) {
+        centerRelative += normalMC * (u_sgFlattenHeight - local.z);
+    }
+#endif
 
     if (shDegree > 0u) {
         int texelsPerSplat = shDegree == 1u ? 1 : (shDegree == 2u ? 2 : 4);
@@ -149,7 +159,7 @@ void main() {
         uvec4 sh1 = shDegree >= 2u ? texelFetch(u_shTexture, shCoord + ivec3(1, 0, 0), 0) : uvec4(0u);
         uvec4 sh2 = shDegree >= 3u ? texelFetch(u_shTexture, shCoord + ivec3(2, 0, 0), 0) : uvec4(0u);
         uvec4 sh3 = shDegree >= 3u ? texelFetch(u_shTexture, shCoord + ivec3(3, 0, 0), 0) : uvec4(0u);
-        color += evaluateSh(sh0, sh1, sh2, sh3, int(shDegree), normalize(center - u_viewOriginLocal));
+        color += evaluateSh(sh0, sh1, sh2, sh3, int(shDegree), normalize(centerRelative));
     }
     color *= u_color.rgb;
 
@@ -159,7 +169,6 @@ void main() {
         return;
     }
 
-    vec3 centerRelative = center - u_viewOriginLocal;
     quaternion = quatMultiply(u_sourceRenderToViewQuaternion, quaternion);
     vec3 viewCenter = quatRotate(u_sourceRenderToViewQuaternion, centerRelative) + u_sourceRenderToViewPosition;
     vec4 clipCenter = czm_projection * vec4(viewCenter, 1.0);
@@ -174,6 +183,12 @@ void main() {
     }
 
     mat3 rs = scaleQuaternionToMatrix(scales, quaternion);
+#ifdef SCENEGIS_GAUSSIAN_FLATTEN
+    if (flattened) {
+        vec3 normalEC = quatRotate(u_sourceRenderToViewQuaternion, normalMC);
+        rs -= outerProduct(normalEC, transpose(rs) * normalEC);
+    }
+#endif
     vec2 renderSize = czm_viewport.zw * FOCAL_ADJUSTMENT;
     vec2 focal = 0.5 * renderSize * vec2(czm_projection[0][0], czm_projection[1][1]);
     float invZ = 1.0 / viewCenter.z;

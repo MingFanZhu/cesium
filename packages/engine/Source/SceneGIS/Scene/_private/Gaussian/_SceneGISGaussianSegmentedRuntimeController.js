@@ -3,6 +3,7 @@
  * @private
  */
 import { packFileName } from "../../../Core/_private/Gaussian/_SceneGISGaussianFormatsConstants.js";
+import GaussianFlattenMath from "../../../Core/_private/Gaussian/_SceneGISGaussianFlattenMath.js";
 import BoundingSphere from "../../../../Core/BoundingSphere.js";
 import Cartesian3 from "../../../../Core/Cartesian3.js";
 import DeveloperError from "../../../../Core/DeveloperError.js";
@@ -318,8 +319,10 @@ function emptySnapshot(index, leaseIdentity) {
   });
 }
 
-function sourceBoundsSphere(index) {
-  const bounds = index.sourceBounds;
+function sourceBoundsSphere(index, flatten) {
+  const bounds = flatten
+    ? GaussianFlattenMath.expandBounds(flatten, [...index.sourceBounds])
+    : index.sourceBounds;
   return BoundingSphere.fromCornerPoints(
     Cartesian3.fromElements(bounds[0], bounds[1], bounds[2]),
     Cartesian3.fromElements(bounds[3], bounds[4], bounds[5]),
@@ -513,7 +516,30 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._observeView = function (
     this._observation = observation;
     return false;
   }
-  if (!gaussianMacroChunkViewChanged(this._observation, observation)) {
+  const shader = this._primitive.customShader;
+  const active = shader?.enabled ? shader : undefined;
+  const flattenChanged =
+    this._flattenShader !== active ||
+    (active &&
+      (this._flattenRevision !== active._revision ||
+        this._flattenTransform !== this._transformGeneration));
+  if (flattenChanged) {
+    this._flattenShader = active;
+    this._flattenRevision = active?._revision;
+    this._flattenTransform = this._transformGeneration;
+    this._desiredFlatten = active?._snapshotForGaussian(
+      this._primitive._effectiveModelMatrix,
+    );
+    this._flattenSortBounds = this._desiredFlatten
+      ? GaussianFlattenMath.expandBounds(this._desiredFlatten, [
+          ...this._sortBounds,
+        ])
+      : undefined;
+  }
+  if (
+    !flattenChanged &&
+    !gaussianMacroChunkViewChanged(this._observation, observation)
+  ) {
     if (this._renderTransformNeedsRestore) {
       this._updateRenderTransform(frameState);
     }
@@ -530,11 +556,13 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._observeView = function (
     effectiveModelMatrix: this._primitive._effectiveModelMatrix,
     selectionEpochGeneration: this._viewGeneration,
     modelTransformGeneration: this._transformGeneration,
+    flatten: this._desiredFlatten,
   });
   // The radial sort key depends on the exact local center, not direction or
   // projection. Keep its epoch separate from render/selection freshness;
   // existing intent/result/upload proofs retain their original epoch.
   if (
+    flattenChanged ||
     !previousView ||
     this._view.cameraPositionScene.some(
       (value, component) =>
@@ -1023,7 +1051,10 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._prepareContent =
       content.phase !== "PAGES" ||
       content.work.state !== "GPU_READY" ||
       content.preparationOwner ||
-      !isSortCenterInRange(this._sortBounds, this._view.cameraPositionScene)
+      !isSortCenterInRange(
+        this._flattenSortBounds ?? this._sortBounds,
+        this._view.cameraPositionScene,
+      )
     ) {
       return;
     }
@@ -1085,6 +1116,7 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._prepareContent =
       mappingGeneration: this._statistics.contentPublications + 1,
       viewGeneration: this._orderingViewGeneration,
       sortCenter: this._view.cameraPositionScene,
+      ...(this._desiredFlatten && { flatten: this._desiredFlatten }),
       ...(content.checkpointCoreContent && {
         checkpointCoreContent: content.checkpointCoreContent,
       }),
@@ -1619,7 +1651,10 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._requestLatestOrdering =
       this._checkpoint?.phase === "PRESENTATION" ||
       this._d3.currentViewGeneration >= this._orderingViewGeneration ||
       this._orderingRequestedViewGeneration >= this._orderingViewGeneration ||
-      !isSortCenterInRange(this._sortBounds, this._view.cameraPositionScene)
+      !isSortCenterInRange(
+        this._flattenSortBounds ?? this._sortBounds,
+        this._view.cameraPositionScene,
+      )
     ) {
       return false;
     }
@@ -1628,6 +1663,7 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._requestLatestOrdering =
     this._d3.requestOrderingRefresh({
       viewGeneration: this._orderingViewGeneration,
       sortCenter: this._view.cameraPositionScene,
+      ...(this._desiredFlatten && { flatten: this._desiredFlatten }),
     });
     this._orderingRequestedViewGeneration = this._orderingViewGeneration;
     this._orderingActive = true;
@@ -1658,15 +1694,17 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._publish = function (
   if (
     current &&
     (this._commandTransformGeneration !== this._transformGeneration ||
+      this._commandFlatten !== current.flatten ||
       this._transformedCommand !== current.command)
   ) {
     // A content successor can replace the command after the model stops moving.
     // Its bounds must consume the current transform before first submission.
     current.command.boundingVolume = BoundingSphere.transform(
-      this._sourceBoundingSphere,
+      this._publishedSourceBounds(),
       this._primitive._effectiveModelMatrix,
     );
     this._commandTransformGeneration = this._transformGeneration;
+    this._commandFlatten = current.flatten;
     this._transformedCommand = current.command;
   }
   if (
@@ -1684,6 +1722,21 @@ _SceneGISGaussianSegmentedRuntimeController.prototype._publish = function (
     this._statistics.drawCount = 0;
   }
 };
+
+_SceneGISGaussianSegmentedRuntimeController.prototype._publishedSourceBounds =
+  function () {
+    const flatten = this._d3?.current?.flatten;
+    if (!flatten) {
+      this._flattenBoundsSnapshot = undefined;
+      this._flattenBoundingSphere = undefined;
+      return this._sourceBoundingSphere;
+    }
+    if (flatten !== this._flattenBoundsSnapshot) {
+      this._flattenBoundingSphere = sourceBoundsSphere(this._index, flatten);
+      this._flattenBoundsSnapshot = flatten;
+    }
+    return this._flattenBoundingSphere;
+  };
 
 _SceneGISGaussianSegmentedRuntimeController.prototype.captureFootprintDiagnostics =
   function (requests) {
@@ -2153,7 +2206,10 @@ Object.defineProperties(_SceneGISGaussianSegmentedRuntimeController.prototype, {
         sortDeferredByDistance: !!(
           this._sortBounds &&
           this._view &&
-          !isSortCenterInRange(this._sortBounds, this._view.cameraPositionScene)
+          !isSortCenterInRange(
+            this._flattenSortBounds ?? this._sortBounds,
+            this._view.cameraPositionScene,
+          )
         ),
         stopReason: this._stopReason,
         selectionErrorMetric:

@@ -16,6 +16,7 @@ import TileBoundingSphere from "../../Scene/TileBoundingSphere.js";
 import SceneGISPlanarPolygonGeometry from "../Core/SceneGISPlanarPolygonGeometry.js";
 import flattenVS from "../../Shaders/SceneGIS/SceneGISModelFlattenVS.js";
 import flattenFS from "../../Shaders/SceneGIS/SceneGISModelFlattenFS.js";
+import flattenRegion from "../../Shaders/SceneGIS/SceneGISFlattenRegion.js";
 
 const maximumEdges = 256;
 
@@ -119,7 +120,8 @@ function preparePolygon(hierarchy) {
 /**
  * 将局部 XY 多边形内的已有网格顶点压到局部 Z 平面；inverse=true 时压平外部。将实例赋给 {@link Cesium3DTileset#customShader}。不可变多边形支持凹轮廓和直接孔洞，忽略其 Z 坐标。球面调用方提供 ENU 坐标系，恒定 ENU Z 不等于椭球高；平面调用方提供当前世界米制笛卡尔坐标系。
  *
- * 这是可视化变形，不是多边形裁剪或网格编辑。跨边界三角形不切分，CPU 网格查询及导出数据保持原样。支持范围为 SCENE3D 静态网格 3D Tiles，不包含旧式 i3dm、分类、蒙皮、变形动画或其他自定义着色器。
+ * 对 SCENE3D 静态网格 3D Tiles 执行可视化顶点变形。跨边界三角形保留拓扑，CPU 网格查询与导出数据使用源几何。网格支持范围排除旧式 i3dm、分类、蒙皮和变形动画。
+ * 同一配置可赋给 {@link SceneGISGaussianSegmentedPrimitive#customShader}。分段高斯按源中心选区，投影中心和协方差，并随新排序发布。
  *
  * 着色器归调用方所有。销毁前须从全部消费者解绑，并先于渲染 Context 销毁。每实例仅支持一个 Context。
  *
@@ -177,12 +179,13 @@ class SceneGISModelFlatten extends CustomShader {
         u_sgFlattenToModel: { type: UniformType.MAT4, value: new Matrix4() },
       },
       varyings: { v_sgFlattened: VaryingType.FLOAT },
-      vertexShaderText: flattenVS,
+      vertexShaderText: flattenRegion + flattenVS,
       fragmentShaderText: flattenFS,
     });
     this._frame = frame;
     this._inverseFrame = Matrix4.inverseTransformation(frame, new Matrix4());
     this._bounds = polygon.bounds;
+    this._region = polygon;
     this._revision = 0;
     this._boundsCache = new WeakMap();
     this._context = undefined;
@@ -253,6 +256,21 @@ class SceneGISModelFlatten extends CustomShader {
    */
   get modelMatrix() {
     return Matrix4.clone(this._frame);
+  }
+
+  /** @private */
+  _snapshotForGaussian(sourceToWorld) {
+    const matrix = Matrix4.multiplyTransformation(
+      this._inverseFrame,
+      sourceToWorld,
+      new Matrix4(),
+    );
+    return Object.freeze({
+      matrix: Object.freeze(Matrix4.toArray(matrix).map(Math.fround)),
+      region: this._region,
+      height: this.height,
+      inverse: this.inverse,
+    });
   }
 
   /** @private */

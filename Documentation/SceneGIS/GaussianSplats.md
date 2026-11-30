@@ -97,6 +97,28 @@ plane.distance = -20;
 渲染、导航拾取与视频投射遮挡按高斯射线的最大密度代表点判断保留区域。
 剖开后显示剩余采样。移动剖切面和切换裁剪开关沿用当前高斯图集、排序与绘制命令。
 
+## 多边形压平
+
+按网格 3D Tiles 的用法，把同一类 `SceneGISModelFlatten` 配置赋给
+`splats.customShader`。范围使用压平局部坐标系的米制 XY，球面可用 ENU。
+
+```js
+const flatten = new Cesium.SceneGISModelFlatten({
+  polygonHierarchy: new Cesium.PolygonHierarchy(localPositions),
+  modelMatrix: flattenToWorld,
+  height: 5,
+});
+splats.customShader = flatten;
+flatten.height = 3;
+flatten.inverse = true;
+```
+
+压平根据原高斯中心归属选区，支持凹轮廓、直接孔洞、启停和反向。命中的中心到目标
+局部 Z，沿平面法线的协方差分量同时压缩。原始数据和缓存无需重建。
+修改随一次 Worker 排序发布，在大数据上可能经过若干帧。剖切对变形后的结果生效。
+应用可通过 `splats.customShader = undefined` 解除，再调用 `flatten.destroy()`。
+分段高斯的 `customShader` 属性接受 `SceneGISModelFlatten` 配置。
+
 ## 相机导航与深度拾取
 
 高斯正常颜色绘制不写不透明深度，以保留透明混合。需要鼠标缩放、旋转锚点或

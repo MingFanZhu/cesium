@@ -3,6 +3,7 @@
  * @private
  */
 import DeveloperError from "../../../../Core/DeveloperError.js";
+import GaussianFlattenMath from "./_SceneGISGaussianFlattenMath.js";
 import { computeSegmentedAtlasPageFootprint } from "./_SceneGISGaussianSegmentedAssetPageOwnership.js";
 
 const INVALID_INDEX = 0xffffffff;
@@ -307,6 +308,8 @@ function sort(parameters, next) {
   radixCounts.fill(0);
   let cursor = 0;
   const [centerX, centerY, centerZ] = parameters.sortCenter;
+  const flatten = parameters.flatten;
+  const flattenedCenter = flatten ? [0, 0, 0] : undefined;
   for (
     let fragment = 0;
     fragment < parameters.fragmentCounts.length;
@@ -327,9 +330,16 @@ function sort(parameters, next) {
     for (let local = 0; local < length; local++) {
       const ordinal = destination + local;
       const source = (start + local) * 3;
-      const dx = page.positions[source] - centerX;
-      const dy = page.positions[source + 1] - centerY;
-      const dz = page.positions[source + 2] - centerZ;
+      let x = page.positions[source];
+      let y = page.positions[source + 1];
+      let z = page.positions[source + 2];
+      if (flatten) {
+        GaussianFlattenMath.transformCenter(flatten, x, y, z, flattenedCenter);
+        [x, y, z] = flattenedCenter;
+      }
+      const dx = x - centerX;
+      const dy = y - centerY;
+      const dz = z - centerZ;
       const metric = -1000 * Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (!Number.isFinite(metric)) {
         throw new DeveloperError("Segmented global sort metric is non-finite");

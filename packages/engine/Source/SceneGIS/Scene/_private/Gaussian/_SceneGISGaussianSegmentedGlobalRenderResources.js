@@ -6,16 +6,22 @@ import ComponentDatatype from "../../../../Core/ComponentDatatype.js";
 import DeveloperError from "../../../../Core/DeveloperError.js";
 import Geometry from "../../../../Core/Geometry.js";
 import GeometryAttribute from "../../../../Core/GeometryAttribute.js";
+import Matrix4 from "../../../../Core/Matrix4.js";
+import PixelFormat from "../../../../Core/PixelFormat.js";
 import PrimitiveType from "../../../../Core/PrimitiveType.js";
 import BufferUsage from "../../../../Renderer/BufferUsage.js";
 import DrawCommand from "../../../../Renderer/DrawCommand.js";
 import Pass from "../../../../Renderer/Pass.js";
+import PixelDatatype from "../../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../../Renderer/RenderState.js";
+import Sampler from "../../../../Renderer/Sampler.js";
 import ShaderBuilder from "../../../../Renderer/ShaderBuilder.js";
 import ShaderDestination from "../../../../Renderer/ShaderDestination.js";
+import Texture from "../../../../Renderer/Texture.js";
 import VertexArray from "../../../../Renderer/VertexArray.js";
 import GaussianStreamFS from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianStreamFS.js";
 import GaussianStreamVS from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianStreamVS.js";
+import flattenRegionShader from "../../../../Shaders/SceneGIS/SceneGISFlattenRegion.js";
 import GaussianClipping from "./_SceneGISGaussianClipping.js";
 import GaussianVideo from "./_SceneGISGaussianVideo.js";
 import BlendingState from "../../../../Scene/BlendingState.js";
@@ -170,6 +176,12 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
       u_falloff: () => primitive._falloff,
       ...GaussianVideo.uniforms(primitive, this._context),
       ...GaussianClipping.uniforms(primitive, this._context),
+      u_sgFlattenEdges: () => this._flattenTexture,
+      u_sgFlattenCount: () => this._flatten.region.count,
+      u_sgFlattenBounds: () => this._flatten.region.bounds,
+      u_sgFlattenInverse: () => this._flatten.inverse,
+      u_sgFlattenHeight: () => this._flatten.height,
+      u_gaussianSourceToFlatten: () => this._sourceToFlatten,
     };
     const command = new DrawCommand({
       modelMatrix: primitive._effectiveModelMatrix,
@@ -193,21 +205,66 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
   getProgram(mode) {
     const { planes, polygonMode } = this._primitive._clippingState ?? {};
     const clipping = !!planes || !!polygonMode;
-    if (mode === "base" && !clipping) {
+    const flatten = this._primitive._controller?._d3?.current?.flatten;
+    if (flatten !== this._flatten) {
+      if (flatten) {
+        this._sourceToFlatten = Matrix4.fromArray(
+          flatten.matrix,
+          0,
+          this._sourceToFlatten,
+        );
+        if (flatten.region !== this._flattenRegion) {
+          const { data } = flatten.region;
+          const width = data.length / 8;
+          const texture = new Texture({
+            context: this._context,
+            width,
+            height: 2,
+            pixelFormat: PixelFormat.RGBA,
+            pixelDatatype: PixelDatatype.FLOAT,
+            sampler: Sampler.NEAREST,
+            flipY: false,
+            source: { arrayBufferView: data },
+          });
+          this._flattenTexture?.destroy();
+          this._flattenTexture = texture;
+          this._flattenRegion = flatten.region;
+        }
+      }
+      this._flatten = flatten;
+    }
+    if (mode === "base" && !clipping && !flatten) {
       return this._shaderProgram;
     }
-    const key = `${mode}|${!!planes}|${polygonMode ?? ""}`;
+    const key = `${mode}|${!!planes}|${polygonMode ?? ""}|${!!flatten}`;
     if (!this._videoPrograms.has(key)) {
       const builder = this._videoBuilder.clone();
-      builder.addDefine(
-        "SCENEGIS_GAUSSIAN_SAMPLE_POSITION",
-        undefined,
-        ShaderDestination.BOTH,
-      );
-      builder.addVarying("vec3", "v_gvCenter", "flat");
-      builder.addVarying("mat3", "v_gvPrecision", "flat");
-      builder.addVarying("vec3", "v_gvRay");
-      builder.addUniform("bool", "u_gvPerspective", ShaderDestination.FRAGMENT);
+      if (clipping || mode !== "base") {
+        builder.addDefine(
+          "SCENEGIS_GAUSSIAN_SAMPLE_POSITION",
+          undefined,
+          ShaderDestination.BOTH,
+        );
+        builder.addVarying("vec3", "v_gvCenter", "flat");
+        builder.addVarying("mat3", "v_gvPrecision", "flat");
+        builder.addVarying("vec3", "v_gvRay");
+        builder.addUniform(
+          "bool",
+          "u_gvPerspective",
+          ShaderDestination.FRAGMENT,
+        );
+      }
+      if (flatten) {
+        const vertex = ShaderDestination.VERTEX;
+        builder.addDefine("SCENEGIS_GAUSSIAN_FLATTEN", undefined, vertex);
+        builder.addUniform("highp sampler2D", "u_sgFlattenEdges", vertex);
+        builder.addUniform("int", "u_sgFlattenCount", vertex);
+        builder.addUniform("vec4", "u_sgFlattenBounds", vertex);
+        builder.addUniform("bool", "u_sgFlattenInverse", vertex);
+        builder.addUniform("float", "u_sgFlattenHeight", vertex);
+        builder.addUniform("mat4", "u_gaussianSourceToFlatten", vertex);
+        builder.addVertexLines(flattenRegionShader);
+      }
       if (clipping) {
         builder.addDefine(
           "SCENEGIS_GAUSSIAN_CLIPPING",
@@ -229,6 +286,9 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
   destroy() {
     if (this._destroyed) {
       return false;
+    }
+    if (this._flattenTexture) {
+      this._flattenTexture = this._flattenTexture.destroy();
     }
     for (const [mode, program] of this._videoPrograms) {
       program.destroy();

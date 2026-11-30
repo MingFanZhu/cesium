@@ -10,6 +10,7 @@ import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
 import ClippingPolygonCollection from "../../Scene/ClippingPolygonCollection.js";
 import { validateMacroChunkRigidTransform } from "../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
 import GaussianClipping from "./_private/Gaussian/_SceneGISGaussianClipping.js";
+import SceneGISModelFlatten from "./SceneGISModelFlatten.js";
 import _SceneGISGaussianSegmentedRuntimeController from "./_private/Gaussian/_SceneGISGaussianSegmentedRuntimeController.js";
 
 const PRODUCTION_MAPPING_ENTRIES_PER_FRAME = 32768;
@@ -180,6 +181,7 @@ function validateOptions(options) {
  * @param {number} [options.falloff=1] 为正的 Gaussian alpha 衰减倍率。
  * @param {ClippingPlaneCollection} [options.clippingPlanes] 局部剖切平面集合，由图元拥有。
  * @param {ClippingPolygonCollection} [options.clippingPolygons] 世界坐标的多边形裁剪集合，由图元拥有。
+ * @param {SceneGISModelFlatten} [options.customShader] 分段高斯的压平配置，由调用方拥有。
  * @param {number} [options.refineErrorPixels=16] 细化误差阈值。
  * @param {number} [options.coarsenErrorPixels=12] 降低精度的下阈值。
  * @param {number} [options.minimumLeafLogicalLevel=1] 允许的最精细叶级 LOD，取值 0 或 1。
@@ -199,6 +201,7 @@ function SceneGISGaussianSegmentedPrimitive(options = {}) {
   this._show = options.show ?? true;
   this._color = Color.clone(options.color ?? Color.WHITE);
   this._falloff = positiveFinite(options.falloff ?? 1, "falloff");
+  this.customShader = options.customShader;
   this._clippingState = {};
   this.clippingPlanes = options.clippingPlanes;
   this.clippingPolygons = options.clippingPolygons;
@@ -279,6 +282,25 @@ SceneGISGaussianSegmentedPrimitive.prototype.destroy = function () {
 
 Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
   /**
+   * 接受与网格 3D Tiles 相同的压平配置。修改后随新的排序在正常渲染帧生效。
+   * 配置由调用方持有，可赋值 undefined 解除。
+   * @type {SceneGISModelFlatten|undefined}
+   * @exception {DeveloperError} 传入其它类型的自定义着色器。
+   */
+  customShader: {
+    get: function () {
+      return this._customShader;
+    },
+    set: function (value) {
+      if (defined(value) && !(value instanceof SceneGISModelFlatten)) {
+        throw new DeveloperError(
+          "Gaussian customShader must be a SceneGISModelFlatten.",
+        );
+      }
+      this._customShader = value;
+    },
+  },
+  /**
    * 对片元施加剖切的平面集合。平面定义在图元的有效源坐标系中，集合的 modelMatrix 叠加在该坐标系上。
    * 图元在集合被移除、替换或图元销毁时销毁集合。
    * @type {ClippingPlaneCollection|undefined}
@@ -319,7 +341,7 @@ Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
    */
   boundingSphere: {
     get: function () {
-      const source = this._controller._sourceBoundingSphere;
+      const source = this._controller._publishedSourceBounds();
       if (!defined(source)) {
         return undefined;
       }

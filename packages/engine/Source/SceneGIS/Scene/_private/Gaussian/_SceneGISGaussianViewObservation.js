@@ -488,6 +488,7 @@ export function createGaussianMacroChunkFrozenView(options) {
     drawingBufferHeight: observation.drawingBufferHeight,
     projectionKind: observation.projectionKind,
     ...(additionalViews && { additionalViews: Object.freeze(additionalViews) }),
+    ...(options.flatten && { flatten: options.flatten }),
   });
 }
 
