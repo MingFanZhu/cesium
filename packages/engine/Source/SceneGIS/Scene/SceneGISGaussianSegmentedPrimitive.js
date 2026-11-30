@@ -6,7 +6,10 @@ import defined from "../../Core/defined.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import Matrix4 from "../../Core/Matrix4.js";
 import Quaternion from "../../Core/Quaternion.js";
+import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
+import ClippingPolygonCollection from "../../Scene/ClippingPolygonCollection.js";
 import { validateMacroChunkRigidTransform } from "../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
+import GaussianClipping from "./_private/Gaussian/_SceneGISGaussianClipping.js";
 import _SceneGISGaussianSegmentedRuntimeController from "./_private/Gaussian/_SceneGISGaussianSegmentedRuntimeController.js";
 
 const PRODUCTION_MAPPING_ENTRIES_PER_FRAME = 32768;
@@ -175,6 +178,8 @@ function validateOptions(options) {
  * @param {boolean} [options.show=true] 是否绘制当前内容。
  * @param {Color} [options.color=Color.WHITE] 颜色倍率。
  * @param {number} [options.falloff=1] 为正的 Gaussian alpha 衰减倍率。
+ * @param {ClippingPlaneCollection} [options.clippingPlanes] 局部剖切平面集合，由图元拥有。
+ * @param {ClippingPolygonCollection} [options.clippingPolygons] 世界坐标的多边形裁剪集合，由图元拥有。
  * @param {number} [options.refineErrorPixels=16] 细化误差阈值。
  * @param {number} [options.coarsenErrorPixels=12] 降低精度的下阈值。
  * @param {number} [options.minimumLeafLogicalLevel=1] 允许的最精细叶级 LOD，取值 0 或 1。
@@ -194,6 +199,9 @@ function SceneGISGaussianSegmentedPrimitive(options = {}) {
   this._show = options.show ?? true;
   this._color = Color.clone(options.color ?? Color.WHITE);
   this._falloff = positiveFinite(options.falloff ?? 1, "falloff");
+  this._clippingState = {};
+  this.clippingPlanes = options.clippingPlanes;
+  this.clippingPolygons = options.clippingPolygons;
   this._maxShDegree = 0;
   this._viewOriginLocal = new Cartesian3();
   this._sourceRenderToViewPosition = new Cartesian3();
@@ -238,6 +246,7 @@ SceneGISGaussianSegmentedPrimitive.prototype.update = function (frameState) {
       "SceneGISGaussianSegmentedPrimitive was destroyed",
     );
   }
+  GaussianClipping.update(this, frameState);
   this._controller.update(frameState);
   GaussianVideo.update(this, frameState);
 };
@@ -256,6 +265,8 @@ SceneGISGaussianSegmentedPrimitive.prototype.isDestroyed = function () {
  */
 SceneGISGaussianSegmentedPrimitive.prototype.destroy = function () {
   try {
+    this.clippingPlanes = undefined;
+    this.clippingPolygons = undefined;
     this._controller.requestDestroy();
   } catch (error) {
     this._destroyCleanupError ??= error;
@@ -267,6 +278,39 @@ SceneGISGaussianSegmentedPrimitive.prototype.destroy = function () {
 };
 
 Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
+  /**
+   * 对片元施加剖切的平面集合。平面定义在图元的有效源坐标系中，集合的 modelMatrix 叠加在该坐标系上。
+   * 图元在集合被移除、替换或图元销毁时销毁集合。
+   * @type {ClippingPlaneCollection|undefined}
+   */
+  clippingPlanes: {
+    get: function () {
+      return this._clippingPlanes;
+    },
+    set: function (value) {
+      if (value !== this._clippingPlanes) {
+        this._clippingState.planes = undefined;
+      }
+      ClippingPlaneCollection.setOwner(value, this, "_clippingPlanes");
+    },
+  },
+  /**
+   * 以世界坐标定义的多边形裁剪集合。平面世界使用绝对米制 XY，球面世界使用 ECEF。
+   * 图元在集合被移除、替换或图元销毁时销毁集合。
+   * @type {ClippingPolygonCollection|undefined}
+   */
+  clippingPolygons: {
+    get: function () {
+      return this._clippingPolygons;
+    },
+    set: function (value) {
+      if (value !== this._clippingPolygons) {
+        this._clippingState.polygons = undefined;
+        this._clippingState.polygonMode = "";
+      }
+      ClippingPolygonCollection.setOwner(value, this, "_clippingPolygons");
+    },
+  },
   /**
    * 世界空间包围体，索引加载后可用，不得修改。
    * @memberof SceneGISGaussianSegmentedPrimitive.prototype

@@ -180,7 +180,8 @@ void main() {
     vec2 j1 = focal * invZ;
     vec2 j2 = -focal * viewCenter.xy * invZ * invZ;
     mat3 jacobian = mat3(j1.x, 0.0, j2.x, 0.0, j1.y, j2.y, 0.0, 0.0, 0.0);
-    mat3 covariance = transpose(jacobian) * (rs * transpose(rs)) * jacobian;
+    mat3 covariance3D = rs * transpose(rs);
+    mat3 covariance = transpose(jacobian) * covariance3D * jacobian;
     float a = covariance[0][0] + PRE_BLUR_AMOUNT;
     float b = covariance[0][1];
     float d = covariance[1][1] + PRE_BLUR_AMOUNT;
@@ -211,10 +212,9 @@ void main() {
     vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) - 1.0;
     vec2 pixelOffset = corner.x * axis1 * radius1 + corner.y * axis2 * radius2;
     vec2 ndc = clipCenter.xy / clipCenter.w + (2.0 / renderSize) * pixelOffset;
-#ifdef SCENEGIS_GAUSSIAN_VIDEO
+#ifdef SCENEGIS_GAUSSIAN_SAMPLE_POSITION
     // Normalize covariance before inversion; a relative variance floor bounds
     // the receiver proxy's condition number without changing rendered alpha.
-    mat3 covariance3D = rs * transpose(rs);
     float varianceScale = max(covariance3D[0][0], max(covariance3D[1][1], covariance3D[2][2]));
     v_gvPrecision = inverse(covariance3D / varianceScale + mat3(1.0e-6));
     v_gvCenter = viewCenter;

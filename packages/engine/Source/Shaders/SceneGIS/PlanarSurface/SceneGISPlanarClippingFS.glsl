@@ -1,4 +1,6 @@
+#ifndef SCENEGIS_CLIPPING_POSITION_ARGUMENT
 in vec3 v_clippingPosition;
+#endif
 uniform sampler2D u_clippingData;
 uniform vec2 u_clippingCounts;
 uniform bool u_clippingUnion;
@@ -11,7 +13,7 @@ vec4 sceneGISClippingRecord(int index)
     return texelFetch(u_clippingData, ivec2(index % width, index / width), 0);
 }
 
-float sceneGISClipTerrain()
+float sceneGISClipPosition(vec3 position)
 {
     int planeCount = int(u_clippingCounts.x);
     int polygonCount = int(u_clippingCounts.y);
@@ -19,12 +21,12 @@ float sceneGISClipTerrain()
     float distanceToEdge = u_clippingUnion ? czm_infinity : 0.0;
     for (int i = 0; i < planeCount; ++i) {
         vec4 plane = sceneGISClippingRecord(i);
-        float distance = dot(plane.xyz, v_clippingPosition) + plane.w;
+        float distance = dot(plane.xyz, position) + plane.w;
         // Interpolation and the dot/add can change the sign on coplanar skirts.
         // Bound Float32 roundoff by the magnitudes of the evaluated terms.
         // Keep this boundary consistent with the CPU terrain query.
         float roundoff = 8.0 * 1.1920928955078125e-7;
-        float tolerance = roundoff * (dot(abs(plane.xyz), abs(v_clippingPosition)) + abs(plane.w));
+        float tolerance = roundoff * (dot(abs(plane.xyz), abs(position)) + abs(plane.w));
         // Evaluate derivatives before any fragment is discarded.
         float pixelWidth = length(vec2(dFdx(distance), dFdy(distance)));
         float pixelDistance = pixelWidth > 0.0 ? distance / pixelWidth : czm_infinity;
@@ -37,7 +39,7 @@ float sceneGISClipTerrain()
         discard;
     }
     bool insideAny = false;
-    vec2 point = v_clippingPosition.xy;
+    vec2 point = position.xy;
     for (int i = 0; i < polygonCount; ++i) {
         vec4 header = sceneGISClippingRecord(planeCount + i);
         int start = int(header.x);
@@ -67,3 +69,10 @@ float sceneGISClipTerrain()
     }
     return planeCount > 0 ? distanceToEdge : czm_infinity;
 }
+
+#ifndef SCENEGIS_CLIPPING_POSITION_ARGUMENT
+float sceneGISClipTerrain()
+{
+    return sceneGISClipPosition(v_clippingPosition);
+}
+#endif

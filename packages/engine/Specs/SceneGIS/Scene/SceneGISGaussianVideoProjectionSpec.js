@@ -15,6 +15,8 @@ import {
   BoxGeometry,
   PerInstanceColorAppearance,
   ColorGeometryInstanceAttribute,
+  ClippingPlane,
+  ClippingPlaneCollection,
 } from "../../../index.js";
 import { createFrozenFinalA4Bytes } from "./Gaussian/SceneGISGaussianSegmentedGlobalA4Fixture.js";
 import { createMacroChunkRuntimeManifest } from "../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianManifest.js";
@@ -308,6 +310,15 @@ describe("SceneGIS/Scene/SceneGISGaussianVideoProjection", function () {
       expect(
         primitive._controller._renderResources.statistics.sharedShaderCount,
       ).toBe(3);
+      projection.enabled = true;
+      await until(() => projection.projectionReady);
+      primitive.clippingPlanes = new ClippingPlaneCollection({
+        planes: [new ClippingPlane(Cartesian3.UNIT_X, -1000)],
+      });
+      const clippedProjection = pixels();
+      projection.enabled = false;
+      expect(pixels()).toEqual(clippedProjection);
+      primitive.clippingPlanes = undefined;
       projection.enabled = true;
       await until(() => projection.projectionReady);
       projection.opacity = 0;

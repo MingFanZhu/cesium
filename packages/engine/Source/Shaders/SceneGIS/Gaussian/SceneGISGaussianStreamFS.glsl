@@ -1,6 +1,17 @@
 // Gaussian Stream fragment shader; matches the ext-quality EWA baseline.
 #define MIN_ALPHA u_renderTuning0.w
 
+#ifdef SCENEGIS_GAUSSIAN_SAMPLE_POSITION
+vec3 sceneGISGaussianSamplePosition()
+{
+    vec3 origin = u_gvPerspective ? vec3(0.0) : vec3(v_gvRay.xy, 0.0);
+    vec3 ray = u_gvPerspective ? v_gvRay : vec3(0.0, 0.0, -1.0);
+    float distanceAlongRay = dot(ray, v_gvPrecision * (v_gvCenter - origin)) /
+        dot(ray, v_gvPrecision * ray);
+    return origin + ray * distanceAlongRay;
+}
+#endif
+
 void main() {
     float radiusSquared = dot(v_vertPos, v_vertPos);
     if (radiusSquared > v_adjustedStdDev * v_adjustedStdDev) {
@@ -27,8 +38,13 @@ void main() {
     if (rgba.a < MIN_ALPHA) {
         discard;
     }
+#ifdef SCENEGIS_GAUSSIAN_SAMPLE_POSITION
+    vec3 receiverPosition = sceneGISGaussianSamplePosition();
+#endif
+#ifdef SCENEGIS_GAUSSIAN_CLIPPING
+    sceneGISClipGaussian(receiverPosition, rgba.rgb);
+#endif
 #ifdef SCENEGIS_GAUSSIAN_VIDEO
-    vec3 receiverPosition = sceneGIS_gaussianVideoPosition();
 #ifdef SCENEGIS_GAUSSIAN_VIDEO_DEPTH
     float receiverDepth = -receiverPosition.z;
     if (rgba.a < u_gvAlphaThreshold || receiverDepth < u_gvDepthRange.x || receiverDepth > u_gvDepthRange.y) discard;

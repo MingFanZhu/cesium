@@ -5,9 +5,9 @@
 - Extension slug: `gaussian-splats`
 - Status: completed; navigation depth integration qualified
 - Planning model: extension
-- Active extension plan: 无；[已完成迁移](plans/2026-10-23-migration.md)
-- Current phase: P2 completed
-- Active phase plan: 无；[已完成原生渲染](plans/2026-10-23-p2-native-rendering.md)
+- Active extension plan: [剖切与压平](plans/2026-11-30-spatial-edits.md)
+- Current phase: 剖切
+- Active phase plan: [剖切](plans/2026-11-30-section.md)
 - Active standalone plan: 无；[已完成导航深度接入](plans/2026-11-02-navigation-depth.md)
 - Architecture / execution contact: 本任务
 - Last updated: 2026-11-02
@@ -31,6 +31,9 @@
 - SGP: SGP-0067（`Renderer/createUniform.js`）
 
 ## Current handoff
+
+2026-11-30：负责人确认范围为 SceneGIS 自有分段高斯，并要求沿用 3D Tiles API。
+[压平和剖切讨论](discussions/2026-11-30-flatten-and-section.md)保留两种数据路径的接入差异。
 
 2026-11-02：SDK 导航深度反馈已定位为示例与接入说明遗漏 `scene.pickTranslucentDepth=true`。
 旧版本示例显式启用；当前引擎深度重放路径仍有效。两个示例及指南已补齐，3 项严格
@@ -56,4 +59,4 @@ RequestScheduler 临时取消误耗尽加载重试的问题已修复，253 项 G
 G10 为已说明的现有普通 raw spool 大坐标 Float32 限制；先局部化可避开该路径精度损失，
 直接大坐标输入的实现修复等待范围确认。本次真实 PLY 的采样点为局部坐标，header 含
 EPSG 4549 / offset，分块内存错误与大坐标精度无关，定位仍需明确的矩阵配置。
-无 open discussion；[P2 review](reviews/2026-10-23-p2-rendering.md) 保留原迁移资格与验证边界。
+[P2 review](reviews/2026-10-23-p2-rendering.md) 保留原迁移资格与验证边界。

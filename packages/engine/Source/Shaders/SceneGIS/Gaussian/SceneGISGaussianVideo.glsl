@@ -1,13 +1,3 @@
-// Approximate receiver position: maximum Gaussian density along the display ray.
-vec3 sceneGIS_gaussianVideoPosition()
-{
-    vec3 origin = u_gvPerspective ? vec3(0.0) : vec3(v_gvRay.xy, 0.0);
-    vec3 ray = u_gvPerspective ? v_gvRay : vec3(0.0, 0.0, -1.0);
-    float distanceAlongRay = dot(ray, v_gvPrecision * (v_gvCenter - origin)) /
-        dot(ray, v_gvPrecision * ray);
-    return origin + ray * distanceAlongRay;
-}
-
 #ifndef SCENEGIS_GAUSSIAN_VIDEO_DEPTH
 vec3 sceneGIS_gaussianProjectVideo(vec3 color, vec3 position,
     sampler2D video, sampler2D depthTexture, mat4 viewToObserver, mat4 projection,

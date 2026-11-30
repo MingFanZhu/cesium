@@ -18,10 +18,6 @@ const GaussianVideo = {
       undefined,
       ShaderDestination.BOTH,
     );
-    builder.addVarying("vec3", "v_gvCenter", "flat");
-    builder.addVarying("mat3", "v_gvPrecision", "flat");
-    builder.addVarying("vec3", "v_gvRay");
-    builder.addUniform("bool", "u_gvPerspective", ShaderDestination.FRAGMENT);
     builder.addFragmentLines(videoShader);
     if (depth) {
       builder.addDefine(
@@ -116,7 +112,7 @@ const GaussianVideo = {
     const controller = primitive._controller;
     const command = controller._d3?.current?.command;
     if (command) {
-      command.shaderProgram = controller._renderResources.getVideoProgram(
+      command.shaderProgram = controller._renderResources.getProgram(
         primitive._videoProjectors.length > 0 && !frame.passes.pick
           ? "receiver"
           : "base",
@@ -146,8 +142,6 @@ const GaussianVideo = {
         position = new Cartesian3(),
         rotation = new Quaternion();
       entry = { main, command, origin, position, rotation };
-      command.shaderProgram =
-        controller._renderResources.getVideoProgram("depth");
       const renderState = RenderState.getState(main.renderState);
       renderState.depthMask = true;
       renderState.blending.enabled = false;
@@ -170,6 +164,8 @@ const GaussianVideo = {
       };
       entries.set(primitive, entry);
     }
+    entry.command.shaderProgram =
+      controller._renderResources.getProgram("depth");
     updateGaussianSourceRenderTransform(
       frame,
       primitive._effectiveModelMatrix,

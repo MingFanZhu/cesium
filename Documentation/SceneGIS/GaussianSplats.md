@@ -74,6 +74,29 @@ atlas 按配置和设备限制预分配，`maximumGpuPageBytes` 不能按当前�
 不需重新切片或训练，复用同一套选级预算、Worker 与 GPU 图集；
 用法、颜色契约、透明度阈值和资源所有权见[视频投射](VideoProjection.md#自有分段高斯)。
 
+## 剖切
+
+分段高斯使用与 `Cesium3DTileset` 相同的裁剪集合。可在构造时设置，也可运行时赋值。
+例如在高斯有效源坐标系中裁掉 `x <= 10` 的一侧：
+
+```js
+const plane = new Cesium.ClippingPlane(Cesium.Cartesian3.UNIT_X, -10);
+splats.clippingPlanes = new Cesium.ClippingPlaneCollection({
+  planes: [plane],
+  edgeColor: Cesium.Color.WHITE,
+  edgeWidth: 1,
+});
+plane.distance = -20;
+```
+
+平面集合的 `modelMatrix` 相对图元有效源坐标系。多边形集合
+`splats.clippingPolygons` 在平面世界使用绝对米制 XY，在球面世界使用 ECEF
+位置。平面集合支持并集剖切，Polygon 集合支持 `inverse`。移除或替换任一集合
+会销毁旧集合，图元销毁时也会释放集合，单个集合只能由一个对象持有。
+
+渲染、导航拾取与视频投射遮挡按高斯射线的最大密度代表点判断保留区域。
+剖开后显示剩余采样。移动剖切面和切换裁剪开关沿用当前高斯图集、排序与绘制命令。
+
 ## 相机导航与深度拾取
 
 高斯正常颜色绘制不写不透明深度，以保留透明混合。需要鼠标缩放、旋转锚点或

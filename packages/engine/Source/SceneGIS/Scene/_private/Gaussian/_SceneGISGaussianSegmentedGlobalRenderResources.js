@@ -16,6 +16,7 @@ import ShaderDestination from "../../../../Renderer/ShaderDestination.js";
 import VertexArray from "../../../../Renderer/VertexArray.js";
 import GaussianStreamFS from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianStreamFS.js";
 import GaussianStreamVS from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianStreamVS.js";
+import GaussianClipping from "./_SceneGISGaussianClipping.js";
 import GaussianVideo from "./_SceneGISGaussianVideo.js";
 import BlendingState from "../../../../Scene/BlendingState.js";
 
@@ -168,6 +169,7 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
       u_renderTuning1: () => primitive._renderTuning1,
       u_falloff: () => primitive._falloff,
       ...GaussianVideo.uniforms(primitive, this._context),
+      ...GaussianClipping.uniforms(primitive, this._context),
     };
     const command = new DrawCommand({
       modelMatrix: primitive._effectiveModelMatrix,
@@ -188,18 +190,40 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
     return command;
   }
 
-  getVideoProgram(mode) {
-    if (mode === "base") {
+  getProgram(mode) {
+    const { planes, polygonMode } = this._primitive._clippingState ?? {};
+    const clipping = !!planes || !!polygonMode;
+    if (mode === "base" && !clipping) {
       return this._shaderProgram;
     }
-    if (!this._videoPrograms.has(mode)) {
+    const key = `${mode}|${!!planes}|${polygonMode ?? ""}`;
+    if (!this._videoPrograms.has(key)) {
       const builder = this._videoBuilder.clone();
-      GaussianVideo.configure(builder, mode === "depth");
+      builder.addDefine(
+        "SCENEGIS_GAUSSIAN_SAMPLE_POSITION",
+        undefined,
+        ShaderDestination.BOTH,
+      );
+      builder.addVarying("vec3", "v_gvCenter", "flat");
+      builder.addVarying("mat3", "v_gvPrecision", "flat");
+      builder.addVarying("vec3", "v_gvRay");
+      builder.addUniform("bool", "u_gvPerspective", ShaderDestination.FRAGMENT);
+      if (clipping) {
+        builder.addDefine(
+          "SCENEGIS_GAUSSIAN_CLIPPING",
+          undefined,
+          ShaderDestination.FRAGMENT,
+        );
+        GaussianClipping.configure(builder, !!planes, polygonMode);
+      }
+      if (mode !== "base") {
+        GaussianVideo.configure(builder, mode === "depth");
+      }
       builder.addVertexLines(GaussianStreamVS);
       builder.addFragmentLines(GaussianStreamFS);
-      this._videoPrograms.set(mode, builder.buildShaderProgram(this._context));
+      this._videoPrograms.set(key, builder.buildShaderProgram(this._context));
     }
-    return this._videoPrograms.get(mode);
+    return this._videoPrograms.get(key);
   }
 
   destroy() {

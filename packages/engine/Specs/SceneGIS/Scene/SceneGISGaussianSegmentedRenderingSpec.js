@@ -13,6 +13,10 @@ import {
   PerInstanceColorAppearance,
   ColorGeometryInstanceAttribute,
   SceneTransforms,
+  ClippingPlane,
+  ClippingPlaneCollection,
+  ClippingPolygon,
+  ClippingPolygonCollection,
 } from "../../../index.js";
 import { createFrozenFinalA4Bytes } from "./Gaussian/SceneGISGaussianSegmentedGlobalA4Fixture.js";
 import { createMacroChunkRuntimeManifest } from "../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianManifest.js";
@@ -240,13 +244,58 @@ describe("SceneGIS/Scene/SceneGISGaussianSegmentedRendering", function () {
       expect(frontHit.y).toEqualEpsilon(-20.5, 0.1);
       blocker.show = false;
       primitive.show = false;
-      renderPixels();
+      const withoutSplats = renderPixels();
       expect(scene.pickPosition(windowPosition)).toBeUndefined();
       primitive.show = true;
       renderPixels();
       scene.useDepthPicking = false;
       expect(scene.pickPosition(windowPosition)).toBeUndefined();
       scene.useDepthPicking = true;
+
+      const plane = new ClippingPlane(Cartesian3.UNIT_X, -11.5);
+      const planes = new ClippingPlaneCollection({ planes: [plane] });
+      primitive.clippingPlanes = planes;
+      const cutPixels = renderPixels();
+      expect(cutPixels).not.toEqual(withoutSplats);
+      expect(cutPixels).not.toEqual(colorBeforePick);
+      expect(scene.pickPosition(windowPosition)).toBeUndefined();
+      const sectionProgram = command.shaderProgram;
+      const sectionTexture = planes.texture;
+      plane.distance = -1000;
+      expect(renderPixels()).toEqual(withoutSplats);
+      expect(command.shaderProgram).toBe(sectionProgram);
+      expect(planes.texture).toBe(sectionTexture);
+      planes.add(new ClippingPlane(Cartesian3.UNIT_X, 1000));
+      expect(renderPixels()).toEqual(colorBeforePick);
+      planes.unionClippingRegions = true;
+      expect(renderPixels()).toEqual(withoutSplats);
+      planes.enabled = false;
+      expect(renderPixels()).toEqual(colorBeforePick);
+      primitive.clippingPlanes = undefined;
+      expect(planes.isDestroyed()).toBe(true);
+
+      const polygons = new ClippingPolygonCollection({
+        polygons: [
+          new ClippingPolygon({
+            positions: [
+              point(-50, -50, 0),
+              point(100, -50, 0),
+              point(100, 100, 0),
+              point(-50, 100, 0),
+            ],
+          }),
+        ],
+      });
+      primitive.clippingPolygons = polygons;
+      expect(renderPixels()).toEqual(withoutSplats);
+      expect(scene.pickPosition(windowPosition)).toBeUndefined();
+      polygons.inverse = true;
+      expect(renderPixels()).toEqual(colorBeforePick);
+      primitive.clippingPolygons = undefined;
+      expect(polygons.isDestroyed()).toBe(true);
+      expect(renderPixels()).toEqual(colorBeforePick);
+      expect(primitive.statistics.globalSortDispatchCount).toBe(sortCount);
+      expect(primitive.statistics.gpuAtlasAllocatedBytes).toBe(allocated);
 
       const before = primitive.boundingSphere.center.clone();
       primitive.modelMatrix = Matrix4.multiplyByTranslation(
