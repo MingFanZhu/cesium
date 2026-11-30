@@ -403,4 +403,116 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
     expect(center()).toEqual([255, 0, 0, 255]);
     expect(scene.frameState.camera).toBe(scene.camera);
   });
+
+  ["external tileset", "implicit subtree"].forEach(function (kind) {
+    it(`waits for geometry behind a native 3D Tiles ${kind}`, async function () {
+      setup();
+      const floor = await box(0, 0, -0.2, new Cartesian3(50, 50, 0.2));
+      const transform = Matrix4.fromTranslation(new Cartesian3(0, 0, 3));
+      Matrix4.multiplyByScale(transform, new Cartesian3(4, 1, 6), transform);
+      const boundingVolume = {
+        box: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+      };
+      const geometryUri =
+        "../Models/glTF-2.0/BoxClearcoat/glTF/BoxClearcoat.gltf";
+      const leaf = {
+        boundingVolume,
+        geometricError: 0,
+        refine: "REPLACE",
+        content: { uri: geometryUri },
+      };
+      const implicit = kind === "implicit subtree";
+      const subtree = implicit
+        ? {
+            ...leaf,
+            content: { uri: `${geometryUri}?tile={level}.{x}.{y}` },
+            implicitTiling: {
+              subdivisionScheme: "QUADTREE",
+              subtreeLevels: 1,
+              availableLevels: 1,
+              subtrees: { uri: "subtree-{level}.{x}.{y}.json" },
+            },
+          }
+        : { ...leaf, content: { uri: "external.json" } };
+      const subtreeUrl = implicit ? "subtree-0.0.0.json" : "external.json";
+      const subtreeContent = implicit
+        ? {
+            tileAvailability: { constant: 1 },
+            contentAvailability: [{ constant: 1 }],
+            childSubtreeAvailability: { constant: 0 },
+          }
+        : { asset: { version: "1.1" }, geometricError: 0, root: leaf };
+      const originalFetchJson = Resource.prototype.fetchJson;
+      spyOn(Resource.prototype, "fetchJson").and.callFake(function (...args) {
+        if (this.url.includes("Viewshed/nested-tileset.json")) {
+          return Promise.resolve({
+            asset: { version: "1.1" },
+            geometricError: 1000,
+            root: {
+              boundingVolume,
+              transform: Matrix4.toArray(transform),
+              geometricError: 1000,
+              refine: "REPLACE",
+              children: [subtree],
+            },
+          });
+        }
+        return originalFetchJson.apply(this, args);
+      });
+
+      let metadataRequested = false;
+      let geometryRequested = false;
+      let releaseMetadata;
+      let releaseGeometry;
+      const metadata = new Promise((resolve) => {
+        releaseMetadata = resolve;
+      });
+      const geometry = new Promise((resolve) => {
+        releaseGeometry = resolve;
+      });
+      const originalFetchArrayBuffer = Resource.prototype.fetchArrayBuffer;
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(function (
+        ...args
+      ) {
+        if (this.url.includes(`Viewshed/${subtreeUrl}`)) {
+          metadataRequested = true;
+          return metadata.then(
+            () =>
+              new TextEncoder().encode(JSON.stringify(subtreeContent)).buffer,
+          );
+        }
+        const response = originalFetchArrayBuffer.apply(this, args);
+        if (response && this.url.includes("/BoxClearcoat.gltf")) {
+          geometryRequested = true;
+          return Promise.all([response, geometry]).then(([buffer]) => buffer);
+        }
+        return response;
+      });
+
+      try {
+        const tileset = scene.primitives.add(
+          await Cesium3DTileset.fromUrl("Data/Viewshed/nested-tileset.json"),
+        );
+        const reference = tileset.root.children[0];
+        add([floor, tileset]);
+        await until(() => metadataRequested);
+        expect(reference.contentReady).toBe(false);
+        expect(analysis.status).toBe("loading");
+        releaseMetadata();
+        await until(() => reference.contentReady && geometryRequested);
+        expect(reference.hasTilesetContent).toBe(!implicit);
+        expect(reference.hasImplicitContent).toBe(implicit);
+        expect(reference.contentAvailable).toBe(false);
+        expect(analysis.status).toBe("loading");
+        releaseGeometry();
+        const descendant = reference.children[0];
+        await until(() => descendant.contentReady);
+        expect(analysis.analysisReady).toBe(true);
+        expect(center()).toEqual([255, 0, 0, 255]);
+      } finally {
+        releaseMetadata();
+        releaseGeometry();
+      }
+    });
+  });
 });

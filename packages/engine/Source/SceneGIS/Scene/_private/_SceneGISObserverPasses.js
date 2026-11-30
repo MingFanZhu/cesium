@@ -88,7 +88,7 @@ function tilesetCoverage(tileset, frame) {
     if (
       !tile.hasEmptyContent &&
       !tile.hasRenderableContent &&
-      !tile.contentAvailable
+      !tile.contentReady
     ) {
       return false;
     }
