@@ -1,4 +1,6 @@
+import Cartesian3 from "../../Core/Cartesian3.js";
 import DeveloperError from "../../Core/DeveloperError.js";
+import PerspectiveFrustum from "../../Core/PerspectiveFrustum.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import Observer from "./_private/_SceneGISObserverState.js";
 import ProjectionTexture from "./_private/_SceneGISVideoTexture.js";
@@ -12,11 +14,63 @@ function opacity(value) {
   return value;
 }
 
+function feather(value) {
+  if (!Number.isFinite(value) || value < 0 || value > 0.5) {
+    throw new DeveloperError("feather must be between zero and 0.5.");
+  }
+  return value;
+}
+
 function boolean(value, name) {
   if (typeof value !== "boolean") {
     throw new DeveloperError(`${name} must be boolean.`);
   }
   return value;
+}
+
+function validateViewCamera(value) {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!value || typeof value !== "object") {
+    throw new DeveloperError("viewCamera must be an object or undefined.");
+  }
+  const checkVec = (v, name) => {
+    if (!v || ![v.x, v.y, v.z].every(Number.isFinite)) {
+      throw new DeveloperError(
+        `viewCamera.${name} must be a finite Cartesian3.`,
+      );
+    }
+    return Cartesian3.clone(v);
+  };
+  const position = checkVec(value.position, "position");
+  const direction = checkVec(value.direction, "direction");
+  const up = checkVec(value.up, "up");
+  if (
+    Cartesian3.magnitudeSquared(direction) === 0 ||
+    Cartesian3.magnitudeSquared(up) === 0
+  ) {
+    throw new DeveloperError("viewCamera direction and up must be nonzero.");
+  }
+  Cartesian3.normalize(direction, direction);
+  Cartesian3.normalize(up, up);
+  const right = Cartesian3.cross(direction, up, new Cartesian3());
+  if (Cartesian3.magnitudeSquared(right) < 1e-12) {
+    throw new DeveloperError(
+      "viewCamera direction and up must not be parallel.",
+    );
+  }
+  Cartesian3.normalize(right, right);
+  Cartesian3.cross(right, direction, up);
+
+  let fov;
+  if (value.fov !== undefined) {
+    if (!Number.isFinite(value.fov) || value.fov <= 0 || value.fov >= Math.PI) {
+      throw new DeveloperError("viewCamera.fov must be in (0, PI).");
+    }
+    fov = value.fov;
+  }
+  return { position, direction, up, fov };
 }
 
 /**
@@ -42,6 +96,9 @@ function boolean(value, name) {
  * @param {number} [options.near=0.5] 近裁剪距离，单位为米。
  * @param {number} [options.horizontalAngle=Math.PI/2] 水平角，单位为弧度，范围 (0,PI)。
  * @param {number} [options.verticalAngle=Math.PI/3] 竖直角，单位为弧度，范围 (0,PI)。
+ * @param {object} [options.distortion] 可选 Brown-Conrady 径向畸变系数，默认 `{ k1: 0, k2: 0 }`；视锥角仍表示理想针孔视角，内部观察深度视锥会自动扩边以覆盖桶形畸变边缘。
+ * @param {number} [options.distortion.k1=0] 一阶径向畸变系数。
+ * @param {number} [options.distortion.k2=0] 二阶径向畸变系数。
  * @param {number} [options.resolution=1024] 正方形观察者深度图尺寸。
  * @param {Array<Model|Cesium3DTileset|SceneGISS3MLayer|Primitive|SceneGISPlanarPrimitive>} [options.sources=[]] 借用 scene.primitives 中的显式遮挡物，不是接收者过滤器。
  * @param {Array<SceneGISGaussianSegmentedPrimitive>} [options.gaussianTargets=[]] 同一 Scene 任意层级集合中的自有高斯接收者，同时作为高斯遮挡物。非空时切换为高斯接收路径；创建后不可更换列表。
@@ -49,6 +106,12 @@ function boolean(value, name) {
  * @param {boolean} [options.terrain=true] 遮挡是否包含 World 地形。
  * @param {number} [options.depthBias=0.1] 米制深度比较容差。
  * @param {number} [options.opacity=1] 显示混合权重，范围 [0,1]。
+ * @param {number} [options.feather=0] 媒体四边渐变羽化宽度（归一化 UV 比例），范围 [0,0.5]；0 表示不羽化。
+ * @param {object} [options.viewCamera] 可选推荐查看视角配置，供 {@link SceneGISVideoProjection#flyTo} 使用；未设置时默认回退到投射相机自身视角。
+ * @param {Cartesian3} options.viewCamera.position 查看相机世界位置，单位为 World 米。
+ * @param {Cartesian3} options.viewCamera.direction 查看相机前向方向。
+ * @param {Cartesian3} options.viewCamera.up 查看相机向上方向，不得与 direction 平行。
+ * @param {number} [options.viewCamera.fov] 查看相机视角（弧度，范围 (0,PI)，赋给透视主相机 PerspectiveFrustum.fov）。
  * @param {boolean} [options.flipY=false] 附加的媒体竖直翻转。
  * @param {boolean} [options.enabled=true] 选择、捕获并投影。
  * @param {boolean} [options.showFrustum=false] 独立显示范围轮廓。
@@ -79,6 +142,8 @@ class SceneGISVideoProjection extends PostProcessStage {
     }
     state.gaussianAlphaThreshold = threshold;
     state.opacity = opacity(options.opacity ?? 1);
+    state.feather = feather(options.feather ?? 0);
+    state.viewCamera = validateViewCamera(options.viewCamera);
     state.flipY = boolean(options.flipY ?? false, "flipY");
     // Create the media owner after the native constructor accepts its options.
     super({
@@ -93,13 +158,18 @@ class SceneGISVideoProjection extends PostProcessStage {
           const texture = state.media.texture;
           return texture ? texture.width / texture.height : 1;
         },
-        u_frustumAspect: () => state.camera.frustum.aspectRatio,
+        u_frustumAspect: () => state.nominalTanHalf.x / state.nominalTanHalf.y,
+        u_distortion: () => state.distortion,
+        u_captureTanHalf: () => state.captureTanHalf,
+        u_nominalTanHalf: () => state.nominalTanHalf,
         u_opacity: () => state.opacity,
+        u_feather: () => state.feather,
         u_flipY: () => state.flipY,
         u_gaussianOnly: () => state.gaussianTargets.length > 0,
       },
     });
     state.media = new ProjectionTexture(state.scene, options, state.errorEvent);
+    state.savedCameraState = undefined;
     this._observer = state;
     this.enabled = options.enabled ?? true;
     (state.scene._sceneGISObservers ??= new Set()).add(this);
@@ -205,6 +275,39 @@ class SceneGISVideoProjection extends PostProcessStage {
   }
 
   /**
+   * 媒体四边渐变羽化宽度（归一化 UV 比例），范围 [0,0.5]。
+   * @type {number}
+   * @default 0
+   */
+  get feather() {
+    return this._observer.feather;
+  }
+  set feather(value) {
+    this._observer.feather = feather(value);
+    this.scene.requestRender();
+  }
+
+  /**
+   * 推荐查看相机配置，供 {@link SceneGISVideoProjection#flyTo} 使用；未配置时为 undefined。
+   * @type {object|undefined}
+   */
+  get viewCamera() {
+    const vc = this._observer.viewCamera;
+    if (!vc) {
+      return undefined;
+    }
+    return {
+      position: Cartesian3.clone(vc.position),
+      direction: Cartesian3.clone(vc.direction),
+      up: Cartesian3.clone(vc.up),
+      ...(vc.fov !== undefined ? { fov: vc.fov } : {}),
+    };
+  }
+  set viewCamera(value) {
+    this._observer.viewCamera = validateViewCamera(value);
+  }
+
+  /**
    *  附加的媒体竖直翻转。
    * @type {boolean}
    * @default false
@@ -215,6 +318,20 @@ class SceneGISVideoProjection extends PostProcessStage {
   set flipY(value) {
     this._observer.flipY = boolean(value, "flipY");
     this.scene.requestRender();
+  }
+
+  /**
+   * Brown-Conrady 径向畸变系数 `{ k1, k2 }`。赋值会重新计算观察深度视锥并请求重绘。
+   * @type {{ k1: number, k2: number }}
+   */
+  get distortion() {
+    return {
+      k1: this._observer.distortion.x,
+      k2: this._observer.distortion.y,
+    };
+  }
+  set distortion(value) {
+    Observer.setDistortion(this._observer, value);
   }
 
   /**
@@ -332,9 +449,166 @@ class SceneGISVideoProjection extends PostProcessStage {
    * @param {number} [options.near] 近裁剪距离，单位为米。
    * @param {number} [options.horizontalAngle] 水平角，单位为弧度。
    * @param {number} [options.verticalAngle] 竖直角，单位为弧度。
+   * @param {object} [options.distortion] 可选 Brown-Conrady 径向畸变系数 `{ k1, k2 }`。
    */
   setView(options) {
     Observer.setView(this._observer, options);
+  }
+
+  /**
+   * 是否已记录进入 {@link SceneGISVideoProjection#flyTo} 前的主相机状态（位置、朝向与视场角），可供 {@link SceneGISVideoProjection#restoreView} 还原。
+   * @type {boolean}
+   * @readonly
+   */
+  get hasSavedView() {
+    return this._observer.savedCameraState !== undefined;
+  }
+
+  /**
+   * 将当前 Scene 主相机切换到本投射的推荐查看视角；若未设置 `viewCamera`，则直接切到投射相机自身位置、朝向与视角。
+   * 首次进入时会自动记录当前主相机的位置、朝向与视场角，可通过 {@link SceneGISVideoProjection#restoreView} 一键还原。
+   * @param {object} [options] 飞行选项。
+   * @param {number} [options.duration=1.2] 飞行时长（秒）；设为 0 时立即瞬切。
+   * @param {Function} [options.complete] 到达目标视角后的回调。
+   * @param {Function} [options.cancel] 飞行被取消时的回调。
+   * @param {Function} [options.easingFunction] 飞行缓动函数。
+   * @exception {DeveloperError} duration 无效。
+   */
+  flyTo(options = {}) {
+    const state = this._observer;
+    const duration = options.duration ?? 1.2;
+    if (!Number.isFinite(duration) || duration < 0) {
+      throw new DeveloperError(
+        "duration must be a finite non-negative number.",
+      );
+    }
+    const scene = state.scene;
+    const camera = scene.camera;
+    const vc = state.viewCamera;
+
+    if (state.savedCameraState === undefined) {
+      state.savedCameraState = {
+        position: Cartesian3.clone(camera.positionWC),
+        direction: Cartesian3.clone(camera.directionWC),
+        up: Cartesian3.clone(camera.upWC),
+        fov:
+          camera.frustum instanceof PerspectiveFrustum
+            ? camera.frustum.fov
+            : undefined,
+      };
+    }
+
+    const destination = vc
+      ? Cartesian3.clone(vc.position)
+      : Cartesian3.clone(state.camera.positionWC);
+    const direction = vc
+      ? Cartesian3.clone(vc.direction)
+      : Cartesian3.clone(state.camera.directionWC);
+    const up = vc
+      ? Cartesian3.clone(vc.up)
+      : Cartesian3.clone(state.camera.upWC);
+
+    if (camera.frustum instanceof PerspectiveFrustum) {
+      if (vc) {
+        if (vc.fov !== undefined) {
+          camera.frustum.fov = vc.fov;
+        }
+      } else {
+        const aspect = camera.frustum.aspectRatio ?? 1;
+        camera.frustum.fov = aspect >= 1 ? state.horizontal : state.vertical;
+      }
+    }
+
+    if (duration === 0) {
+      camera.setView({
+        destination,
+        orientation: { direction, up },
+      });
+      scene.requestRender();
+      options.complete?.();
+      return;
+    }
+
+    camera.flyTo({
+      destination,
+      orientation: { direction, up },
+      duration,
+      complete: options.complete,
+      cancel: options.cancel,
+      easingFunction: options.easingFunction,
+    });
+  }
+
+  /**
+   * 还原调用 {@link SceneGISVideoProjection#flyTo} 前保存的主相机位置、朝向与视场角，并清空已保存状态。
+   * 若尚未调用过 `flyTo` 或已还原过，则不执行任何操作并返回 `false`。
+   * @param {object} [options] 还原选项。
+   * @param {number} [options.duration=1.2] 飞行时长（秒）；设为 0 时立即瞬切。
+   * @param {boolean} [options.restorePose=true] 是否还原相机位置与朝向；设为 `false` 时仅就地还原视场角（FOV）。
+   * @param {boolean} [options.restoreFov=true] 是否还原主相机透视视场角（FOV）。
+   * @param {Function} [options.complete] 还原完成后的回调。
+   * @param {Function} [options.cancel] 飞行被取消时的回调。
+   * @param {Function} [options.easingFunction] 飞行缓动函数。
+   * @returns {boolean} 是否存在可还原的原始相机状态并已执行还原。
+   * @exception {DeveloperError} duration 无效。
+   */
+  restoreView(options = {}) {
+    const state = this._observer;
+    const duration = options.duration ?? 1.2;
+    if (!Number.isFinite(duration) || duration < 0) {
+      throw new DeveloperError(
+        "duration must be a finite non-negative number.",
+      );
+    }
+    const restorePose = options.restorePose ?? true;
+    const restoreFov = options.restoreFov ?? true;
+    const saved = state.savedCameraState;
+    if (!saved) {
+      return false;
+    }
+    state.savedCameraState = undefined;
+
+    const scene = state.scene;
+    const camera = scene.camera;
+    if (
+      restoreFov &&
+      saved.fov !== undefined &&
+      camera.frustum instanceof PerspectiveFrustum
+    ) {
+      camera.frustum.fov = saved.fov;
+    }
+
+    if (!restorePose) {
+      scene.requestRender();
+      options.complete?.();
+      return true;
+    }
+
+    if (duration === 0) {
+      camera.setView({
+        destination: Cartesian3.clone(saved.position),
+        orientation: {
+          direction: Cartesian3.clone(saved.direction),
+          up: Cartesian3.clone(saved.up),
+        },
+      });
+      scene.requestRender();
+      options.complete?.();
+      return true;
+    }
+
+    camera.flyTo({
+      destination: Cartesian3.clone(saved.position),
+      orientation: {
+        direction: Cartesian3.clone(saved.direction),
+        up: Cartesian3.clone(saved.up),
+      },
+      duration,
+      complete: options.complete,
+      cancel: options.cancel,
+      easingFunction: options.easingFunction,
+    });
+    return true;
   }
 
   /** @private
@@ -356,6 +630,7 @@ class SceneGISVideoProjection extends PostProcessStage {
    * @returns {undefined}
    */
   destroy() {
+    this._observer.savedCameraState = undefined;
     this.scene.requestRender();
     this._observer.media.destroy();
     Observer.destroy(this);

@@ -568,4 +568,198 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
     ).toThrowDeveloperError();
     otherWorld.destroy();
   });
+
+  it("supports Brown-Conrady radial distortion, expands capture coverage and blocks fold-back ghosting", async function () {
+    setup(false);
+    if (scene.environmentEffects) {
+      scene.environmentEffects.enabled = false;
+    }
+    // View a [-16, 16] floor region from z=16 so both expanded barrel edges and fold-back rays are visible.
+    scene.camera.setView({
+      destination: point(0, 0, 16),
+      orientation: {
+        direction: vector(0, 0, -1),
+        up: vector(0, 1, 0),
+      },
+    });
+    const floor = await box(0, 0, -0.2, new Cartesian3(50, 50, 0.2));
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "rgb(255, 0, 0)";
+    ctx.fillRect(0, 0, 32, 32);
+    const img = new Image();
+    img.src = canvas.toDataURL("image/png");
+    await img.decode();
+
+    const nominalAngle = 2 * Math.atan(0.6);
+    add(undefined, [floor], {
+      video: undefined,
+      image: img,
+      position: point(0, 0, 10),
+      horizontalAngle: nominalAngle,
+      verticalAngle: nominalAngle,
+      distortion: { k1: 0, k2: 0 },
+    });
+    await until(() => projection.projectionReady && projection.ready);
+    expect(projection.distortion).toEqual({ k1: 0, k2: 0 });
+
+    // Screen x=32 -> world x=0; x=46 -> world x=+7.0 (x_n=0.70 > 0.6); x=56 -> world x=+12.0 (x_n=1.20 fold-back).
+    expect(pixel(32, 32)).toEqualEpsilon([255, 0, 0, 255], 3);
+    const outsidePinhole = pixel(46, 32);
+    expect(outsidePinhole).not.toEqual([255, 0, 0, 255]);
+
+    projection.distortion = { k1: -0.35, k2: 0 };
+    expect(projection.distortion).toEqual({ k1: -0.35, k2: 0 });
+    expect(projection.analysisReady).toBe(false);
+    await until(() => projection.projectionReady && projection.ready);
+
+    // Center remains projected; x_n=0.70 maps to x_d=0.580 < 0.60 and becomes red via expanded capture frustum.
+    expect(pixel(32, 32)).toEqualEpsilon([255, 0, 0, 255], 3);
+    expect(pixel(46, 32)).toEqualEpsilon([255, 0, 0, 255], 3);
+    // x_n=1.20 exceeds monotonic limit (r^2=1.44 > 0.905) and must NOT fold back into red.
+    expect(pixel(56, 32)).not.toEqual([255, 0, 0, 255]);
+
+    // setView({ distortion }) updates and validates finite numbers.
+    projection.setView({
+      position: point(0, 0, 10),
+      direction: vector(0, 0, -1),
+      up: vector(0, 1, 0),
+      distortion: { k1: -0.2, k2: 0.05 },
+    });
+    expect(projection.distortion).toEqual({ k1: -0.2, k2: 0.05 });
+    expect(() => {
+      projection.distortion = { k1: Number.NaN };
+    }).toThrowDeveloperError();
+    expect(() => {
+      projection.distortion = "invalid";
+    }).toThrowDeveloperError();
+  });
+
+  it("supports edge feathering and viewCamera flyTo with projector fallback", async function () {
+    setup(false);
+    if (scene.environmentEffects) {
+      scene.environmentEffects.enabled = false;
+    }
+    const floor = await box(0, 0, -0.2, new Cartesian3(50, 50, 0.2));
+    floor.color = Color.BLUE;
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "rgb(255, 0, 0)";
+    ctx.fillRect(0, 0, 32, 32);
+    const img = new Image();
+    img.src = canvas.toDataURL("image/png");
+    await img.decode();
+
+    add(undefined, [floor], {
+      video: undefined,
+      image: img,
+      position: point(0, 0, 10),
+      horizontalAngle: Math.PI / 2,
+      verticalAngle: Math.PI / 2,
+      feather: 0,
+    });
+    await until(() => projection.projectionReady && projection.ready);
+    // Near the right border (x=61, uv.x ~ 0.96), zero feather renders full red.
+    expect(pixel(32, 32)).toEqualEpsilon([255, 0, 0, 255], 3);
+    const sharpEdge = pixel(61, 32);
+    expect(sharpEdge[0]).toBeGreaterThan(240);
+
+    projection.feather = 0.25;
+    render();
+    const featheredCenter = pixel(32, 32);
+    const featheredEdge = pixel(61, 32);
+    expect(featheredCenter[0]).toBeGreaterThan(240);
+    // Feathered border blends toward the underlying scene rather than full red.
+    expect(featheredEdge[0]).toBeLessThan(sharpEdge[0] - 40);
+
+    // Without viewCamera, flyTo falls back to the projector camera pose & FOV
+    // and records the original camera pose & FOV for restoreView().
+    const origPos = point(20, 20, 30);
+    const origFov = Math.PI / 4;
+    scene.camera.setView({
+      destination: origPos,
+      orientation: { direction: vector(0, 0, -1), up: vector(0, 1, 0) },
+    });
+    scene.camera.frustum.fov = origFov;
+    expect(projection.hasSavedView).toBe(false);
+    expect(projection.restoreView({ duration: 0 })).toBe(false);
+
+    projection.flyTo({ duration: 0 });
+    expect(projection.hasSavedView).toBe(true);
+    expect(
+      Cartesian3.distance(scene.camera.positionWC, point(0, 0, 10)),
+    ).toBeLessThan(1e-4);
+    expect(scene.camera.frustum.fov).toEqualEpsilon(Math.PI / 2, 1e-6);
+
+    // With viewCamera configured, a second flyTo targets viewCamera pose & FOV without
+    // invalidating coverage or overwriting the original pre-entry saved camera state.
+    const viewPos = point(0, -4, 14);
+    const viewDir = Cartesian3.normalize(vector(0, 0.3, -1), new Cartesian3());
+    const viewUp = vector(0, 1, 0);
+    const viewFov = (78 * Math.PI) / 180;
+    projection.viewCamera = {
+      position: viewPos,
+      direction: viewDir,
+      up: viewUp,
+      fov: viewFov,
+    };
+    expect(projection.analysisReady).toBe(true);
+    expect(
+      Cartesian3.distance(projection.viewCamera.position, viewPos),
+    ).toBeLessThan(1e-6);
+    expect(projection.viewCamera.fov).toEqualEpsilon(viewFov, 1e-6);
+
+    const onComplete = jasmine.createSpy("flyComplete");
+    projection.flyTo({ duration: 0, complete: onComplete });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(Cartesian3.distance(scene.camera.positionWC, viewPos)).toBeLessThan(
+      1e-4,
+    );
+    expect(scene.camera.frustum.fov).toEqualEpsilon(viewFov, 1e-6);
+
+    // restoreView brings back the original pre-entry position and FOV, then clears saved state.
+    const onRestore = jasmine.createSpy("restoreComplete");
+    expect(projection.restoreView({ duration: 0, complete: onRestore })).toBe(
+      true,
+    );
+    expect(onRestore).toHaveBeenCalledTimes(1);
+    expect(projection.hasSavedView).toBe(false);
+    expect(Cartesian3.distance(scene.camera.positionWC, origPos)).toBeLessThan(
+      1e-4,
+    );
+    expect(scene.camera.frustum.fov).toEqualEpsilon(origFov, 1e-6);
+    expect(projection.restoreView({ duration: 0 })).toBe(false);
+
+    // restoreView({ restorePose: false }) restores only FOV in place.
+    projection.flyTo({ duration: 0 });
+    expect(scene.camera.frustum.fov).toEqualEpsilon(viewFov, 1e-6);
+    expect(projection.restoreView({ duration: 0, restorePose: false })).toBe(
+      true,
+    );
+    expect(Cartesian3.distance(scene.camera.positionWC, viewPos)).toBeLessThan(
+      1e-4,
+    );
+    expect(scene.camera.frustum.fov).toEqualEpsilon(origFov, 1e-6);
+
+    expect(() => {
+      projection.feather = 0.6;
+    }).toThrowDeveloperError();
+    expect(() => {
+      projection.viewCamera = {
+        position: point(0, 0, 10),
+        direction: vector(0, 0, -1),
+        up: vector(0, 0, -1),
+      };
+    }).toThrowDeveloperError();
+    expect(() => {
+      projection.flyTo({ duration: -1 });
+    }).toThrowDeveloperError();
+    expect(() => {
+      projection.restoreView({ duration: -1 });
+    }).toThrowDeveloperError();
+  });
 });

@@ -15,8 +15,10 @@ import ShadowMode from "../../../Scene/ShadowMode.js";
 function createGeometry(state) {
   // Work in observer eye coordinates, normalized by the radial range.
   const n = state.near / state.distance;
-  const tx = Math.tan(state.horizontal / 2);
-  const ty = Math.tan(state.vertical / 2);
+  const horizontal = state.captureHorizontal ?? state.horizontal;
+  const vertical = state.captureVertical ?? state.vertical;
+  const tx = Math.tan(horizontal / 2);
+  const ty = Math.tan(vertical / 2);
   const positions = [];
   const segment = (a, b) => positions.push(...a, ...b);
   const arc = (start, end, point) => {
@@ -97,8 +99,8 @@ class SceneGISViewshedFrustum {
   constructor(state) {
     this._near = state.near;
     this._distance = state.distance;
-    this._horizontal = state.horizontal;
-    this._vertical = state.vertical;
+    this._horizontal = state.captureHorizontal ?? state.horizontal;
+    this._vertical = state.captureVertical ?? state.vertical;
     this._primitive = new Primitive({
       geometryInstances: new GeometryInstance({
         geometry: createGeometry(state),
@@ -117,11 +119,13 @@ class SceneGISViewshedFrustum {
   }
 
   matches(state) {
+    const horizontal = state.captureHorizontal ?? state.horizontal;
+    const vertical = state.captureVertical ?? state.vertical;
     return (
       this._near === state.near &&
       this._distance === state.distance &&
-      this._horizontal === state.horizontal &&
-      this._vertical === state.vertical
+      this._horizontal === horizontal &&
+      this._vertical === vertical
     );
   }
 

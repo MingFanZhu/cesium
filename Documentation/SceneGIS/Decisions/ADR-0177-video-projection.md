@@ -70,3 +70,21 @@ without claiming GPU timings. See [VideoProjection](../VideoProjection.md).
 通过 `imageReady`、`loading-image` 及 `imageUploads` 等统计区别媒体状态。
 两种源可以显式替换，换源时解绑旧事件，禁用保留纹理，销毁释放纹理并解绑回调。
 相机几何、场景调度及片元程序沿用已有实现。新增 upstream-owned files 与 SGP 均无。
+
+## 2026-11-30 径向畸变参数支持
+
+`SceneGISVideoProjection` 新增可选 Brown-Conrady 径向畸变配置 `distortion: { k1, k2 }`
+（默认 `{ k1: 0, k2: 0 }`），并支持通过 `projection.distortion` 与 `setView({ distortion })`
+更新。`horizontalAngle` 与 `verticalAngle` 继续表示理想针孔视角；启用畸变时，私有
+`ObserverState` 按边界反解自动扩边内部深度捕获视锥与黄色视锥引导轮廓，避免桶形畸变
+边缘被观察视锥裁切。主投射与分段高斯片元着色器在深度遮挡测试后执行正向径向畸变映射，
+并在超过单调可逆半径时丢弃片元以防止边缘回折重影；零畸变时跳过该分支。无新增
+upstream-owned files 与 SGP。
+
+## 2026-11-30 边缘羽化与推荐查看视角
+
+`SceneGISVideoProjection` 新增边缘羽化权重 `feather`（范围 `[0, 0.5]`，默认 `0`），在主投射
+与分段高斯片元着色器中对媒体 UV 四边做 `smoothstep` 平滑衰减，减弱实景融合边界硬切感。
+同时新增可选 `viewCamera: { position, direction, up, fov? }` 配置与 `flyTo(options)` 方法：
+设置 `viewCamera` 时切换主相机至推荐融合视角，未设置时自动回退到投射相机自身位姿与视角；
+修改 `viewCamera` 不触发观察者深度重捕获。首次调用 `flyTo()` 时自动快照进入前的 `scene.camera` 位置、朝向与 `frustum.fov`（连续调用 `flyTo()` 不覆盖原始快照），通过 `hasSavedView` 暴露状态并由 `restoreView({ duration, restorePose, restoreFov })` 还原且清空快照。无新增 upstream-owned files 与 SGP。

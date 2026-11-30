@@ -44,6 +44,8 @@ const GaussianVideo = {
         ["mat4", "Projection"],
         ["vec4", "Range"],
         ["vec4", "Media"],
+        ["vec4", "Distortion"],
+        ["vec4", "TanHalf"],
         ["bool", "Ready"],
       ]) {
         builder.addUniform(
@@ -53,7 +55,7 @@ const GaussianVideo = {
         );
       }
       lines.push(
-        `color = sceneGIS_gaussianProjectVideo(color, position, u_gvVideo${slot}, u_gvDepth${slot}, u_gvView${slot}, u_gvProjection${slot}, u_gvRange${slot}, u_gvMedia${slot}, u_gvReady${slot});`,
+        `color = sceneGIS_gaussianProjectVideo(color, position, u_gvVideo${slot}, u_gvDepth${slot}, u_gvView${slot}, u_gvProjection${slot}, u_gvRange${slot}, u_gvMedia${slot}, u_gvDistortion${slot}, u_gvTanHalf${slot}, u_gvReady${slot});`,
       );
     }
     lines.push("return color; }");
@@ -65,6 +67,8 @@ const GaussianVideo = {
     for (let slot = 0; slot < 4; slot++) {
       const range = new Cartesian4();
       const media = new Cartesian4();
+      const distortion = new Cartesian4();
+      const tanHalf = new Cartesian4();
       const current = () => stageAt(primitive, slot);
       Object.assign(result, {
         [`u_gvVideo${slot}`]: () =>
@@ -81,19 +85,42 @@ const GaussianVideo = {
             state?.near ?? 1,
             state?.distance ?? 2,
             state?.depthBias ?? 0,
-            0,
+            state?.feather ?? 0,
             range,
           );
         },
         [`u_gvMedia${slot}`]: () => {
           const state = current();
           const texture = state?.media.texture;
+          const nominalAspect = state?.nominalTanHalf
+            ? state.nominalTanHalf.x / state.nominalTanHalf.y
+            : (state?.camera.frustum.aspectRatio ?? 1);
           return Cartesian4.fromElements(
             texture ? texture.width / texture.height : 1,
-            state?.camera.frustum.aspectRatio ?? 1,
+            nominalAspect,
             state?.opacity ?? 0,
             Number(state?.flipY ?? false),
             media,
+          );
+        },
+        [`u_gvDistortion${slot}`]: () => {
+          const state = current();
+          return Cartesian4.fromElements(
+            state?.distortion?.x ?? 0,
+            state?.distortion?.y ?? 0,
+            state?.distortion?.z ?? 1e12,
+            0,
+            distortion,
+          );
+        },
+        [`u_gvTanHalf${slot}`]: () => {
+          const state = current();
+          return Cartesian4.fromElements(
+            state?.captureTanHalf?.x ?? 1,
+            state?.captureTanHalf?.y ?? 1,
+            state?.nominalTanHalf?.x ?? 1,
+            state?.nominalTanHalf?.y ?? 1,
+            tanHalf,
           );
         },
         [`u_gvReady${slot}`]: () =>

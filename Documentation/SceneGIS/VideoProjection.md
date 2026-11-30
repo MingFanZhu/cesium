@@ -68,6 +68,13 @@ SceneGISPlanarPrimitive，须已加入同一 Scene。接收位置来自主画面
 `distance` 是最大径向距离，near 与水平 / 垂直 FOV 决定投射几何。
 `resolution` 是方形深度纹理尺寸，与媒体尺寸独立。视频和图片按比例完整容纳在 FOV 矩形中，
 两侧或上下留空处保持场景颜色。默认画面上方对应投射相机 up；`flipY` 可额外上下翻转。
+可选 `distortion: { k1, k2 }` 支持 Brown-Conrady 径向畸变（`horizontalAngle` /
+`verticalAngle` 仍按理想针孔视角定义，内部观察深度视锥会自动扩边以覆盖桶形畸变边缘，
+并在片元着色器内直接采样原始视频/图片纹理，避免预去畸变损耗）。
+可选 `feather`（范围 `[0, 0.5]`，默认 `0`）用于四边平滑透明羽化融合；可选 `viewCamera`
+记录推荐查看视角并可通过 `projection.flyTo({ duration })` 切入查看（未配置 `viewCamera` 时
+自动回退到投射相机自身视角）。首次 `flyTo()` 会自动保存进入前的主相机位置、朝向与视场角，
+退出时可调用 `projection.restoreView({ duration })` 一键还原（支持 `restorePose: false` 仅就地还原 FOV）。
 
 这是显示阶段 SDR 叠加，视频不参与环境光照、曝光和 tone mapping，黑色也是内容，
 alpha 保持目标画面原值。阶段按 postProcessStages 顺序叠加。不是物理投影灯。
