@@ -1,7 +1,7 @@
 import DeveloperError from "../../Core/DeveloperError.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import Observer from "./_private/_SceneGISObserverState.js";
-import VideoTexture from "./_private/_SceneGISVideoTexture.js";
+import ProjectionTexture from "./_private/_SceneGISVideoTexture.js";
 import observerShader from "../../Shaders/SceneGIS/Viewshed/SceneGISObserverVisibility.js";
 import fragmentShader from "../../Shaders/SceneGIS/Viewshed/SceneGISVideoProjection.js";
 
@@ -20,20 +20,21 @@ function boolean(value, name) {
 }
 
 /**
- * 将借用的 SDR 视频投射到观察者可见的不透明场景表面。加入所绑定 Scene 的 postProcessStages，由集合负责销毁。球面坐标为 ECEF，平面为当前 World 的米制 XYZ。源选择与深度捕获独立于显示相机及太阳阴影图；媒体或观察者覆盖缺失时保留原画面。
+ * 将借用的 SDR 视频或静态图片投射到观察者可见的不透明场景表面。加入所绑定 Scene 的 postProcessStages，由集合负责销毁。球面坐标为 ECEF，平面为当前 World 的米制 XYZ。源选择与深度捕获独立于显示相机及太阳阴影图；媒体或观察者覆盖缺失时保留原画面。
  *
- * 视频等比例容纳于角度矩形内，不拉伸；留黑边区域保留场景颜色，视频黑色本身仍是内容。合成位于曝光和色调映射之后，是显示覆盖而非物理投影灯。不透明深度定义接收者，透明面既不接收也不阻挡，因此覆盖可能绘制在不透明接收点像素前的透明物体之上。多个投影和分析的叠加遵循原生后处理顺序。
+ * 媒体等比例容纳于角度矩形内，不拉伸；留边区域保留场景颜色，媒体中的黑色仍是内容。合成位于曝光和色调映射之后，是显示覆盖而非物理投影灯。不透明深度定义接收者，透明面既不接收也不阻挡，因此覆盖可能绘制在不透明接收点像素前的透明物体之上。多个投影和分析的叠加遵循原生后处理顺序。
  *
- * 播放、音频、跳转、src 和 srcObject 均由调用方控制。此类不会暂停视频或停止流轨道。要求 WebGL2、SCENE3D 及视频帧回调支持。精度受有限深度分辨率与源 LOD 约束，此 API 为实验性。
+ * 播放、音频、跳转、src 和 srcObject 均由调用方控制。此类不会暂停视频或停止流轨道。图片按原始尺寸直接上传，不经过 Canvas。要求 WebGL2 和 SCENE3D，视频源还需要帧回调支持。精度受有限深度分辨率与源 LOD 约束，此 API 为实验性。
  *
- * gaussianTargets 非空时，仅向这些自有分段高斯投射，不再执行不透明表面覆盖。高斯共享显示和投影相机的选级预算，以片元透明度阈值近似遮挡表面；视频在高斯捕获 RGB 中混合，随后参与场景曝光与显示变换，保留原透明度。每个目标最多同时接收四路视频，顺序与 postProcessStages 一致。不修改数据页、SH 或借用目标的所有权。
+ * gaussianTargets 非空时，仅向这些自有分段高斯投射，不再执行不透明表面覆盖。高斯共享显示和投影相机的选级预算，以片元透明度阈值近似遮挡表面；媒体在高斯捕获 RGB 中混合，随后参与场景曝光与显示变换，保留原透明度。每个目标最多同时接收四路投射，顺序与 postProcessStages 一致。不修改数据页、SH 或借用目标的所有权。
  *
  * @alias SceneGISVideoProjection
  * @extends PostProcessStage
  * @param {object} options 配置。
  * @param {Scene} options.scene 存活的 SCENE3D Scene。
  * @param {Globe|SceneGISWorld} options.world 挂载到 scene 的精确 World。
- * @param {HTMLVideoElement} options.video 借用且可由 WebGL 读取的 SDR 视频。
+ * @param {HTMLVideoElement} [options.video] 借用且可由 WebGL 读取的 SDR 视频。与 image 二选一。
+ * @param {HTMLImageElement} [options.image] 借用且可由 WebGL 读取的静态图片。与 video 二选一。
  * @param {Cartesian3} options.position 投影器位置，单位为 World 米。
  * @param {Cartesian3} options.direction 投影器前向方向。
  * @param {Cartesian3} options.up 投影器向上方向，不得与 direction 平行。
@@ -64,6 +65,9 @@ function boolean(value, name) {
  */
 class SceneGISVideoProjection extends PostProcessStage {
   constructor(options = {}) {
+    if ((options.video === undefined) === (options.image === undefined)) {
+      throw new DeveloperError("Provide exactly one of video or image.");
+    }
     const state = Observer.create(options);
     state.gaussianTargets = Observer.validateGaussianTargets(
       state.scene,
@@ -95,11 +99,7 @@ class SceneGISVideoProjection extends PostProcessStage {
         u_gaussianOnly: () => state.gaussianTargets.length > 0,
       },
     });
-    state.media = new VideoTexture(
-      state.scene,
-      options.video,
-      state.errorEvent,
-    );
+    state.media = new ProjectionTexture(state.scene, options, state.errorEvent);
     this._observer = state;
     this.enabled = options.enabled ?? true;
     (state.scene._sceneGISObservers ??= new Set()).add(this);
@@ -163,16 +163,30 @@ class SceneGISVideoProjection extends PostProcessStage {
   }
 
   /**
-   *  借用的媒体。替换仅解绑旧回调，不停止播放。
+   *  当前借用的视频。使用图片时为 undefined。赋值会切换到指定视频，不停止旧视频播放。
    *
-   * @type {HTMLVideoElement}
+   * @type {HTMLVideoElement|undefined}
    */
   get video() {
     return this._observer.media.video;
   }
   set video(value) {
-    if (value !== this.video) {
+    if (value === undefined || value !== this.video) {
       this._observer.media.setVideo(value);
+      this.scene.requestRender();
+    }
+  }
+
+  /**
+   * 当前借用的静态图片。使用视频时为 undefined。赋值会切换到指定图片，原有视频继续由调用方控制。
+   * @type {HTMLImageElement|undefined}
+   */
+  get image() {
+    return this._observer.media.image;
+  }
+  set image(value) {
+    if (value === undefined || value !== this.image) {
+      this._observer.media.setImage(value);
       this.scene.requestRender();
     }
   }
@@ -227,12 +241,21 @@ class SceneGISVideoProjection extends PostProcessStage {
   }
 
   /**
-   *  是否已上传有效媒体帧。
+   *  当前视频是否已上传有效帧。使用图片时为 false。
    * @type {boolean}
    * @readonly
    */
   get videoReady() {
-    return this._observer.media.ready;
+    return this.video !== undefined && this._observer.media.ready;
+  }
+
+  /**
+   * 当前静态图片是否已上传。使用视频时为 false。
+   * @type {boolean}
+   * @readonly
+   */
+  get imageReady() {
+    return this.image !== undefined && this._observer.media.ready;
   }
 
   /**
@@ -241,11 +264,11 @@ class SceneGISVideoProjection extends PostProcessStage {
    * @readonly
    */
   get projectionReady() {
-    return this.analysisReady && this.videoReady;
+    return this.analysisReady && this._observer.media.ready;
   }
 
   /**
-   *  状态为 disabled、error、loading-video、loading-coverage 或 ready。
+   *  状态为 disabled、error、loading-video、loading-image、loading-coverage 或 ready。
    *
    * @type {string}
    * @readonly
@@ -257,11 +280,10 @@ class SceneGISVideoProjection extends PostProcessStage {
     if (this.error) {
       return "error";
     }
-    return !this.videoReady
-      ? "loading-video"
-      : this.analysisReady
-        ? "ready"
-        : "loading-coverage";
+    if (!this._observer.media.ready) {
+      return this.image ? "loading-image" : "loading-video";
+    }
+    return this.analysisReady ? "ready" : "loading-coverage";
   }
 
   /**
@@ -283,17 +305,20 @@ class SceneGISVideoProjection extends PostProcessStage {
   }
 
   /**
-   *  捕获绘制次数与 CPU 时间、累计上传次数与 RGBA 字节数、最近上传 CPU 时间；这些时间不测量 GPU 完成耗时。
+   *  捕获绘制次数与 CPU 时间，以及分视频和图片统计的累计上传次数、RGBA 字节数和最近上传 CPU 时间。时间不测量 GPU 完成耗时。
    * @type {object}
    * @readonly
    */
   get statistics() {
-    const media = this._observer.media;
+    const { videoStatistics, imageStatistics } = this._observer.media;
     return {
       ...this._observer.statistics,
-      videoUploads: media.uploads,
-      videoUploadBytes: media.uploadBytes,
-      videoUploadMilliseconds: media.uploadMilliseconds,
+      videoUploads: videoStatistics.uploads,
+      videoUploadBytes: videoStatistics.bytes,
+      videoUploadMilliseconds: videoStatistics.milliseconds,
+      imageUploads: imageStatistics.uploads,
+      imageUploadBytes: imageStatistics.bytes,
+      imageUploadMilliseconds: imageStatistics.milliseconds,
     };
   }
 
@@ -327,7 +352,7 @@ class SceneGISVideoProjection extends PostProcessStage {
   }
 
   /**
-   *  释放自有资源，不释放借用视频、轨道或源。
+   *  释放自有纹理和监听。借用的视频、轨道、图片和遮挡源由调用方管理。
    * @returns {undefined}
    */
   destroy() {

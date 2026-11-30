@@ -1,6 +1,7 @@
 import {
   Cartesian3,
   Color,
+  Framebuffer,
   Globe,
   Matrix4,
   Model,
@@ -80,8 +81,47 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
       { timeout: 20000 },
     );
   }
-  function pixel(x = 32, y = 32) {
-    return Array.from(scene.context.readPixels({ x, y, width: 1, height: 1 }));
+  function pixel(x = 32, y = 32, framebuffer) {
+    return Array.from(
+      scene.context.readPixels({ x, y, width: 1, height: 1, framebuffer }),
+    );
+  }
+  function probeProjectionInput(stage) {
+    const execute = stage.execute;
+    let sample;
+    let input;
+    spyOn(stage, "execute").and.callFake(
+      function (context, colorTexture, depthTexture, idTexture) {
+        if (sample) {
+          const framebuffer = new Framebuffer({
+            context,
+            colorTextures: [colorTexture],
+            destroyAttachments: false,
+          });
+          try {
+            input = pixel(sample.x, sample.y, framebuffer);
+          } finally {
+            framebuffer.destroy();
+          }
+        }
+        execute.call(this, context, colorTexture, depthTexture, idTexture);
+      },
+    );
+    return function (x, y) {
+      sample = { x, y };
+      input = undefined;
+      try {
+        render();
+        return input;
+      } finally {
+        sample = undefined;
+      }
+    };
+  }
+  function imageUrl(width, height, content) {
+    return `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${content}</svg>`,
+    )}`;
   }
   async function box(x, y, z, scale) {
     const matrix = Matrix4.multiply(
@@ -175,25 +215,63 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
   });
 
   [false, true].forEach((globe) => {
+    it(`projects a static image at its natural size in ${globe ? "Globe" : "Planar"}`, async function () {
+      setup(globe);
+      if (scene.environmentEffects) {
+        scene.environmentEffects.enabled = false;
+      }
+      const floor = await box(0, 0, -0.2, new Cartesian3(50, 50, 0.2));
+      const image = new Image();
+      image.width = 13;
+      const stage = add(undefined, [floor], { image });
+      expect(stage.image).toBe(image);
+      expect(stage.video).toBeUndefined();
+      expect(stage.status).toBe("loading-image");
+      render();
+      expect(stage.imageReady).toBe(false);
+      expect(stage.statistics.imageUploads).toBe(0);
+
+      image.src = imageUrl(
+        64,
+        32,
+        '<rect width="64" height="16" fill="red"/><rect y="16" width="64" height="16" fill="blue"/>',
+      );
+      await until(() => stage.projectionReady && stage.ready);
+      const sampleInput = probeProjectionInput(stage);
+      const outside = sampleInput(16, 56);
+      expect(stage.imageReady).toBe(true);
+      expect(stage.videoReady).toBe(false);
+      expect(pixel(16, 40)).toEqualEpsilon([255, 0, 0, 255], 3);
+      expect(pixel(16, 24)).toEqualEpsilon([0, 0, 255, 255], 3);
+      expect(pixel(16, 56)).toEqual(outside);
+      expect(stage.statistics.imageUploadBytes).toBe(64 * 32 * 4);
+
+      stage.enabled = false;
+      render();
+      stage.enabled = true;
+      stage.flipY = true;
+      await until(() => stage.projectionReady);
+      expect(pixel(16, 40)).toEqualEpsilon([0, 0, 255, 255], 3);
+      expect(stage.statistics.imageUploads).toBe(1);
+      expect(stage.statistics.videoUploads).toBe(0);
+    });
+
     it(`contains oriented SDR frames and preserves color in HDR/LDR in ${globe ? "Globe" : "Planar"}`, async function () {
       setup(globe);
       const floor = await box(0, 0, -0.2, new Cartesian3(50, 50, 0.2));
       const fixture = await video();
       add(fixture.element, [floor]);
       await until(() => projection.projectionReady && projection.ready);
+      const sampleInput = probeProjectionInput(projection);
       for (const hdr of [false, true]) {
         scene.highDynamicRange = hdr;
         scene.postProcessStages.exposure = 2;
-        render();
+        const bar = sampleInput(16, 56);
         expect(pixel(16, 40)).toEqualEpsilon([255, 0, 0, 255], 3);
         expect(pixel(48, 40)).toEqualEpsilon([0, 255, 0, 255], 3);
         expect(pixel(16, 24)).toEqualEpsilon([0, 0, 255, 255], 3);
         expect(pixel(48, 24)).toEqualEpsilon([128, 128, 128, 255], 3);
-        const bar = pixel(16, 56);
-        projection.enabled = false;
-        render();
         expect(pixel(16, 56)).toEqual(bar);
-        projection.enabled = true;
       }
       render();
       const texture = projection._observer.media.texture;
@@ -263,8 +341,10 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
         }),
       );
       await until(() => p.projectionReady && p.ready && analysis.ready);
-      const unprojected = pixel();
+      const sampleInput = probeProjectionInput(p);
+      const unprojected = sampleInput(32, 32);
       expect(unprojected).not.toEqual([255, 0, 0, 255]);
+      expect(pixel()).toEqual(unprojected);
       const uploads = p.statistics.videoUploads;
       wall.show = false;
       render();
@@ -277,13 +357,67 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
       expect(scene.frameState.camera).toBe(scene.camera);
       expect(original[3]).toBe(255);
       wall.show = true;
-      render();
-      expect(pixel()).toEqual(unprojected);
+      const blocked = sampleInput(32, 32);
+      expect(pixel()).toEqual(blocked);
       p.enabled = false;
       render();
       expect(p.status).toBe("disabled");
       expect(p._observer.media._callback).toBeUndefined();
     });
+  });
+
+  it("switches the borrowed media and recovers from a failed image load", async function () {
+    setup();
+    const floor = await box(0, 0, -0.2, new Cartesian3(50, 50, 0.2));
+    const fixture = await video(32, 32, "red");
+    const image = new Image();
+    expect(() => add(undefined, [floor])).toThrowDeveloperError();
+    expect(() =>
+      add(fixture.element, [floor], { image }),
+    ).toThrowDeveloperError();
+    const stage = add(fixture.element, [floor]);
+    await until(() => stage.projectionReady && stage.ready);
+    const videoTexture = stage._observer.media.texture;
+    const errors = jasmine.createSpy("image error");
+    stage.errorEvent.addEventListener(errors);
+
+    stage.image = image;
+    expect(stage.video).toBeUndefined();
+    expect(stage.imageReady).toBe(false);
+    expect(stage.projectionReady).toBe(false);
+    expect(() => (stage.image = fixture.element)).toThrowDeveloperError();
+    expect(stage.image).toBe(image);
+    expect(fixture.element.srcObject).toBe(fixture.stream);
+    expect(fixture.track.readyState).toBe("live");
+    image.src = "data:image/png;base64,AA==";
+    await pollToPromise(() => stage.status === "error");
+    expect(stage.projectionReady).toBe(false);
+    expect(errors).toHaveBeenCalledTimes(1);
+
+    image.src = imageUrl(16, 16, '<rect width="16" height="16" fill="lime"/>');
+    await image.decode();
+    await pollToPromise(() => !stage.error);
+    await until(() => stage.projectionReady);
+    expect(pixel()).toEqualEpsilon([0, 255, 0, 255], 3);
+    expect(videoTexture.isDestroyed()).toBe(true);
+    const imageTexture = stage._observer.media.texture;
+    expect(stage.statistics.imageUploads).toBe(1);
+
+    stage.video = fixture.element;
+    image.dispatchEvent(new Event("error"));
+    expect(errors).toHaveBeenCalledTimes(1);
+    await until(() => stage.projectionReady);
+    expect(stage.image).toBeUndefined();
+    expect(stage.imageReady).toBe(false);
+    expect(stage.videoReady).toBe(true);
+    expect(pixel()).toEqualEpsilon([255, 0, 0, 255], 3);
+    expect(stage.statistics.imageUploads).toBe(1);
+    expect(stage.statistics.videoUploads).toBe(2);
+    expect(imageTexture.isDestroyed()).toBe(true);
+    const lastTexture = stage._observer.media.texture;
+    scene.postProcessStages.remove(stage);
+    expect(lastTexture.isDestroyed()).toBe(true);
+    expect(fixture.track.readyState).toBe("live");
   });
 
   it("requests a render per new frame, skips duplicate uploads and cancels obsolete media callbacks", async function () {

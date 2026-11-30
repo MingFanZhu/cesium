@@ -5,13 +5,13 @@
 ## Metadata
 
 - Extension slug: video-projection
-- Status: completed; Gaussian receivers technically qualified, owner visual judgment retained
+- Status: completed; static image input and Gaussian receivers technically qualified
 - Planning model: extension
 - Active extension plan: none; latest [Gaussian receivers](plans/2026-11-02-gaussian-extension.md)
-- Current phase: G3 completed
+- Current phase: G3 completed; static image standalone change completed
 - Active phase plan: none; latest [G3](plans/2026-11-02-g3-gaussian-qualification.md)
 - Architecture / execution: current task; no independent agent
-- Updated: 2026-11-02
+- Updated: 2026-11-30
 - Integrated branch: scenegis/develop; source branch: feature/video-projection
 
 ## Engineering links
@@ -27,6 +27,10 @@
 - Upstream seam: SGP-0065; this extension changed only Scene.js dispatch names
 
 ## Handoff
+
+2026-11-30：`SceneGISVideoProjection` 支持直接借用 `HTMLImageElement`，与视频源显式切换。
+新输入复用 Globe / Planar 和分段高斯接收，上传、错误恢复与性能边界见
+[技术复核](reviews/2026-11-30-static-image-projection.md)。
 
 2026-11-02：自有分段高斯投射完成，G1 `24137b6d05`、G2 `cb0cb10d53`；
 G3 [技术评审](reviews/2026-11-02-g3-gaussian-qualification.md)记录画面、发布版验证与有界开销。

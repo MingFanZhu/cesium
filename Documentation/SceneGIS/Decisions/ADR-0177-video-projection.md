@@ -60,3 +60,13 @@ callback generation rejects obsolete notifications after replacement/destruction
 Separate videoReady, analysisReady and projectionReady from inherited ready.
 Expose cumulative upload counts / RGBA bytes and latest CPU submission times,
 without claiming GPU timings. See [VideoProjection](../VideoProjection.md).
+
+## 2026-11-30 静态图片输入
+
+`SceneGISVideoProjection` 接受借用的 `HTMLImageElement`，与原有 `video` 入口二选一。
+图片解码和 URL 由调用方管理。加载事件请求渲染，在渲染内直接以上传源的原尺寸创建或更新
+既有媒体纹理。选择图片解码后的像素直接上传，省去 Canvas 和视频帧桥接，也保留原有朝向、
+画幅、遮挡、RGB 混合和分段高斯接收。每实例至多持有一张媒体纹理，图片不订阅视频帧回调。
+通过 `imageReady`、`loading-image` 及 `imageUploads` 等统计区别媒体状态。
+两种源可以显式替换，换源时解绑旧事件，禁用保留纹理，销毁释放纹理并解绑回调。
+相机几何、场景调度及片元程序沿用已有实现。新增 upstream-owned files 与 SGP 均无。

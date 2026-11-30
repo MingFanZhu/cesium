@@ -6,7 +6,7 @@ import Texture from "../../../Renderer/Texture.js";
 import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";
 import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFilter.js";
 
-function validate(video) {
+function validateVideo(video) {
   if (
     !(video instanceof HTMLVideoElement) ||
     typeof video.requestVideoFrameCallback !== "function" ||
@@ -18,10 +18,9 @@ function validate(video) {
   }
 }
 
-/** Frame-driven texture ownership for borrowed media. @private */
-class VideoTexture {
-  constructor(scene, video, errorEvent) {
-    validate(video);
+/** Owns the texture for one borrowed video or still image. @private */
+class ProjectionTexture {
+  constructor(scene, options, errorEvent) {
     this._scene = scene;
     this._errorEvent = errorEvent;
     this._active = false;
@@ -29,28 +28,44 @@ class VideoTexture {
     this._callback = undefined;
     this._listeners = [];
     this.texture = undefined;
-    this.uploads = 0;
-    this.uploadBytes = 0;
-    this.uploadMilliseconds = 0;
-    this.setVideo(video);
+    this.videoStatistics = { uploads: 0, bytes: 0, milliseconds: 0 };
+    this.imageStatistics = { uploads: 0, bytes: 0, milliseconds: 0 };
+    if (options.image !== undefined) {
+      this.setImage(options.image);
+    } else {
+      this.setVideo(options.video);
+    }
   }
 
-  setVideo(video) {
-    validate(video);
+  _setSource(video, image) {
     this._detach();
     this.video = video;
+    this.image = image;
     this.ready = false;
     this.error = undefined;
     this._dirty = true;
+  }
+
+  _listen(source, name, callback) {
+    source.addEventListener(name, callback);
+    this._listeners.push(() => source.removeEventListener(name, callback));
+  }
+
+  _markDirty() {
+    this._dirty = true;
+    if (this._active) {
+      this._scene.requestRender();
+    }
+  }
+
+  setVideo(video) {
+    validateVideo(video);
+    this._setSource(video, undefined);
     const listen = (name, callback) => {
-      video.addEventListener(name, callback);
-      this._listeners.push(() => video.removeEventListener(name, callback));
+      this._listen(video, name, callback);
     };
     const dirty = () => {
-      this._dirty = true;
-      if (this._active) {
-        this._scene.requestRender();
-      }
+      this._markDirty();
     };
     for (const name of ["emptied", "loadstart"]) {
       listen(name, () => {
@@ -87,16 +102,35 @@ class VideoTexture {
     dirty();
   }
 
+  setImage(image) {
+    if (!(image instanceof HTMLImageElement)) {
+      throw new DeveloperError("image must be an HTMLImageElement.");
+    }
+    this._setSource(undefined, image);
+    this._listen(image, "load", () => {
+      this.error = undefined;
+      this.ready = false;
+      this._markDirty();
+    });
+    this._listen(image, "error", () => this._failImage());
+  }
+
+  _failImage() {
+    if (!this.error) {
+      this._fail(new RuntimeError("Projection image failed to load."));
+    }
+  }
+
   setActive(active) {
     if (active === this._active) {
       return;
     }
     this._active = active;
-    if (active) {
+    if (active && this.video) {
       // A disabled stage may have missed media frames while retaining its texture.
       this._dirty = true;
       this._schedule();
-    } else {
+    } else if (!active && this.video) {
       this._cancel();
     }
   }
@@ -146,7 +180,22 @@ class VideoTexture {
 
   update(context) {
     const video = this.video;
-    if (video.seeking || video.readyState < 2) {
+    const image = this.image;
+    if (image) {
+      if (!image.complete || !image.naturalWidth || !image.naturalHeight) {
+        this.ready = false;
+        if (
+          this._active &&
+          image.complete &&
+          (image.currentSrc ||
+            image.getAttribute("src") ||
+            image.getAttribute("srcset"))
+        ) {
+          this._failImage();
+        }
+        return;
+      }
+    } else if (video.seeking || video.readyState < 2) {
       this.ready = false;
       return;
     }
@@ -155,8 +204,10 @@ class VideoTexture {
     }
     const start = performance.now();
     try {
-      const width = video.videoWidth;
-      const height = video.videoHeight;
+      const width = image ? image.naturalWidth : video.videoWidth;
+      const height = image ? image.naturalHeight : video.videoHeight;
+      const source = image ?? video;
+      const statistics = image ? this.imageStatistics : this.videoStatistics;
       if (
         !this.texture ||
         this.texture.width !== width ||
@@ -164,7 +215,7 @@ class VideoTexture {
       ) {
         const next = new Texture({
           context,
-          source: video,
+          source,
           sampler: new Sampler({
             minificationFilter: TextureMinificationFilter.LINEAR,
             magnificationFilter: TextureMagnificationFilter.LINEAR,
@@ -173,11 +224,11 @@ class VideoTexture {
         this.texture?.destroy();
         this.texture = next;
       } else {
-        this.texture.copyFrom({ source: video });
+        this.texture.copyFrom({ source });
       }
-      this.uploads++;
-      this.uploadBytes += width * height * 4;
-      this.uploadMilliseconds = performance.now() - start;
+      statistics.uploads++;
+      statistics.bytes += width * height * 4;
+      statistics.milliseconds = performance.now() - start;
       this._dirty = false;
       this.ready = true;
     } catch (error) {
@@ -196,4 +247,4 @@ class VideoTexture {
   }
 }
 
-export default VideoTexture;
+export default ProjectionTexture;

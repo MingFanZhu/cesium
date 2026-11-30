@@ -325,13 +325,14 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
   it("validates World identity and rejects camera-sized occluders", async function () {
     setup();
     const otherWorld = new Globe();
-    expect(() => add([], { world: otherWorld })).toThrowDeveloperError();
+    expect(() => add([], { world: otherWorld })).toThrowError(/exact World/);
     otherWorld.destroy();
     const model = await box(0, 0, 3, Cartesian3.ONE);
     add([model]);
     model.minimumPixelSize = 10;
-    expect(render).toThrowDeveloperError();
+    expect(render).toThrowError(/minimumPixelSize=0/);
     expect(analysis.status).toBe("error");
+    expect(analysis.error.message).toContain("minimumPixelSize=0");
     expect(scene.frameState.camera).toBe(scene.camera);
   });
 

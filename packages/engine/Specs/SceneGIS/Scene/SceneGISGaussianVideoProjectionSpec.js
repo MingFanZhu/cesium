@@ -323,7 +323,11 @@ describe("SceneGIS/Scene/SceneGISGaussianVideoProjection", function () {
       expect(projection.statistics.videoUploads).toBe(stableUploads);
 
       const blue = { element: media, stream };
-      const red = await video("red");
+      const red = new Image();
+      red.src = `data:image/svg+xml,${encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="red"/></svg>',
+      )}`;
+      await red.decode();
       const settings = {
         scene,
         world: scene.world,
@@ -340,7 +344,7 @@ describe("SceneGIS/Scene/SceneGISGaussianVideoProjection", function () {
       // Construction order differs from collection order; the last collection stage wins.
       const redProjection = new SceneGISVideoProjection({
         ...settings,
-        video: red.element,
+        image: red,
       });
       const blueProjection = scene.postProcessStages.add(
         new SceneGISVideoProjection({ ...settings, video: blue.element }),
@@ -350,6 +354,7 @@ describe("SceneGIS/Scene/SceneGISGaussianVideoProjection", function () {
         () => redProjection.projectionReady && blueProjection.projectionReady,
       );
       const redPixels = pixels();
+      expect(redProjection.statistics.imageUploads).toBe(1);
       redProjection.enabled = false;
       await until(() => projection.projectionReady);
       expect(pixels()).not.toEqual(redPixels);
