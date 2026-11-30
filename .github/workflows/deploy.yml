@@ -4,6 +4,9 @@ on:
     branches-ignore:
       - "cesium.com"
       - production
+      # SCENEGIS_PATCH_BEGIN SGP-0077: Skip upstream deployment for SceneGIS development pushes.
+      - "scenegis/develop"
+      # SCENEGIS_PATCH_END SGP-0077
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: true

@@ -2,6 +2,18 @@
   "schemaVersion": 1,
   "patches": [
     {
+      "id": "SGP-0077",
+      "title": "Skip the upstream deploy workflow on SceneGIS develop",
+      "status": "active",
+      "reason": "The SceneGIS development branch uses local verification and does not deploy to the upstream Cesium S3 target. Stop launching that workflow on pushes to scenegis/develop.",
+      "risk": "low",
+      "files": [
+        { "path": ".github/workflows/deploy.yml", "markerMode": "paired" }
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0215-skip-upstream-deploy-on-develop.md",
+      "removalCondition": "The upstream deploy workflow no longer triggers on SceneGIS development branch pushes."
+    },
+    {
       "id": "SGP-0076",
       "title": "Isolate local trials and SceneGIS browser test entry points",
       "status": "active",
