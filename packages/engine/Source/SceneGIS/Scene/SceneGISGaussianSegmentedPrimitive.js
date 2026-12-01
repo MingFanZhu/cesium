@@ -15,6 +15,16 @@ import _SceneGISGaussianSegmentedRuntimeController from "./_private/Gaussian/_Sc
 
 const PRODUCTION_MAPPING_ENTRIES_PER_FRAME = 32768;
 const PRODUCTION_SORT_POSITION_EXTRACTIONS_PER_FRAME = 32768;
+const MiB = 1024 * 1024;
+const DEFAULT_MAXIMUM_SELECTED_SPLATS = 3_000_000;
+const DEFAULT_MAXIMUM_COVERAGE_SLOTS = 200_000;
+const DEFAULT_MAXIMUM_CPU_BYTES = 2048 * MiB;
+const DEFAULT_MAXIMUM_GPU_BYTES = 1024 * MiB;
+const DEFAULT_MAXIMUM_CPU_PAGE_BYTES = 512 * MiB;
+const DEFAULT_REPLACEMENT_CPU_ESCROW_BYTES = 256 * MiB;
+const DEFAULT_MAXIMUM_GPU_PAGE_BYTES = 512 * MiB;
+const DEFAULT_REPLACEMENT_GPU_ESCROW_BYTES = 256 * MiB;
+const DEFAULT_MAXIMUM_SORT_WORKING_SET_BYTES = 1024 * MiB;
 
 function scheduleDestroyCleanup(primitive) {
   if (primitive._controller.destroyed) {
@@ -92,33 +102,40 @@ function validateOptions(options) {
   const normalized = {
     url: options.url,
     maximumSelectedSplats: positiveSafe(
-      options.maximumSelectedSplats,
+      options.maximumSelectedSplats ?? DEFAULT_MAXIMUM_SELECTED_SPLATS,
       "maximumSelectedSplats",
     ),
     maximumCoverageSlots: positiveSafe(
-      options.maximumCoverageSlots,
+      options.maximumCoverageSlots ?? DEFAULT_MAXIMUM_COVERAGE_SLOTS,
       "maximumCoverageSlots",
     ),
-    maximumCpuBytes: positiveSafe(options.maximumCpuBytes, "maximumCpuBytes"),
-    maximumGpuBytes: positiveSafe(options.maximumGpuBytes, "maximumGpuBytes"),
+    maximumCpuBytes: positiveSafe(
+      options.maximumCpuBytes ?? DEFAULT_MAXIMUM_CPU_BYTES,
+      "maximumCpuBytes",
+    ),
+    maximumGpuBytes: positiveSafe(
+      options.maximumGpuBytes ?? DEFAULT_MAXIMUM_GPU_BYTES,
+      "maximumGpuBytes",
+    ),
     maximumCpuPageBytes: positiveSafe(
-      options.maximumCpuPageBytes,
+      options.maximumCpuPageBytes ?? DEFAULT_MAXIMUM_CPU_PAGE_BYTES,
       "maximumCpuPageBytes",
     ),
     replacementCpuEscrowBytes: positiveSafe(
-      options.replacementCpuEscrowBytes,
+      options.replacementCpuEscrowBytes ?? DEFAULT_REPLACEMENT_CPU_ESCROW_BYTES,
       "replacementCpuEscrowBytes",
     ),
     maximumGpuPageBytes: positiveSafe(
-      options.maximumGpuPageBytes,
+      options.maximumGpuPageBytes ?? DEFAULT_MAXIMUM_GPU_PAGE_BYTES,
       "maximumGpuPageBytes",
     ),
     replacementGpuEscrowBytes: positiveSafe(
-      options.replacementGpuEscrowBytes,
+      options.replacementGpuEscrowBytes ?? DEFAULT_REPLACEMENT_GPU_ESCROW_BYTES,
       "replacementGpuEscrowBytes",
     ),
     maximumSortWorkingSetBytes: positiveSafe(
-      options.maximumSortWorkingSetBytes,
+      options.maximumSortWorkingSetBytes ??
+        DEFAULT_MAXIMUM_SORT_WORKING_SET_BYTES,
       "maximumSortWorkingSetBytes",
     ),
     refineErrorPixels: positiveFinite(
@@ -130,7 +147,7 @@ function validateOptions(options) {
       "coarsenErrorPixels",
     ),
     minimumLeafLogicalLevel: minimumLeafLogicalLevel(
-      options.minimumLeafLogicalLevel ?? 1,
+      options.minimumLeafLogicalLevel ?? 0,
     ),
     usePersistentCache: options.usePersistentCache !== false,
     maximumPersistentCacheBytes: positiveSafe(
@@ -166,15 +183,15 @@ function validateOptions(options) {
  * @constructor
  * @param {object} options 初始化选项，内存预算单位为字节。
  * @param {string|Resource} options.url scene.mcl.json 的 URL。
- * @param {number} options.maximumSelectedSplats 最大可见高斯点数。
- * @param {number} options.maximumCoverageSlots 最大活动覆盖槽位数。
- * @param {number} options.maximumCpuBytes CPU 总驻留预算。
- * @param {number} options.maximumGpuBytes GPU 总驻留预算。
- * @param {number} options.maximumCpuPageBytes 总预算中的 CPU 页预算。
- * @param {number} options.replacementCpuEscrowBytes CPU 页替换预留量。
- * @param {number} options.maximumGpuPageBytes 总预算中的 GPU 页预算。
- * @param {number} options.replacementGpuEscrowBytes GPU 页替换预留量。
- * @param {number} options.maximumSortWorkingSetBytes Worker 排序内存预算。
+ * @param {number} [options.maximumSelectedSplats=3000000] 最大可见高斯点数。
+ * @param {number} [options.maximumCoverageSlots=200000] 最大活动覆盖槽位数。
+ * @param {number} [options.maximumCpuBytes=2147483648] CPU 总驻留预算（默认 2 GiB）。
+ * @param {number} [options.maximumGpuBytes=1073741824] GPU 总驻留预算（默认 1 GiB）。
+ * @param {number} [options.maximumCpuPageBytes=536870912] 总预算中的 CPU 页预算（默认 512 MiB）。
+ * @param {number} [options.replacementCpuEscrowBytes=268435456] CPU 页替换预留量（默认 256 MiB）。
+ * @param {number} [options.maximumGpuPageBytes=536870912] 总预算中的 GPU 页预算（默认 512 MiB）。
+ * @param {number} [options.replacementGpuEscrowBytes=268435456] GPU 页替换预留量（默认 256 MiB）。
+ * @param {number} [options.maximumSortWorkingSetBytes=1073741824] Worker 排序内存预算（默认 1 GiB）。
  * @param {Matrix4} [options.modelMatrix=Matrix4.IDENTITY] 放置变换。
  * @param {boolean} [options.show=true] 是否绘制当前内容。
  * @param {Color} [options.color=Color.WHITE] 颜色倍率。
@@ -184,7 +201,7 @@ function validateOptions(options) {
  * @param {SceneGISModelFlatten} [options.customShader] 分段高斯的压平配置，由调用方拥有。
  * @param {number} [options.refineErrorPixels=16] 细化误差阈值。
  * @param {number} [options.coarsenErrorPixels=12] 降低精度的下阈值。
- * @param {number} [options.minimumLeafLogicalLevel=1] 允许的最精细叶级 LOD，取值 0 或 1。
+ * @param {number} [options.minimumLeafLogicalLevel=0] 允许的最精细叶级 LOD，取值 0 或 1。
  * @param {boolean} [options.usePersistentCache=true] 是否在 IndexedDB 缓存已验证页。
  * @param {number} [options.maximumPersistentCacheBytes=4294967296] 磁盘缓存预算。
  * @param {number} [options.maximumPersistentCacheStagingBytes=67108864] 缓存暂存预算。

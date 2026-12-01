@@ -58,11 +58,11 @@ const splats = viewer.scene.primitives.add(
 渲染捕获外观及最多 3 阶 SH，不提供 PBR 重光照、单点拾取或 Gaussian 实体碰撞。
 沿用当前引擎 Gaussian pass，服从不透明场景深度，支持球面/平面及 log depth。
 
-CPU/GPU 总预算、page 子预算、替换 reserve 和排序工作集必须显式配置；示例值只是起点。
+CPU/GPU 总预算、page 子预算、替换 reserve 和排序工作集均内置默认起点（300 万可见点、20 万槽位、CPU 2 GiB / 页 512 MiB / 预留 256 MiB / 排序 1 GiB、GPU 1 GiB / 页 512 MiB / 预留 256 MiB、`minimumLeafLogicalLevel=0`），只传 `url` 即可加载，也可按需显式覆盖。
 atlas 按配置和设备限制预分配，`maximumGpuPageBytes` 不能按当前已显示点数估算。
 应根据真实数据与设备调整上限，`statistics.gpuAtlasAllocatedBytes` 可检查实际容量。
 `maximumCoverageSlots` 控制选择复杂度，`maximumSelectedSplats` 控制可见点上限。
-`refineErrorPixels=16`、`coarsenErrorPixels=12` 提供滞回；默认最细叶 LOD 为 1，设置 0 可用原始层。
+`refineErrorPixels=16`、`coarsenErrorPixels=12` 提供滞回；默认最细叶 LOD 为 0（原始层），设置 1 可限制在次细层。
 
 默认启用独立 IndexedDB page 缓存，容量默认 4 GiB、暂存默认 64 MiB，仍受浏览器 quota 限制。
 `usePersistentCache=false` 完全关闭；`requestPersistentStorage=false` 禁止请求持久化许可。

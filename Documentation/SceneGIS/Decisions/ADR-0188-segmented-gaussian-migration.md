@@ -85,3 +85,7 @@ cells/parts/runs 增长。排序文件每点 12 bytes key + 原 raw record，归
 
 分块进度走 CLI stderr，成功结果保持 stdout JSON。完整真实数据分块读回、旧产品字节
 一致性及清理回归证据由 [内存修复 plan](../../../AgentDocs/gaussian-splats/plans/2026-10-27-bounded-partition.md) 跟踪。
+
+### 2026-12-01：分段高斯默认预算
+
+`SceneGISGaussianSegmentedPrimitive` 为 9 项资源预算补充内置默认起点（`maximumSelectedSplats=3_000_000`、`maximumCoverageSlots=200_000`、CPU `2048/512/256/1024 MiB`、GPU `1024/512/256 MiB`），并将 `minimumLeafLogicalLevel` 默认设为 `0`，允许仅传 `url` 即可初始化，同时保留既有的非正数与非法分区校验。无新增 upstream-owned files 与 SGP。

@@ -250,6 +250,37 @@ describe("SceneGIS/Scene/SceneGISGaussianSegmentedPrimitive", function () {
       options({ coarsenErrorPixels: 0 }),
     );
     zeroCoarsen.destroy();
+
+    const defaultsOnly = new SceneGISGaussianSegmentedPrimitive({
+      url: "https://example.test/scene.mcl.json",
+    });
+    const MiB = 1024 * 1024;
+    expect(defaultsOnly._controller._options.maximumSelectedSplats).toBe(
+      3_000_000,
+    );
+    expect(defaultsOnly._controller._options.maximumCoverageSlots).toBe(
+      200_000,
+    );
+    expect(defaultsOnly._controller._options.maximumCpuBytes).toBe(2048 * MiB);
+    expect(defaultsOnly._controller._options.maximumGpuBytes).toBe(1024 * MiB);
+    expect(defaultsOnly._controller._options.maximumCpuPageBytes).toBe(
+      512 * MiB,
+    );
+    expect(defaultsOnly._controller._options.replacementCpuEscrowBytes).toBe(
+      256 * MiB,
+    );
+    expect(defaultsOnly._controller._options.maximumGpuPageBytes).toBe(
+      512 * MiB,
+    );
+    expect(defaultsOnly._controller._options.replacementGpuEscrowBytes).toBe(
+      256 * MiB,
+    );
+    expect(defaultsOnly._controller._options.maximumSortWorkingSetBytes).toBe(
+      1024 * MiB,
+    );
+    expect(defaultsOnly._controller._options.minimumLeafLogicalLevel).toBe(0);
+    defaultsOnly.destroy();
+    expect(defaultsOnly.isDestroyed()).toBe(true);
   });
 
   it("owns show, rigid modelMatrix, color and falloff independently", function () {
