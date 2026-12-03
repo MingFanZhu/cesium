@@ -436,12 +436,16 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     }
   });
 
-  it("packs four pages into one sampler and preserves every overlapping light", function () {
+  it("packs four pages into one sampler when more than ten thousand lights overlap", function () {
     lights.maximumLightsPerView = 1024;
-    for (let i = 0; i < 1030; ++i) {
-      add(new Cartesian3(0, 0, -8), 80);
+    lights.fallbackEmitterPixelSize = 0;
+    const position = new Cartesian3(0, 0, -8);
+    for (let index = 0; index < 13320; ++index) {
+      add(position, 80);
     }
     prepare();
+    expect(lights.length).toBe(13320);
+    expect(lights._state.selection.candidates).toBe(13320);
     expect(lights.activeLightCount).toBe(1024);
     expect(lights._state.tiles.maximumTileCount).toBe(1024);
     expect(lights._state.tiles.capacity).toBe(1024);
