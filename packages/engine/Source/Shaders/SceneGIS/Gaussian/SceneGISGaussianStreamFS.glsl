@@ -54,5 +54,9 @@ void main() {
     rgba.rgb = sceneGIS_gaussianVideoColor(rgba.rgb, receiverPosition);
 #endif
 #endif
+#ifdef HDR
+    // Captured RGB is display-encoded. Decode before premultiplying for linear blending.
+    rgba.rgb = czm_srgbToLinear(max(rgba.rgb, vec3(0.0)));
+#endif
     out_FragColor = vec4(rgba.rgb * rgba.a, rgba.a);
 }

@@ -8,9 +8,9 @@
 - Active extension plan: 无；[已完成剖切与压平](plans/2026-11-30-spatial-edits.md)
 - Current phase: 剖切和压平完成
 - Active phase plan: 无；[已完成压平](plans/2026-11-30-flatten.md)
-- Active standalone plan: 无；[已完成导航深度接入](plans/2026-11-02-navigation-depth.md)
+- Active standalone plan: 无；[已完成采集色还原](plans/2026-12-03-capture-color.md)
 - Architecture / execution contact: 本任务
-- Last updated: 2026-11-30
+- Last updated: 2026-12-03
 
 ## Scope
 
@@ -31,6 +31,9 @@
 - SGP: SGP-0067（`Renderer/createUniform.js`）
 
 ## Current handoff
+
+分段高斯现在线性合成前解码采集颜色。默认 Gamma 2.2 的 LDR 同机位对照和技术验证见
+[采集色还原 review](reviews/2026-12-03-capture-color.md)。
 
 2026-11-30：负责人确认范围为 SceneGIS 自有分段高斯，并要求沿用 3D Tiles API。
 已接入 `clippingPlanes`、`clippingPolygons` 与 `customShader = SceneGISModelFlatten`。

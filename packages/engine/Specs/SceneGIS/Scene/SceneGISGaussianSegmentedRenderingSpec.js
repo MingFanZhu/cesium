@@ -92,6 +92,46 @@ describe("SceneGIS/Scene/SceneGISGaussianSegmentedRendering", function () {
     };
   }
 
+  it("blends captured mid-gray in linear space before LDR display", async function () {
+    scene = createScene({ canvas: createCanvas(65, 65), scene3DOnly: true });
+    scene.camera.setView({
+      destination: new Cartesian3(11.011764526367188, -65, 11.011764526367188),
+      orientation: { direction: Cartesian3.UNIT_Y, up: Cartesian3.UNIT_Z },
+    });
+    primitive = scene.primitives.add(
+      new SceneGISGaussianSegmentedPrimitive(options(Matrix4.IDENTITY)),
+    );
+    await pollToPromise(
+      () => {
+        scene.renderForSpecs();
+        if (primitive.error) {
+          throw primitive.error;
+        }
+        return primitive.state === "READY";
+      },
+      { timeout: 15000 },
+    );
+
+    function sample(tint, background) {
+      primitive.color = Color.fromAlpha(tint, 0.5);
+      scene.backgroundColor = background;
+      scene.renderForSpecs();
+      return scene.context.readPixels({ x: 32, y: 32, width: 1, height: 1 });
+    }
+    // Black splats over white give the transmittance of all overlapping layers.
+    const blackOnWhite = sample(Color.BLACK, Color.WHITE);
+    const coverage = 1 - Math.pow(blackOnWhite[0] / 255, scene.gamma);
+    expect(coverage).toBeGreaterThan(0.05);
+    expect(coverage).toBeLessThan(0.95);
+
+    // The frozen PLY fixture encodes 0.5 in all three capture channels.
+    const grayOnBlack = sample(Color.WHITE, Color.BLACK);
+    const expected = 255 * 0.5 * Math.pow(coverage, 1 / scene.gamma);
+    for (let channel = 0; channel < 3; channel++) {
+      expect(Math.abs(grayOnBlack[channel] - expected)).toBeLessThan(2);
+    }
+  });
+
   [false, true].forEach((planar) => {
     it(`streams with real Workers, preserves occlusion and releases ${planar ? "planar" : "ENU"} resources`, async function () {
       scene = createScene({ canvas: createCanvas(64, 64), scene3DOnly: true });
