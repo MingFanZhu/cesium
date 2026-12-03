@@ -37,9 +37,7 @@
 
 ## Current handoff
 
-局部光源集合复用固定主视角的选灯结果，有限照明距离下按世界包围盒排除远组。万灯街区五个镜头的 CPU 计时、入选项顺序和画面对照见[性能评审](reviews/2026-11-29-local-light-cpu.md)。
-
-[城市街区](../../Specs/e2e/SceneGIS/fixtures/Rendering/city-lights/index.html)提供 13,320 个逻辑光源，可巡游和切换视角、规模、距离、预算及灯种。路口的三类灯分别通过了画面对照，全城视角覆盖了零直接照明和 1,024 项满预算两种情况。[实机结果与复现](reviews/2026-11-29-city-lights.md)。
+万灯街区的视角预算、零预算画面对照、五组 CPU 耗时与剩余性能边界集中记录在[街区验收记录](reviews/2026-11-29-city-lights.md)。本地展示和常规回归入口见[开发指南](../../Documentation/SceneGIS/DevelopmentGuide.md#城市街区灯光)。
 
 [立面灯带](reviews/2026-11-28-facade-strip.md)与[按视角光源管理](reviews/2026-11-28-view-light-budget.md)均已完成技术评审，可用本地建筑示例查看近景、远景及调整预算的效果。
 

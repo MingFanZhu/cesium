@@ -360,6 +360,14 @@ tool/control panel面向用户的标题、标签、按钮、选项说明、帮�
 
 既有 `packages/sandcastle/gallery/scenegis-*` 用于 Sandcastle 集成与兼容性验证。
 
+### 城市街区灯光
+
+本地持有街区示例时，启动根开发服务器，打开 `/Test/Rendering/city-lights/index.html`，可巡游街区并调整灯种、选灯预算和照明距离。`Test/` 由 Git 忽略。干净检出可直接运行 [SceneGISLightTilesSpec](../../packages/engine/Specs/SceneGIS/Scene/SceneGISLightTilesSpec.js)，验证 13,320 个重叠光源在 1,024 项视角预算下的筛选与分块：
+
+```sh
+npx gulp test --includeName SceneGISLightTiles --browsers ChromeHeadless --webglValidation --failTaskOnError
+```
+
 ### 平面影像实现检查
 
 实现或评审 `SceneGISPlanarWorld` imagery 时同时检查：
