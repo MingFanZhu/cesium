@@ -1,5 +1,17 @@
 # ADR-0045：Dual-world Exponential Height Fog
 
+## 2026-12-03 按透明贡献的位置合成
+
+同一像素可同时覆盖多个距离。可见透明颜色参与混合前，按片元位置求观察者到接收点的
+RGB 透射率 T 和累计散射 S。标准 alpha 输出 T × C + S，预乘输出 T × Cpremul + alpha × S，
+纯加法发光只输出 T × C。普通 OIT 在加权前消费标准 alpha 颜色。
+高斯以各自投影平面的眼空间深度和当前像素的视线确定接收点。
+
+SGP-0008 在首次普通透明或高斯绘制前处理已完成的背景颜色和深度，透明着色器
+与背景共享相同的双世界大气、高度雾和云合成。Bloom 仍消费最终场景 HDR。
+仅有背景与不透明几何时沿用原 HDR 槽。高斯拾取与可见颜色保留各自的深度规则。
+后续升级检查 Scene 分视锥时序与 OIT 加权入口。
+
 ## 2026-10-20 Planar horizon continuity and final fog composition
 
 Planar now shares the final-composition timing already used by Globe: Background

@@ -319,8 +319,10 @@ vec3 sceneGISApplyExponentialHeightFog(
     float sourceRadianceScale,
     float inscatteringScale,
     float directionalInscatteringScale,
-    float directionalInscatteringExponent)
+    float directionalInscatteringExponent,
+    out float transmission)
 {
+    transmission = 1.0;
     float segmentStart;
     float segmentEnd;
     #ifdef SCENEGIS_GLOBE
@@ -453,5 +455,33 @@ vec3 sceneGISApplyExponentialHeightFog(
         directionalInscatteringExponent);
     vec3 fogSource = ambientSource * inscatteringScale +
         directionalSource * directionalLobe * directionalInscatteringScale;
+    transmission = 1.0 - fogAmount;
     return sceneColor * (1.0 - fogAmount) + fogAmount * fogSource;
+}
+
+vec3 sceneGISApplyExponentialHeightFog(
+    sampler2D transmittanceTexture,
+    sampler2D irradianceTexture,
+    vec3 sceneColor,
+    vec3 rayOrigin,
+    vec3 viewDirection,
+    vec3 sunDirection,
+    float maximumDistance,
+    float shadowLength,
+    float density,
+    float heightFalloff,
+    float baseHeight,
+    float startDistance,
+    float maximumOpacity,
+    float sourceRadianceScale,
+    float inscatteringScale,
+    float directionalInscatteringScale,
+    float directionalInscatteringExponent)
+{
+    float transmission;
+    return sceneGISApplyExponentialHeightFog(
+        transmittanceTexture, irradianceTexture, sceneColor, rayOrigin, viewDirection,
+        sunDirection, maximumDistance, shadowLength, density, heightFalloff, baseHeight,
+        startDistance, maximumOpacity, sourceRadianceScale, inscatteringScale,
+        directionalInscatteringScale, directionalInscatteringExponent, transmission);
 }

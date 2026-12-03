@@ -14,6 +14,7 @@ import Matrix4 from "../../../Core/Matrix4.js";
 import Simon1994PlanetaryPositions from "../../../Core/Simon1994PlanetaryPositions.js";
 import Transforms from "../../../Core/Transforms.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
+import BlendFunction from "../../../Scene/BlendFunction.js";
 import BlendingState from "../../../Scene/BlendingState.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
@@ -203,6 +204,7 @@ function destroyResources(resources) {
   if (!defined(resources)) {
     return;
   }
+  destroyResource(resources.transportCopy?.shaderProgram);
   destroyResource(resources.aerialFramebuffer);
   destroyResource(resources.cloudFramebuffer);
   destroyResource(resources.cloudHistoryFramebuffer0);
@@ -3621,13 +3623,168 @@ function executeBloom(renderer, context, colorTexture, depthTexture) {
   }
 }
 
+// Shared physical-light uniforms keep their material bindings. Scope private
+// postprocess uniforms so a transparent material can use its own u_color, etc.
+function forwardUniformName(name) {
+  return name.startsWith("u_sceneGIS") || name === "u_nightAmbientIntensity"
+    ? name
+    : name.replace("u_", "u_sgForward_");
+}
+
+SceneGISEnvironmentEffectsRenderer.prototype.beginTranslucency = function (
+  passState,
+) {
+  const scene = this._scene;
+  if (
+    this._forwardActive ||
+    !this.enabled ||
+    !this.currentAerialProgram() ||
+    !(this._showHeightFog || this._showAerialPerspective || this._showClouds) ||
+    !scene._environmentState.usePostProcess ||
+    !scene._sceneGISDeferred?.ready
+  ) {
+    return;
+  }
+  const { globeDepth, sceneFramebuffer } = scene._view;
+  const useGlobe = scene._environmentState.useGlobeDepthFramebuffer;
+  const manager = useGlobe
+    ? globeDepth.colorFramebufferManager
+    : sceneFramebuffer._colorFramebuffer;
+  const context = scene.context;
+  if (useGlobe) {
+    globeDepth.prepareColorTextures(context);
+  } else {
+    sceneFramebuffer.prepareColorTextures(context);
+  }
+  this._currentFrameDepthAvailable = true;
+  const source = manager.getColorTexture(0);
+  const result = this.executeHdr(
+    context,
+    source,
+    manager.getDepthStencilTexture(),
+    undefined,
+    true,
+  );
+  if (source === result) {
+    return;
+  }
+  const resources = this._resources;
+  resources.transportCopy ??= context.createViewportQuadCommand(
+    "uniform sampler2D u_scene; void main() { out_FragColor = texelFetch(u_scene, ivec2(gl_FragCoord.xy), 0); }",
+    {
+      uniformMap: {
+        u_scene: () => resources.aerialFramebuffer.getColorTexture(0),
+      },
+      renderState: resources.aerialCommand.renderState,
+    },
+  );
+  resources.transportCopy.execute(context, passState);
+  this._forwardActive = true;
+};
+
+SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
+  command,
+) {
+  if (!this._forwardActive) {
+    return command;
+  }
+  const source = command.shaderProgram;
+  const oit = source.fragmentShaderSource.defines.includes(
+    "SCENEGIS_OIT_MATERIAL",
+  );
+  const blend = command.renderState.blending;
+  const premultiplied =
+    !oit && blend.enabled && blend.functionSourceRgb === BlendFunction.ONE;
+  const additive =
+    !oit && blend.enabled && blend.functionDestinationRgb === BlendFunction.ONE;
+  const cache = (this._forwardCommands ??= new WeakMap());
+  let cached = cache.get(command);
+  if (!cached) {
+    cached = { command: new DrawCommand() };
+    cache.set(command, cached);
+  }
+  const aerial = this.currentAerialProgram();
+  const withClouds =
+    !aerial.fragmentShaderSource.defines.includes("SCENEGIS_NO_CLOUDS");
+  const key = `sceneGIS_forward_atmosphere_${this._mode}_${withClouds}_${oit}_${premultiplied}_${additive}`;
+  if (cached.source !== source || cached.key !== key) {
+    const context = this._scene.context;
+    let program = context.shaderCache.getDerivedShaderProgram(source, key);
+    if (!program) {
+      const fs = source.fragmentShaderSource.clone();
+      const medium = aerial.fragmentShaderSource;
+      if (premultiplied) {
+        fs.defines.push("SCENEGIS_TRANSPORT_PREMULTIPLIED");
+      }
+      if (additive) {
+        fs.defines.push("SCENEGIS_TRANSPORT_ADDITIVE");
+      }
+      fs.defines.push("SCENEGIS_FORWARD_RECEIVER");
+      if (!oit) {
+        fs.sources = fs.sources.map((s) =>
+          ShaderSource.replaceMain(s, "sceneGISMaterialMain"),
+        );
+        fs.sources.push(
+          "void main() { sceneGISMaterialMain(); out_FragColor.rgb = sceneGISForwardAtmosphere(out_FragColor); }",
+        );
+      }
+      fs.sources.unshift("vec3 sceneGISForwardAtmosphere(vec4 color);");
+      // Append world-specific defines after the material's own sources. A
+      // material's model and log-depth variants retain their original defines.
+      for (const define of medium.defines) {
+        const name = define.split(" ")[0];
+        if (name === "LOG_DEPTH" || name === "LOG_DEPTH_READ_ONLY") {
+          continue;
+        }
+        fs.sources.push(`#ifndef ${name}\n#define ${define}\n#endif`);
+      }
+      for (const library of medium.sources) {
+        let part = library.replace(/\bu_\w+/g, forwardUniformName);
+        if (library === aerialFragmentSource) {
+          part = ShaderSource.replaceMain(
+            part,
+            "sceneGISEvaluateForwardMedium",
+          ).replaceAll("out_FragColor", "sceneGISForwardScatter");
+        }
+        fs.sources.push(part);
+      }
+
+      program = context.shaderCache.createDerivedShaderProgram(source, key, {
+        vertexShaderSource: source.vertexShaderSource,
+        fragmentShaderSource: fs,
+        attributeLocations: source._attributeLocations,
+      });
+    }
+    cached.source = source;
+    cached.key = key;
+    cached.program = program;
+  }
+  if (!cached.uniforms || cached.sourceUniforms !== command.uniformMap) {
+    cached.sourceUniforms = command.uniformMap;
+    this._forwardUniforms ??= Object.fromEntries(
+      Object.entries(this._uniformMap).map(([name, value]) => [
+        forwardUniformName(name),
+        value,
+      ]),
+    );
+    cached.uniforms = { ...this._forwardUniforms, ...command.uniformMap };
+  }
+  const derived = DrawCommand.shallowClone(command, cached.command);
+  derived.shaderProgram = cached.program;
+  derived.uniformMap = cached.uniforms;
+  return derived;
+};
+
 SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
   context,
   colorTexture,
   depthTexture,
   idTexture,
+  beforeTranslucency = false,
 ) {
-  const bloomActive = this._owner._showBloom || this._owner._showLensFlare;
+  const bloomActive =
+    !beforeTranslucency &&
+    (this._owner._showBloom || this._owner._showLensFlare);
   if (
     (!this._showAerialPerspective &&
       !this._showHeightFog &&
@@ -3675,6 +3832,14 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
       depthTexture = deferred.opaqueDepthTexture;
     }
   }
+  if (this._forwardActive && !beforeTranslucency) {
+    this._cloudColorTexture = undefined;
+    this._cloudDistanceTexture = undefined;
+    this._cloudPassActive = false;
+    return bloomActive
+      ? executeBloom(this, context, colorTexture, depthTexture)
+      : colorTexture;
+  }
   let cloudPassExecuted;
   let hdrTexture;
   try {
@@ -3721,13 +3886,15 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
   } finally {
     this._inputColorTexture = undefined;
     this._depthTexture = undefined;
-    this._cloudColorTexture = undefined;
-    this._cloudDistanceTexture = undefined;
+    if (!beforeTranslucency) {
+      this._cloudColorTexture = undefined;
+      this._cloudDistanceTexture = undefined;
+      this._cloudPassActive = false;
+    }
     this._cloudLowColorTexture = undefined;
     this._cloudLowDistanceTexture = undefined;
     this._cloudHistoryColorTexture = undefined;
     this._cloudHistoryDistanceTexture = undefined;
-    this._cloudPassActive = false;
   }
   hdrTexture = framebuffer.getColorTexture(0);
   if (bloomActive) {

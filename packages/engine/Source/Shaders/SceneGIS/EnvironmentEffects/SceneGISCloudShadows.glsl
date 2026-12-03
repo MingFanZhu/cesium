@@ -1,3 +1,6 @@
+#ifndef SCENEGIS_CLOUD_SHADOWS_GLSL
+#define SCENEGIS_CLOUD_SHADOWS_GLSL
+
 const float SCENEGIS_CLOUD_SHADOW_MAX_LENGTH = 200000.0;
 
 float sceneGISCloudShadowStructuredSamplePeriod(
@@ -395,3 +398,5 @@ bool sceneGISPlanarCloudShadowSegment(
 }
 
 #endif
+
+#endif // SCENEGIS_CLOUD_SHADOWS_GLSL

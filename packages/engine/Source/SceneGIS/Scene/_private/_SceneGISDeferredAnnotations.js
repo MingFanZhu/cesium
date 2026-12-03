@@ -358,7 +358,11 @@ function execute(renderer, command, passState) {
     ));
     colorCommand.shaderProgram = program;
     colorCommand.renderState = cached.colorState;
-    DeferredDebug.receiver(scene, colorCommand).execute(context, passState);
+    const color = DeferredDebug.receiver(scene, colorCommand);
+    (
+      scene._sceneGISEnvironmentEffectsPipeline?.forwardCommand?.(color) ??
+      color
+    ).execute(context, passState);
     ++renderer.annotationDrawCount;
   }
   const color = source.getColorTexture(0),
@@ -454,10 +458,13 @@ function execute(renderer, command, passState) {
   }
   // Only opaque coverage reaches this framebuffer, so FLOAT outputs never require float blending.
   derived.framebuffer = state[framebufferKey];
-  (vector ? derived : DeferredDebug.receiver(scene, derived)).execute(
-    context,
-    passState,
-  );
+  let output = vector ? derived : DeferredDebug.receiver(scene, derived);
+  if (!vector) {
+    output =
+      scene._sceneGISEnvironmentEffectsPipeline?.forwardCommand?.(output) ??
+      output;
+  }
+  output.execute(context, passState);
   ++renderer.annotationDrawCount;
 }
 

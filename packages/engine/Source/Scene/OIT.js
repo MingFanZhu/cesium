@@ -560,6 +560,13 @@ function getTranslucentShaderProgram(context, shaderProgram, keyword, source) {
   }
   fs.sources.push(fragDataDeclarations);
 
+  // SCENEGIS_PATCH_BEGIN SGP-0008: Apply optical transport before OIT weights material color.
+  fs.defines.push("SCENEGIS_OIT_MATERIAL");
+  source = `#ifdef SCENEGIS_FORWARD_RECEIVER
+    czm_out_FragColor.rgb = sceneGISForwardAtmosphere(czm_out_FragColor);
+#endif
+${source}`;
+  // SCENEGIS_PATCH_END SGP-0008
   fs.sources.push(
     `${
       "void main()\n" +

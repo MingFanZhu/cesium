@@ -57,6 +57,9 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#ifndef SCENEGIS_BRUNETON_COMMON_GLSL
+#define SCENEGIS_BRUNETON_COMMON_GLSL
+
 Number ClampCosine(const Number mu) {
   return clamp(mu, Number(-1.0), Number(1.0));
 }
@@ -293,3 +296,5 @@ IrradianceSpectrum GetIrradiance(
       vec2(textureSize(irradiance_texture, 0));
   return IrradianceSpectrum(texture(irradiance_texture, uv));
 }
+
+#endif // SCENEGIS_BRUNETON_COMMON_GLSL

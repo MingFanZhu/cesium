@@ -8,7 +8,7 @@
 - Active extension plan: 无；[已完成剖切与压平](plans/2026-11-30-spatial-edits.md)
 - Current phase: 剖切和压平完成
 - Active phase plan: 无；[已完成压平](plans/2026-11-30-flatten.md)
-- Active standalone plan: 无；[已完成采集色还原](plans/2026-12-03-capture-color.md)
+- Active standalone plan: [高度雾分层合成，待视觉确认](plans/2026-12-03-transparent-height-fog.md)
 - Architecture / execution contact: 本任务
 - Last updated: 2026-12-03
 
@@ -31,6 +31,9 @@
 - SGP: SGP-0067（`Renderer/createUniform.js`）
 
 ## Current handoff
+
+旧版大厅画面在默认高度雾开启时出现水平蓝带。两个机位已确认高度雾把近处高斯颜色
+按背景距离处理。已修复，见[机位与透明分层验证](discussions/2026-12-03-height-fog-depth.md)。
 
 分段高斯现在线性合成前解码采集颜色。默认 Gamma 2.2 的 LDR 同机位对照和技术验证见
 [采集色还原 review](reviews/2026-12-03-capture-color.md)。

@@ -57,6 +57,9 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#ifndef SCENEGIS_BRUNETON_RUNTIME_GLSL
+#define SCENEGIS_BRUNETON_RUNTIME_GLSL
+
 #ifdef COMBINED_SCATTERING_TEXTURES
 vec3 GetExtrapolatedSingleMieScattering(
     const AtmosphereParameters atmosphere, const vec4 scattering) {
@@ -540,3 +543,5 @@ Illuminance3 GetSunAndSkyScalarIlluminance(
 #define GetSunAndSkyIrradiance GetSunAndSkyIlluminance
 #define GetSunAndSkyScalarIrradiance GetSunAndSkyScalarIlluminance
 #endif
+
+#endif // SCENEGIS_BRUNETON_RUNTIME_GLSL

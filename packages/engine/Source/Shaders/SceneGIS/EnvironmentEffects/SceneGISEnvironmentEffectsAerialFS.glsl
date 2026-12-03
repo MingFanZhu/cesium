@@ -1,10 +1,11 @@
 precision highp float;
 precision highp sampler3D;
 
+#ifndef SCENEGIS_FORWARD_RECEIVER
 in vec2 v_textureCoordinates;
-
 uniform sampler2D u_colorTexture;
 uniform sampler2D u_depthTexture;
+#endif
 uniform bool u_perspective;
 uniform vec4 u_frustum;
 #ifdef SCENEGIS_GLOBE
@@ -150,13 +151,29 @@ float sceneGISGlobeAtmosphereRadianceScale()
     return u_backgroundRadianceScale * u_aerialRadianceScale;
 }
 
+#ifdef SCENEGIS_FORWARD_RECEIVER
+vec3 sceneGISForwardTransmission;
+vec4 sceneGISForwardScatter;
+#endif
+
 void main()
 {
+    #ifdef SCENEGIS_FORWARD_RECEIVER
+    vec2 v_textureCoordinates = (gl_FragCoord.xy - czm_viewport.xy) / czm_viewport.zw;
+    vec2 slopes = mix(u_frustum.xz, u_frustum.yw, v_textureCoordinates);
+    float depth = u_perspective ? 1.0 / gl_FragCoord.w :
+        -czm_windowToEyeCoordinates(gl_FragCoord).z;
+    vec4 receiverEye = vec4(slopes * (u_perspective ? depth : 1.0), -depth, 1.0);
+    vec4 inputColor = vec4(0.0);
+    bool isClearDepth = false;
+    sceneGISForwardTransmission = vec3(1.0);
+    #else
     vec4 inputColor = texture(u_colorTexture, v_textureCoordinates);
     float rawDepth = texture(u_depthTexture, v_textureCoordinates).r;
     bool isClearDepth = sceneGISIsClearResolvedDepth(rawDepth);
     #ifdef SCENEGIS_GLOBE
     isClearDepth = isClearDepth || !u_hasCurrentGlobeDepth;
+    #endif
     #endif
     if (isClearDepth && !u_showClouds && !u_showHeightFog) {
         out_FragColor = inputColor;
@@ -169,9 +186,13 @@ void main()
     float distanceToPoint = SCENEGIS_PLANAR_BACKGROUND_DISTANCE;
     if (!isClearDepth) {
         // Avoid a lossy log-to-perspective-depth round trip at distant receivers.
+        #ifdef SCENEGIS_FORWARD_RECEIVER
+        vec4 eye = receiverEye;
+        #else
         vec4 eye = sceneGISWindowToEyeCoordinates(
             gl_FragCoord.xy, rawDepth);
         eye /= eye.w;
+        #endif
         distanceToPoint = u_perspective
             ? length(eye.xyz)
             : max(-eye.z, 0.0);
@@ -186,8 +207,12 @@ void main()
     vec4 eye = vec4(plane, -1.0, 1.0);
     if (!isClearDepth) {
         // Preserve native log-depth precision across large Planar extents.
+        #ifdef SCENEGIS_FORWARD_RECEIVER
+        eye = receiverEye;
+        #else
         eye = sceneGISWindowToEyeCoordinates(gl_FragCoord.xy, rawDepth);
         eye /= eye.w;
+        #endif
     }
     vec3 eyeOffset = u_cameraRight * eye.x + u_cameraUp * eye.y;
     vec3 worldOriginOffset = u_perspective ? vec3(0.0) : eyeOffset;
@@ -308,6 +333,9 @@ void main()
                 u_transmittanceTexture, u_scatteringTexture, u_irradianceTexture,
                 rayOrigin, viewDirection, sunDirection, distanceToPoint, shadowLength), vec3(0.0));
             #endif
+            #ifdef SCENEGIS_FORWARD_RECEIVER
+            sceneGISForwardTransmission *= transmittance;
+            #endif
             #ifdef SCENEGIS_GLOBE
             sceneLinearRadiance =
                 inputColor.rgb * transmittance +
@@ -319,6 +347,7 @@ void main()
             #endif
         }
         if (u_showHeightFog) {
+            float fogTransmission;
             sceneLinearRadiance = sceneGISApplyExponentialHeightFog(
                 u_transmittanceTexture, u_irradianceTexture,
                 sceneLinearRadiance,
@@ -335,7 +364,10 @@ void main()
                 u_backgroundRadianceScale,
                 u_heightFogInscatteringScale,
                 u_heightFogDirectionalInscatteringScale,
-                u_heightFogDirectionalInscatteringExponent);
+                u_heightFogDirectionalInscatteringExponent, fogTransmission);
+            #ifdef SCENEGIS_FORWARD_RECEIVER
+            sceneGISForwardTransmission *= fogTransmission;
+            #endif
         }
     }
     float hazeCloudFrontDistance = 0.0;
@@ -418,6 +450,9 @@ void main()
                     u_heightFogDirectionalInscatteringScale,
                     u_heightFogDirectionalInscatteringExponent) * cloudOpacity;
             }
+            #ifdef SCENEGIS_FORWARD_RECEIVER
+            sceneGISForwardTransmission *= cloudColor.a;
+            #endif
             sceneLinearRadiance =
                 sceneLinearRadiance * cloudColor.a + cloudOptical;
         }
@@ -450,6 +485,9 @@ void main()
             hazeMaximumDistance,
             shadowLength,
             u_cloudCoverage);
+        #ifdef SCENEGIS_FORWARD_RECEIVER
+        sceneGISForwardTransmission *= 1.0 - cloudHaze.a;
+        #endif
         sceneLinearRadiance =
             sceneLinearRadiance * (1.0 - cloudHaze.a) +
             cloudHaze.rgb * globeAtmosphereRadianceScale;
@@ -472,3 +510,19 @@ void main()
     out_FragColor = vec4(
         sceneGISGuardHdrStorage(sceneLinearRadiance), inputColor.a);
 }
+
+#ifdef SCENEGIS_FORWARD_RECEIVER
+vec3 sceneGISForwardAtmosphere(vec4 color)
+{
+    sceneGISEvaluateForwardMedium();
+    vec3 result = color.rgb * sceneGISForwardTransmission;
+    #ifndef SCENEGIS_TRANSPORT_ADDITIVE
+        #ifdef SCENEGIS_TRANSPORT_PREMULTIPLIED
+        result += sceneGISForwardScatter.rgb * color.a;
+        #else
+        result += sceneGISForwardScatter.rgb;
+        #endif
+    #endif
+    return result;
+}
+#endif

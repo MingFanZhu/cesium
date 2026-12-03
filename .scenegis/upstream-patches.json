@@ -925,11 +925,15 @@
       "id": "SGP-0008",
       "title": "Add advanced environment background, celestial ordering, and HDR render slots",
       "status": "active",
-      "reason": "Scene has no optional scene-wide slot that can render an advanced environment for both Globe and non-Globe worlds before native celestial bodies and geometry, then composite resolved scene color and depth before built-in bloom and tone mapping.",
+      "reason": "Scene has no optional scene-wide slot that can render an advanced environment for both Globe and non-Globe worlds before native celestial bodies and geometry, then composite resolved scene color and depth before built-in bloom and tone mapping. ADR-0045 also requires transporting transparent material color before blending or OIT weighting.",
       "risk": "high",
       "files": [
         {
           "path": "packages/engine/Source/Scene/Scene.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/OIT.js",
           "markerMode": "paired"
         }
       ],
@@ -940,7 +944,7 @@
         "packages/engine/Specs/SceneGIS/Scene/_private/SceneGISAtmosphereReferenceFrameSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0051-globe-native-moon-composition.md",
-      "removalCondition": "Retire when upstream Scene exposes equivalent optional pre-celestial/pre-geometry advanced-environment and pre-tone-mapping resolved color/depth extension slots with explicit lifecycle ownership and native celestial ordering."
+      "removalCondition": "Retire when upstream Scene exposes equivalent optional pre-celestial/pre-geometry advanced-environment and pre-tone-mapping resolved color/depth extension slots with explicit lifecycle ownership, native celestial ordering, and per-fragment transport before transparent blending and OIT weighting."
     },
     {
       "id": "SGP-0009",

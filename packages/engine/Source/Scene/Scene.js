@@ -2585,8 +2585,23 @@ function executeCommand(
   if (!shadowCast && !passes.pick && !passes.depth && !passes.pickVoxel) {
     command = scene._sceneGISDeferred?.debugCommand(command) ?? command;
   }
-  command.execute(context, passState);
   // SCENEGIS_PATCH_END SGP-0046
+  // SCENEGIS_PATCH_BEGIN SGP-0008: Apply camera-to-fragment transport before color blending.
+  if (
+    !shadowCast &&
+    !passes.pick &&
+    !passes.depth &&
+    !passes.pickVoxel &&
+    (command.pass === Pass.GAUSSIAN_SPLATS ||
+      command.pass === Pass.TRANSLUCENT ||
+      SceneGISWaterFrame.isWater(command))
+  ) {
+    command =
+      scene._sceneGISEnvironmentEffectsPipeline?.forwardCommand?.(command) ??
+      command;
+  }
+  command.execute(context, passState);
+  // SCENEGIS_PATCH_END SGP-0008
 }
 
 /**
@@ -3043,6 +3058,12 @@ function executeCommands(scene, passState) {
     frustumCommandsList,
   } = scene._view;
   const numFrustums = frustumCommandsList.length;
+  // SCENEGIS_PATCH_BEGIN SGP-0008: Scope forward atmospheric transport to this color view.
+  const atmosphere = scene._sceneGISEnvironmentEffectsPipeline;
+  if (atmosphere && !picking && !passes.depth) {
+    atmosphere._forwardActive = false;
+  }
+  // SCENEGIS_PATCH_END SGP-0008
 
   // SCENEGIS_PATCH_BEGIN SGP-0046: Preflight deferred material ownership before effect or opaque submission.
   if (numFrustums === 0) {
@@ -3509,6 +3530,16 @@ function executeCommands(scene, passState) {
     // Draw direct edges (EDGES_ONLY mode) after opaque surfaces
     performCesium3DTileEdgesDirectPass(scene, passState, frustumCommands);
 
+    // SCENEGIS_PATCH_BEGIN SGP-0008: Resolve the backdrop before blending the first transparent layer.
+    if (
+      !picking &&
+      !passes.depth &&
+      (frustumCommands.indices[Pass.GAUSSIAN_SPLATS] ||
+        frustumCommands.indices[Pass.TRANSLUCENT])
+    ) {
+      atmosphere?.beginTranslucency?.(passState);
+    }
+    // SCENEGIS_PATCH_END SGP-0008
     performGaussianSplatPass(scene, passState, frustumCommands);
 
     if (index !== 0 && scene.mode !== SceneMode.SCENE2D) {

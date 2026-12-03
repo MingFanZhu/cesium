@@ -569,8 +569,8 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
     expect(renderer._frame.cameraPosition).toEqual(scene.camera.positionWC);
   });
 
-  function connectPlanar() {
-    scene = createScene({ scene3DOnly: true });
+  function connectPlanar(options) {
+    scene = createScene({ scene3DOnly: true, ...options });
     const world = createWorld();
     scene._initializeWorld(world);
     hideNativeEnvironment(scene);
@@ -19045,6 +19045,136 @@ ${hardCascadeLibrary}`;
       colorTexture.destroy();
     }
   });
+
+  [false, true].forEach((oit) => {
+    it(`transports near and far transparent layers at their own distances (OIT ${oit})`, async function () {
+      connectPlanar({ orderIndependentTranslucency: oit });
+      await publishPlanarResources();
+      scene.highDynamicRange = false;
+      scene.backgroundColor = Color.BLUE;
+      scene.camera.frustum.near = 0.1;
+      scene.camera.setView({
+        destination: new Cartesian3(0, 0, 10),
+        orientation: { direction: Cartesian3.UNIT_Y, up: Cartesian3.UNIT_Z },
+      });
+      effects.showAtmosphere = false;
+      effects.showAerialPerspective = false;
+      effects.heightFogStartDistance = 250;
+      effects.heightFogDensity = 0.001;
+      effects.heightFogMaximumOpacity = 1;
+      effects.heightFogInscatteringScale = 0;
+      effects.heightFogDirectionalInscatteringScale = 0;
+      function addLayer(distance, color) {
+        return scene.primitives.add(
+          new Primitive({
+            geometryInstances: new GeometryInstance({
+              geometry: BoxGeometry.fromDimensions({
+                dimensions: new Cartesian3(distance * 3, 0.01, distance * 3),
+                vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
+              }),
+              modelMatrix: Matrix4.fromTranslation(
+                new Cartesian3(0, distance, 10),
+              ),
+              attributes: {
+                color: ColorGeometryInstanceAttribute.fromColor(color),
+              },
+            }),
+            appearance: new PerInstanceColorAppearance({
+              flat: true,
+              translucent: true,
+              closed: true,
+            }),
+            asynchronous: false,
+          }),
+        );
+      }
+      addLayer(5000, new Color(0, 1, 0, 0.5));
+      addLayer(2, new Color(1, 0, 0, 0.5));
+      function render(fog) {
+        effects.showHeightFog = fog;
+        effects.update(scene, scene.frameState.time);
+        scene.renderForSpecs();
+        return Array.from(
+          scene.context.readPixels({
+            x: Math.floor(scene.drawingBufferWidth / 2),
+            y: Math.floor(scene.drawingBufferHeight / 2),
+            width: 1,
+            height: 1,
+          }),
+        );
+      }
+      const clear = render(false);
+      const fog = render(true);
+      expect(scene._environmentState.useOIT).toBe(oit);
+      expect(effects._pipeline._forwardActive).toBe(true);
+      expect(clear[0]).toBeGreaterThan(30);
+      expect(clear[1]).toBeGreaterThan(30);
+      expect(clear[2]).toBeGreaterThan(30);
+      expect(Math.abs(fog[0] - clear[0])).toBeLessThanOrEqual(2);
+      expect(fog[1]).toBeLessThan(clear[1] * 0.5);
+      expect(fog[2]).toBeLessThan(clear[2] * 0.5);
+      const copy = effects._pipeline._resources.transportCopy.shaderProgram;
+      expect(render(false)).toEqual(clear);
+      effects.disconnectedCallback(effects._element);
+      expect(copy._cachedShader.count).toBe(0);
+    });
+  });
+
+  it("transports a Globe translucent glTF at its material depth", async function () {
+    const center = Cartesian3.fromDegrees(0, 0, 1000);
+    await connectControlledCloudMode("globe", () => {
+      effects.cloudQuality = "low";
+      effects.showCloudShadows = false;
+      effects.showCrepuscularRays = false;
+      effects.showBloom = false;
+      effects.showLensFlare = false;
+      effects.showAerialPerspective = true;
+      effects.showHeightFog = true;
+      effects.heightFogStartDistance = 250;
+      scene.globe.show = false;
+      scene.camera.setView({
+        destination: Cartesian3.add(
+          center,
+          new Cartesian3(0, -3, 0),
+          new Cartesian3(),
+        ),
+        orientation: { direction: Cartesian3.UNIT_Y, up: Cartesian3.UNIT_X },
+      });
+    });
+    const time = JulianDate.fromIso8601("2026-03-20T12:00:00Z");
+    const model = scene.primitives.add(
+      await Model.fromGltfAsync({
+        url: "./Data/Models/glTF-2.0/BoxInterleavedTranslucent/glTF/BoxInterleavedTranslucent.gltf",
+        modelMatrix: Transforms.eastNorthUpToFixedFrame(center),
+      }),
+    );
+    await pollToPromise(
+      () => {
+        effects.update(scene, time);
+        scene.renderForSpecs(time);
+        return model.ready;
+      },
+      { timeout: 60000 },
+    );
+    function centerPixel() {
+      scene.renderForSpecs(time);
+      return Array.from(
+        scene.context.readPixels({
+          x: Math.floor(scene.drawingBufferWidth / 2),
+          y: Math.floor(scene.drawingBufferHeight / 2),
+          width: 1,
+          height: 1,
+        }),
+      );
+    }
+    const withModel = centerPixel();
+    expect(effects._pipeline._forwardActive).toBe(true);
+    model.show = false;
+    const background = centerPixel();
+    // The half-transparent red material absorbs the background's green light.
+    expect(withModel[1]).toBeLessThan(background[1]);
+    expect(withModel[1]).toBeGreaterThan(0);
+  }, 120000);
 
   it("fogs Planar horizon coverage once after background and annotation composition on the actual GPU", async function () {
     connectPlanar();

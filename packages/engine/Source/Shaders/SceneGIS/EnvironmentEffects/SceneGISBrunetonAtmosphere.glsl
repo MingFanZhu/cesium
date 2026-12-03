@@ -55,6 +55,9 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 
+#ifndef SCENEGIS_BRUNETON_ATMOSPHERE_GLSL
+#define SCENEGIS_BRUNETON_ATMOSPHERE_GLSL
+
 const float SCENEGIS_BOTTOM_RADIUS = 6360000.0;
 const float SCENEGIS_TOP_RADIUS = 6420000.0;
 const float SCENEGIS_PLANAR_TOP = 60000.0;
@@ -706,3 +709,5 @@ vec3 sceneGISApplySunDisk(vec3 radiance, vec3 viewDirection, vec3 sunDirection, 
         (czm_pi * SCENEGIS_SUN_ANGULAR_RADIUS * SCENEGIS_SUN_ANGULAR_RADIUS);
     return radiance + horizonVisibility * disk * solarRadiance * transmittance;
 }
+
+#endif // SCENEGIS_BRUNETON_ATMOSPHERE_GLSL

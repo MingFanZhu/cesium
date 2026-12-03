@@ -29,6 +29,9 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#ifndef SCENEGIS_BRUNETON_DEFINITIONS_GLSL
+#define SCENEGIS_BRUNETON_DEFINITIONS_GLSL
+
 #define assert(x)
 
 #define Length float
@@ -141,3 +144,5 @@ struct AtmosphereParameters {
   DimensionlessSpectrum ground_albedo;
   Number mu_s_min;
 };
+
+#endif // SCENEGIS_BRUNETON_DEFINITIONS_GLSL

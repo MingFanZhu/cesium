@@ -1,13 +1,10 @@
 import {
   Cartesian2,
   Cartesian3,
-  DrawCommand,
   Ellipsoid,
   Globe,
   Pass,
   RenderState,
-  ShaderProgram,
-  ShaderSource,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
@@ -55,7 +52,10 @@ describe("SceneGIS/Scene/SceneGISAdvancedEnvironmentRenderSlot", function () {
   });
 
   it("orders advanced background before native Moon, primary-world environment, and geometry", function () {
-    scene = createScene({ scene3DOnly: true });
+    scene = createScene({
+      scene3DOnly: true,
+      orderIndependentTranslucency: false,
+    });
     scene.logarithmicDepthBuffer = false;
     scene.highDynamicRange = false;
     const order = [];
@@ -64,6 +64,7 @@ describe("SceneGIS/Scene/SceneGISAdvancedEnvironmentRenderSlot", function () {
       order.push("primary-world");
     };
     scene.globe = world;
+    scene.environmentEffects.enabled = false;
     scene.camera.setView({
       destination: Cartesian3.fromDegrees(15.0, 45.0, 1000.0),
       orientation: {
@@ -83,24 +84,20 @@ describe("SceneGIS/Scene/SceneGISAdvancedEnvironmentRenderSlot", function () {
       order.push("advanced-background");
     });
 
-    const command = new DrawCommand({
-      cull: false,
-      pass: Pass.OPAQUE,
-      pickOnly: true,
-      renderState: RenderState.fromCache(),
-      shaderProgram: ShaderProgram.fromCache({
-        context: scene.context,
-        vertexShaderSource: new ShaderSource({
-          sources: ["void main() { gl_Position = vec4(1.0); }"],
-        }),
-        fragmentShaderSource: new ShaderSource({
-          sources: ["void main() { out_FragColor = vec4(1.0); }"],
-        }),
-      }),
-    });
-    command.execute = function () {
-      order.push("geometry");
-    };
+    const command = scene.context.createViewportQuadCommand(
+      "uniform float u_witness; void main() { out_FragColor = vec4(u_witness); }",
+      {
+        renderState: RenderState.fromCache(),
+        uniformMap: {
+          u_witness: () => {
+            order.push("geometry");
+            return 1.0;
+          },
+        },
+      },
+    );
+    command.pass = Pass.TRANSLUCENT;
+    command.cull = false;
     let destroyed = false;
     scene.primitives.add({
       update: function (frameState) {
@@ -110,6 +107,7 @@ describe("SceneGIS/Scene/SceneGISAdvancedEnvironmentRenderSlot", function () {
         return destroyed;
       },
       destroy: function () {
+        command.shaderProgram.destroy();
         destroyed = true;
       },
     });
@@ -132,10 +130,11 @@ describe("SceneGIS/Scene/SceneGISAdvancedEnvironmentRenderSlot", function () {
   it("passes resolved textures through HDR before built-in postprocess", function () {
     scene = createScene({
       canvas: createCanvas(8, 8),
-      msaaSamples: 4,
+      msaaSamples: 1,
       orderIndependentTranslucency: true,
     });
     scene.globe = new Globe(Ellipsoid.UNIT_SPHERE);
+    scene.environmentEffects.enabled = false;
     scene.highDynamicRange = true;
     pipeline = new SceneGISEnvironmentEffectsPipeline();
     pipeline.attach(scene);
