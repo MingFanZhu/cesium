@@ -1,0 +1,2 @@
+# Keep the Emscripten loader byte-reproducible, including its blank line.
+persistent-scalar.mjs text eol=lf whitespace=-blank-at-eol

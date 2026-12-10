@@ -6,8 +6,8 @@ import planarShader from "../../../../Shaders/SceneGIS/PlanarSurface/SceneGISPla
 
 /** @private */
 const GaussianClipping = {
-  update(primitive, frameState) {
-    if (!frameState.passes.render) {
+  update(primitive, frameState, depthReplay = false) {
+    if (!frameState.passes.render && !depthReplay) {
       return;
     }
     const planes = primitive.clippingPlanes;
@@ -18,8 +18,13 @@ const GaussianClipping = {
       polygons?.enabled && polygons.length > 0 ? polygons : undefined;
     state.planes?.update(frameState);
     state.polygons?.update(frameState);
-    state.polygons?.queueCommands(frameState);
     const planar = state.polygons?._sceneGISPlanarClipping;
+    if (planar && depthReplay) {
+      // Native planar queuing only uploads the edge table in a render pass.
+      planar.update(frameState.context, undefined, state.polygons);
+    } else {
+      state.polygons?.queueCommands(frameState);
+    }
     state.polygonMode = planar
       ? "planar"
       : state.polygons?.extentsCount > 0
@@ -80,7 +85,11 @@ const GaussianClipping = {
     builder.addFragmentLines(clippingShader);
   },
 
-  uniforms(primitive, context) {
+  uniforms(
+    primitive,
+    context,
+    modelMatrix = () => primitive._effectiveModelMatrix,
+  ) {
     const state = primitive._clippingState;
     const planeMatrix = new Matrix4();
     const planarMatrix = new Matrix4();
@@ -92,7 +101,7 @@ const GaussianClipping = {
       u_gaussianPlaneTransform: () => {
         Matrix4.multiplyTransformation(
           context.uniformState.view,
-          primitive._effectiveModelMatrix,
+          modelMatrix(),
           planeMatrix,
         );
         Matrix4.multiplyTransformation(

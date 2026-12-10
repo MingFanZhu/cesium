@@ -39,22 +39,49 @@ function contains(region, x, y) {
   return inside;
 }
 
+function projectCenter(flatten, x, y, z, result) {
+  const { matrix, height } = flatten;
+  const delta = height - component(matrix, 2, x, y, z);
+  result[0] = x + matrix[2] * delta;
+  result[1] = y + matrix[6] * delta;
+  result[2] = z + matrix[10] * delta;
+}
+
+function overlapsRegion(flatten, x, y, z, ex, ey, ez) {
+  const { matrix, region, inverse } = flatten;
+  if (inverse) {
+    return true;
+  }
+  const px = component(matrix, 0, x, y, z);
+  const py = component(matrix, 1, x, y, z);
+  const hx =
+    Math.abs(matrix[0]) * ex +
+    Math.abs(matrix[4]) * ey +
+    Math.abs(matrix[8]) * ez;
+  const hy =
+    Math.abs(matrix[1]) * ex +
+    Math.abs(matrix[5]) * ey +
+    Math.abs(matrix[9]) * ez;
+  const b = region.bounds;
+  return px + hx >= b.x && px - hx <= b.z && py + hy >= b.y && py - hy <= b.w;
+}
+
 /** @private */
 const GaussianFlattenMath = {
+  projectCenter,
+  overlapsRegion,
   transformCenter(flatten, x, y, z, result) {
-    const { matrix, region, inverse, height } = flatten;
+    const { matrix, region, inverse } = flatten;
     const px = component(matrix, 0, x, y, z);
     const py = component(matrix, 1, x, y, z);
     if (contains(region, px, py) === inverse) {
       result[0] = x;
       result[1] = y;
       result[2] = z;
-      return;
+      return false;
     }
-    const delta = height - component(matrix, 2, x, y, z);
-    result[0] = x + matrix[2] * delta;
-    result[1] = y + matrix[6] * delta;
-    result[2] = z + matrix[10] * delta;
+    projectCenter(flatten, x, y, z, result);
+    return true;
   },
 
   expandBounds(flatten, bounds) {

@@ -6,6 +6,7 @@ import Cartesian3 from "../../../Core/Cartesian3.js";
 import Cartesian4 from "../../../Core/Cartesian4.js";
 import Color from "../../../Core/Color.js";
 import DirectionalLight from "../../../Scene/DirectionalLight.js";
+import DerivedCommand from "../../../Scene/DerivedCommand.js";
 import ComponentDatatype from "../../../Core/ComponentDatatype.js";
 import defined from "../../../Core/defined.js";
 import JulianDate from "../../../Core/JulianDate.js";
@@ -21,6 +22,7 @@ import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
+import Pass from "../../../Renderer/Pass.js";
 import PassState from "../../../Renderer/PassState.js";
 import PrimitiveType from "../../../Core/PrimitiveType.js";
 import RenderState from "../../../Renderer/RenderState.js";
@@ -33,6 +35,8 @@ import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFi
 import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";
 import TextureWrap from "../../../Renderer/TextureWrap.js";
 import VertexArray from "../../../Renderer/VertexArray.js";
+import SceneMode from "../../../Scene/SceneMode.js";
+import PerspectiveFrustum from "../../../Core/PerspectiveFrustum.js";
 import brunetonCommonSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
 import brunetonDefinitionsSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonDefinitions.js";
 import brunetonRuntimeSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonRuntime.js";
@@ -58,6 +62,9 @@ import vertexSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISE
 import SceneGISAtmosphereReferenceFrame from "./_SceneGISAtmosphereReferenceFrame.js";
 import SceneGISEnvironmentEffectsPipeline from "./_SceneGISEnvironmentEffectsPipeline.js";
 import SceneGISSkyReflections from "./_SceneGISSkyReflections.js";
+import PagedRender, {
+  acquirePagedColorProgram,
+} from "./Gaussian/Paged/_SceneGISGaussianPagedRender.js";
 
 const attributeLocations = { position: 0 };
 const starAttributeLocations = {
@@ -2504,6 +2511,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.publishResources = function (
   this.cancelAtmospherePreparation();
   this.cancelCloudPreparation();
   const previous = this._resources;
+  releasePagedColorPreparations(this);
   this._resources = candidate;
   this.invalidateCloudHistory("generation-replacement");
   destroyResources(previous);
@@ -3631,6 +3639,69 @@ function forwardUniformName(name) {
     : name.replace("u_", "u_sgForward_");
 }
 
+function isPagedPreparationMedium(renderer, medium) {
+  return (
+    renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE &&
+    renderer._perspective &&
+    renderer._showAerialPerspective &&
+    renderer._owner._aerialPerspectiveDistanceScale > 0.0 &&
+    renderer._frame.altitude >= 0.0 &&
+    renderer._frame.altitude < 60000.0 &&
+    !renderer._showClouds &&
+    medium.defines.includes("SCENEGIS_NO_CLOUDS") &&
+    medium.defines.includes("COMBINED_SCATTERING_TEXTURES") &&
+    !medium.defines.includes("HAS_HIGHER_ORDER_SCATTERING_TEXTURE")
+  );
+}
+
+function supportsPagedColorView(scene, context) {
+  return (
+    scene._hdr &&
+    scene.mode === SceneMode.SCENE3D &&
+    scene._view === scene._defaultView &&
+    !scene._environmentState.useWebVR &&
+    context.webgl2
+  );
+}
+
+function getPagedColorReceiver(command) {
+  const receiver = command.owner?._gpu;
+  if (
+    command.pass === Pass.GAUSSIAN_SPLATS &&
+    receiver instanceof PagedRender &&
+    receiver.va === command.vertexArray
+  ) {
+    return receiver;
+  }
+}
+
+function canUsePagedColorPrefix(renderer, command) {
+  const scene = renderer._scene;
+  const context = scene.context;
+  const passState = renderer._forwardPassState;
+  const { passes } = scene.frameState;
+  const viewport = command.renderState.viewport ?? passState.viewport;
+  return (
+    supportsPagedColorView(scene, context) &&
+    passes.render &&
+    !passes.offscreen &&
+    !command.framebuffer &&
+    !passState.scissorTest?.enabled &&
+    !command.renderState.scissorTest.enabled &&
+    passState.blendingEnabled !== false &&
+    viewport?.x === 0 &&
+    viewport.y === 0 &&
+    viewport.width === context.drawingBufferWidth &&
+    viewport.height === context.drawingBufferHeight
+  );
+}
+
+// SGP-0008 executes the returned command. Cesium treats zero instances as a
+// non-instanced draw, so an empty paged prefix must bypass Context.draw.
+class EmptyPagedForwardCommand extends DrawCommand {
+  execute() {}
+}
+
 SceneGISEnvironmentEffectsRenderer.prototype.beginTranslucency = function (
   passState,
 ) {
@@ -3679,8 +3750,308 @@ SceneGISEnvironmentEffectsRenderer.prototype.beginTranslucency = function (
     },
   );
   resources.transportCopy.execute(context, passState);
+  this._forwardPassState = passState;
   this._forwardActive = true;
 };
+
+function usesForwardOit(source) {
+  return source.fragmentShaderSource.defines.includes("SCENEGIS_OIT_MATERIAL");
+}
+
+function isForwardPremultiplied(blend, oit) {
+  return !oit && blend.enabled && blend.functionSourceRgb === BlendFunction.ONE;
+}
+
+function isForwardAdditive(blend, oit) {
+  return (
+    !oit && blend.enabled && blend.functionDestinationRgb === BlendFunction.ONE
+  );
+}
+
+function forwardProgramKey(
+  renderer,
+  aerial,
+  oit,
+  premultiplied,
+  additive,
+  pagedColor,
+) {
+  const withClouds =
+    !aerial.fragmentShaderSource.defines.includes("SCENEGIS_NO_CLOUDS");
+  return `sceneGIS_forward_atmosphere_${renderer._mode}_${withClouds}_${oit}_${premultiplied}_${additive}_${pagedColor}`;
+}
+
+function getForwardProgram(
+  renderer,
+  source,
+  aerial,
+  key,
+  oit,
+  premultiplied,
+  additive,
+  pagedColor,
+) {
+  const context = renderer._scene.context;
+  let program = context.shaderCache.getDerivedShaderProgram(source, key);
+  if (!program) {
+    const fs = source.fragmentShaderSource.clone();
+    const medium = aerial.fragmentShaderSource;
+    if (premultiplied) {
+      fs.defines.push("SCENEGIS_TRANSPORT_PREMULTIPLIED");
+    }
+    if (additive) {
+      fs.defines.push("SCENEGIS_TRANSPORT_ADDITIVE");
+    }
+    fs.defines.push("SCENEGIS_FORWARD_RECEIVER");
+    if (pagedColor) {
+      fs.defines.push("SCENEGIS_PAGED_CAPTURE_COLOR");
+    }
+    if (!oit) {
+      fs.sources = fs.sources.map((s) =>
+        ShaderSource.replaceMain(s, "sceneGISMaterialMain"),
+      );
+      fs.sources.push(
+        "void main() { sceneGISMaterialMain(); out_FragColor.rgb = sceneGISForwardAtmosphere(out_FragColor); }",
+      );
+    }
+    fs.sources.unshift("vec3 sceneGISForwardAtmosphere(vec4 color);");
+    // Append world-specific defines after the material's own sources. A
+    // material's model and log-depth variants retain their original defines.
+    for (const define of medium.defines) {
+      const name = define.split(" ")[0];
+      if (name === "LOG_DEPTH" || name === "LOG_DEPTH_READ_ONLY") {
+        continue;
+      }
+      fs.sources.push(`#ifndef ${name}\n#define ${define}\n#endif`);
+    }
+    for (const library of medium.sources) {
+      let part = library.replace(/\bu_\w+/g, forwardUniformName);
+      if (library === aerialFragmentSource) {
+        part = ShaderSource.replaceMain(
+          part,
+          "sceneGISEvaluateForwardMedium",
+        ).replaceAll("out_FragColor", "sceneGISForwardScatter");
+      }
+      fs.sources.push(part);
+    }
+
+    program = context.shaderCache.createDerivedShaderProgram(source, key, {
+      vertexShaderSource: source.vertexShaderSource,
+      fragmentShaderSource: fs,
+      attributeLocations: source._attributeLocations,
+    });
+  }
+  return program;
+}
+
+// Follow existing parent links back to this scene rather than scanning its collections.
+function findVisibleScenePath(primitive, root, visited = new Set()) {
+  if (primitive === root) {
+    return root.show ? [] : undefined;
+  }
+  if (visited.has(primitive)) {
+    return undefined;
+  }
+  visited.add(primitive);
+  for (const { collection } of Object.values(
+    primitive._external?._composites ?? {},
+  )) {
+    if (!collection.show) {
+      continue;
+    }
+    const path = findVisibleScenePath(collection, root, visited);
+    if (path) {
+      path.push({ collection, primitive });
+      return path;
+    }
+  }
+}
+
+// Revisit the parent links when this visible path disappears or becomes hidden.
+function watchVisibleScenePath(owner, root, path, onRemoved) {
+  let listeners;
+
+  function stop() {
+    const previous = listeners;
+    listeners = undefined;
+    for (const unsubscribe of previous ?? []) {
+      unsubscribe();
+    }
+  }
+
+  function refresh() {
+    stop();
+    path = findVisibleScenePath(owner, root);
+    if (!path) {
+      onRemoved();
+      return false;
+    }
+    watch();
+    return true;
+  }
+
+  function watch() {
+    const current = path.map(({ collection, primitive }) =>
+      collection.primitiveRemoved.addEventListener((removed) => {
+        // Event can still invoke subscriptions removed during this notification.
+        if (listeners === current && removed === primitive) {
+          refresh();
+        }
+      }),
+    );
+    listeners = current;
+  }
+
+  watch();
+  return {
+    stop,
+    remainsAttached() {
+      return (
+        !!listeners &&
+        (path.every(({ collection }) => collection.show) || refresh())
+      );
+    },
+  };
+}
+
+const parallelPagedColorSupport = new WeakMap();
+const pagedColorPollWindow = 2000;
+
+function canPreparePagedColor(renderer, context, aerial) {
+  const scene = renderer._scene;
+  return (
+    renderer.enabled &&
+    aerial &&
+    scene.camera.frustum instanceof PerspectiveFrustum &&
+    !scene.logarithmicDepthBuffer &&
+    !scene.frameState.useLogDepth &&
+    isPagedPreparationMedium(renderer, aerial.fragmentShaderSource) &&
+    supportsPagedColorView(scene, context)
+  );
+}
+
+function releasePagedColorPreparations(renderer) {
+  for (const preparation of renderer._pagedColorPreparations ?? []) {
+    preparation.release();
+  }
+}
+
+SceneGISEnvironmentEffectsRenderer.prototype._startPagedColorPreparation =
+  function (owner, frame) {
+    const scene = this._scene;
+    const context = frame.context;
+    const aerial = this.currentAerialProgram();
+    if (!canPreparePagedColor(this, context, aerial)) {
+      return;
+    }
+
+    let supported = parallelPagedColorSupport.get(context);
+    if (supported === undefined) {
+      supported = !!context._gl.getExtension("KHR_parallel_shader_compile");
+      parallelPagedColorSupport.set(context, supported);
+    }
+    if (!supported) {
+      return;
+    }
+    const root = scene.primitives;
+    const path = findVisibleScenePath(owner, root);
+    if (!path) {
+      return;
+    }
+
+    owner._firstColorPreparationAttempted = true;
+    let base;
+    let forward;
+    try {
+      base = acquirePagedColorProgram(context, owner._asset?.spec.shDegree);
+      const hdr = DerivedCommand.createHdrCommand(
+        new DrawCommand({ shaderProgram: base }),
+        context,
+      ).command.shaderProgram;
+      const blend = BlendingState.PRE_MULTIPLIED_ALPHA_BLEND;
+      const oit = usesForwardOit(hdr);
+      const premultiplied = isForwardPremultiplied(blend, oit);
+      const additive = isForwardAdditive(blend, oit);
+      const key = forwardProgramKey(
+        this,
+        aerial,
+        oit,
+        premultiplied,
+        additive,
+        true,
+      );
+      forward = getForwardProgram(
+        this,
+        hdr,
+        aerial,
+        key,
+        oit,
+        premultiplied,
+        additive,
+        true,
+      );
+    } catch {
+      // The original draw remains responsible for errors in its actual program.
+      base?.destroy();
+      return;
+    }
+
+    const renderer = this;
+    const preparations = (this._pagedColorPreparations ??= new Set());
+    const deadline = performance.now() + pagedColorPollWindow;
+    let forwardReady = false;
+    let active = true;
+
+    function release() {
+      if (!active) {
+        return;
+      }
+      active = false;
+      stopChecking();
+      membership.stop();
+      preparations.delete(preparation);
+      owner._firstColorPreparation = undefined;
+      if (!context.isDestroyed()) {
+        base.destroy();
+      }
+    }
+
+    function prepareForward() {
+      if (forwardReady || performance.now() >= deadline) {
+        return;
+      }
+      try {
+        forwardReady ||= forward._prepare();
+      } catch {
+        release();
+      }
+    }
+
+    function poll() {
+      if (!active || !membership.remainsAttached()) {
+        return;
+      }
+      if (
+        scene.context !== context ||
+        context.isDestroyed() ||
+        context._gl.isContextLost() ||
+        scene._sceneGISEnvironmentEffectsPipeline !== renderer ||
+        renderer.currentAerialProgram() !== aerial ||
+        !canPreparePagedColor(renderer, context, aerial)
+      ) {
+        release();
+        return;
+      }
+      prepareForward();
+    }
+
+    const preparation = { release };
+    const membership = watchVisibleScenePath(owner, root, path, release);
+    const stopChecking = scene.preUpdate.addEventListener(poll);
+    preparations.add(preparation);
+    owner._firstColorPreparation = preparation;
+    prepareForward();
+  };
 
 SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
   command,
@@ -3689,14 +4060,10 @@ SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
     return command;
   }
   const source = command.shaderProgram;
-  const oit = source.fragmentShaderSource.defines.includes(
-    "SCENEGIS_OIT_MATERIAL",
-  );
+  const oit = usesForwardOit(source);
   const blend = command.renderState.blending;
-  const premultiplied =
-    !oit && blend.enabled && blend.functionSourceRgb === BlendFunction.ONE;
-  const additive =
-    !oit && blend.enabled && blend.functionDestinationRgb === BlendFunction.ONE;
+  const premultiplied = isForwardPremultiplied(blend, oit);
+  const additive = isForwardAdditive(blend, oit);
   const cache = (this._forwardCommands ??= new WeakMap());
   let cached = cache.get(command);
   if (!cached) {
@@ -3704,57 +4071,27 @@ SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
     cache.set(command, cached);
   }
   const aerial = this.currentAerialProgram();
-  const withClouds =
-    !aerial.fragmentShaderSource.defines.includes("SCENEGIS_NO_CLOUDS");
-  const key = `sceneGIS_forward_atmosphere_${this._mode}_${withClouds}_${oit}_${premultiplied}_${additive}`;
+  const pagedReceiver = getPagedColorReceiver(command);
+  const pagedColor = !!pagedReceiver;
+  const key = forwardProgramKey(
+    this,
+    aerial,
+    oit,
+    premultiplied,
+    additive,
+    pagedColor,
+  );
   if (cached.source !== source || cached.key !== key) {
-    const context = this._scene.context;
-    let program = context.shaderCache.getDerivedShaderProgram(source, key);
-    if (!program) {
-      const fs = source.fragmentShaderSource.clone();
-      const medium = aerial.fragmentShaderSource;
-      if (premultiplied) {
-        fs.defines.push("SCENEGIS_TRANSPORT_PREMULTIPLIED");
-      }
-      if (additive) {
-        fs.defines.push("SCENEGIS_TRANSPORT_ADDITIVE");
-      }
-      fs.defines.push("SCENEGIS_FORWARD_RECEIVER");
-      if (!oit) {
-        fs.sources = fs.sources.map((s) =>
-          ShaderSource.replaceMain(s, "sceneGISMaterialMain"),
-        );
-        fs.sources.push(
-          "void main() { sceneGISMaterialMain(); out_FragColor.rgb = sceneGISForwardAtmosphere(out_FragColor); }",
-        );
-      }
-      fs.sources.unshift("vec3 sceneGISForwardAtmosphere(vec4 color);");
-      // Append world-specific defines after the material's own sources. A
-      // material's model and log-depth variants retain their original defines.
-      for (const define of medium.defines) {
-        const name = define.split(" ")[0];
-        if (name === "LOG_DEPTH" || name === "LOG_DEPTH_READ_ONLY") {
-          continue;
-        }
-        fs.sources.push(`#ifndef ${name}\n#define ${define}\n#endif`);
-      }
-      for (const library of medium.sources) {
-        let part = library.replace(/\bu_\w+/g, forwardUniformName);
-        if (library === aerialFragmentSource) {
-          part = ShaderSource.replaceMain(
-            part,
-            "sceneGISEvaluateForwardMedium",
-          ).replaceAll("out_FragColor", "sceneGISForwardScatter");
-        }
-        fs.sources.push(part);
-      }
-
-      program = context.shaderCache.createDerivedShaderProgram(source, key, {
-        vertexShaderSource: source.vertexShaderSource,
-        fragmentShaderSource: fs,
-        attributeLocations: source._attributeLocations,
-      });
-    }
+    const program = getForwardProgram(
+      this,
+      source,
+      aerial,
+      key,
+      oit,
+      premultiplied,
+      additive,
+      pagedColor,
+    );
     cached.source = source;
     cached.key = key;
     cached.program = program;
@@ -3769,7 +4106,19 @@ SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
     );
     cached.uniforms = { ...this._forwardUniforms, ...command.uniformMap };
   }
-  const derived = DrawCommand.shallowClone(command, cached.command);
+  const count =
+    pagedReceiver && canUsePagedColorPrefix(this, command)
+      ? pagedReceiver.colorInstanceCount(
+          command.instanceCount,
+          this._scene.context.uniformState,
+        )
+      : command.instanceCount;
+  const result =
+    pagedReceiver && count === 0
+      ? (cached.emptyPagedCommand ??= new EmptyPagedForwardCommand())
+      : cached.command;
+  const derived = DrawCommand.shallowClone(command, result);
+  derived.instanceCount = count;
   derived.shaderProgram = cached.program;
   derived.uniformMap = cached.uniforms;
   return derived;
@@ -3910,6 +4259,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
+  releasePagedColorPreparations(this);
   this.cancelAtmospherePreparation();
   this.cancelCloudPreparation();
   this.releaseGlobeLighting();
@@ -3917,6 +4267,11 @@ SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
   destroyBloomResources(this._bloomResources);
   this._resources = undefined;
   this._bloomResources = undefined;
+};
+
+SceneGISEnvironmentEffectsRenderer.prototype.detach = function () {
+  releasePagedColorPreparations(this);
+  SceneGISEnvironmentEffectsPipeline.prototype.detach.call(this);
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.destroy = function () {

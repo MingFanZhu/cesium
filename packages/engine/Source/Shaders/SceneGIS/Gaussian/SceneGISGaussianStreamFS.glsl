@@ -46,10 +46,7 @@ void main() {
 #endif
 #ifdef SCENEGIS_GAUSSIAN_VIDEO
 #ifdef SCENEGIS_GAUSSIAN_VIDEO_DEPTH
-    float receiverDepth = -receiverPosition.z;
-    if (rgba.a < u_gvAlphaThreshold || receiverDepth < u_gvDepthRange.x || receiverDepth > u_gvDepthRange.y) discard;
-    gl_FragDepth = log2(receiverDepth - u_gvDepthRange.x + 1.0) /
-        log2(u_gvDepthRange.y - u_gvDepthRange.x + 1.0);
+    sceneGIS_gaussianWriteObserverDepth(receiverPosition, rgba.a);
 #else
     rgba.rgb = sceneGIS_gaussianVideoColor(rgba.rgb, receiverPosition);
 #endif

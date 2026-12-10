@@ -303,6 +303,7 @@ void main()
     // Keep the receiver guard shared by both medium contributions. Repeating
     // it in chained conditions can lose the combined result on ANGLE/D3D11.
     if (!isClearDepth) {
+        #ifndef SCENEGIS_PAGED_CAPTURE_COLOR
         if (u_showAerialPerspective) {
             vec3 transmittance;
             #ifdef SCENEGIS_GLOBE
@@ -346,6 +347,7 @@ void main()
                 radiance * (u_backgroundRadianceScale * u_aerialRadianceScale);
             #endif
         }
+        #endif
         if (u_showHeightFog) {
             float fogTransmission;
             sceneLinearRadiance = sceneGISApplyExponentialHeightFog(

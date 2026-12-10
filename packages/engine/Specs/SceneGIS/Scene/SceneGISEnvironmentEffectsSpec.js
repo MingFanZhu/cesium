@@ -1,7 +1,9 @@
 import {
   BoxGeometry,
   _SceneGISAtmosphereReferenceFrame as ReferenceFrame,
+  _SceneGISGaussianPagedRender as PagedRender,
   BoundingRectangle,
+  BoundingSphere,
   Cartesian2,
   Cartesian3,
   Cartesian4,
@@ -24,13 +26,16 @@ import {
   OrthographicFrustum,
   PassState,
   PerInstanceColorAppearance,
+  PerspectiveFrustum,
   PixelDatatype,
   PixelFormat,
   Primitive,
+  PrimitiveCollection,
   Resource,
   Sampler,
   SceneTransforms,
   SceneGISEnvironmentEffects,
+  SceneGISGaussianPagedPrimitive,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarEnvironment,
   SceneGISPlanarExtent,
@@ -47,6 +52,10 @@ import {
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 import Buffer from "../../../Source/Renderer/Buffer.js";
+import DrawCommand from "../../../Source/Renderer/DrawCommand.js";
+import Pass from "../../../Source/Renderer/Pass.js";
+import DerivedCommand from "../../../Source/Scene/DerivedCommand.js";
+import { acquirePagedColorProgram } from "../../../Source/SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedRender.js";
 import ShaderProgram from "../../../Source/Renderer/ShaderProgram.js";
 import ShaderSource from "../../../Source/Renderer/ShaderSource.js";
 import TextureWrap from "../../../Source/Renderer/TextureWrap.js";
@@ -640,6 +649,526 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
       cloudStbn: new ArrayBuffer(128 * 128 * 64),
     };
   }
+
+  it("identifies paged capture color separately and executes the actual frustum prefix", function () {
+    connectGlobeWithDeferredAssets();
+    const context = scene.context;
+    if (!context.webgl2 || !context.colorBufferFloat) {
+      return;
+    }
+    scene.camera.setView({ destination: Cartesian3.fromDegrees(12, 30, 10) });
+    scene.updateFrameState();
+    effects.firstUpdate(scene, scene.frameState.time);
+    const renderer = effects._pipeline;
+    const { transmittance, scattering, irradiance } = createLutBuffers();
+    renderer.publishResources(context, {
+      transmittance,
+      scattering,
+      irradiance,
+    });
+    renderer.prepareGlobeLighting(scene.frameState, scene.frameState.time);
+    scene.frameState.passes.render = true;
+    renderer._forwardActive = true;
+    const pass = new PassState(context);
+    pass.viewport = new BoundingRectangle(
+      0,
+      0,
+      context.drawingBufferWidth,
+      context.drawingBufferHeight,
+    );
+    renderer._forwardPassState = pass;
+    const draw = spyOn(context, "draw").and.callThrough();
+    const instanced = spyOn(context, "glDrawArraysInstanced").and.callThrough();
+    const ordinary = spyOn(context._gl, "drawArrays").and.callThrough();
+    const collection = scene.primitives.add(
+      new PrimitiveCollection({ destroyPrimitives: false }),
+    );
+    const owners = [0, 1].map(() => {
+      const owner = collection.add(
+        new SceneGISGaussianPagedPrimitive({
+          url: "entry.json",
+          modelMatrix: Matrix4.IDENTITY,
+          requestRender: () => scene.requestRender(),
+        }),
+      );
+      owner._gpu = new PagedRender(owner, scene.frameState, 1024, 4);
+      return owner;
+    });
+    const [first, second] = owners;
+    const gpu = first._gpu;
+    const other = second._gpu;
+    const captureColor = "SCENEGIS_PAGED_CAPTURE_COLOR";
+    const defines = (command) =>
+      command.shaderProgram.fragmentShaderSource.defines;
+    try {
+      const paged = renderer.forwardCommand(gpu.command);
+      expect(defines(paged)).toContain(captureColor);
+      expect(defines(paged)).toContain("SCENEGIS_TRANSPORT_PREMULTIPLIED");
+      const unrelated = DrawCommand.shallowClone(gpu.command);
+      unrelated.owner = {};
+      const fullMedium = renderer.forwardCommand(unrelated);
+      expect(fullMedium.shaderProgram).not.toBe(paged.shaderProgram);
+      expect(defines(fullMedium)).toContain("SCENEGIS_FORWARD_RECEIVER");
+      expect(defines(fullMedium)).not.toContain(captureColor);
+      const wrongVao = DrawCommand.shallowClone(gpu.command);
+      wrongVao.vertexArray = other.va;
+      expect(renderer.forwardCommand(wrongVao).shaderProgram).toBe(
+        fullMedium.shaderProgram,
+      );
+      const wrongPass = DrawCommand.shallowClone(gpu.command);
+      wrongPass.pass = Pass.TRANSLUCENT;
+      expect(renderer.forwardCommand(wrongPass).shaderProgram).toBe(
+        fullMedium.shaderProgram,
+      );
+      expect(draw).not.toHaveBeenCalled();
+      expect(renderer._gaussianCameraScattering).toBeUndefined();
+
+      Matrix3.clone(Matrix3.IDENTITY, gpu.axes);
+      const ids = Float32Array.of(0, 1, 2, 3);
+      const groups = {
+        camera: [0, 0, 0, 0, 0, -1],
+        stride: 1,
+        keys: Float32Array.of(150, 100, 50, 1e-5),
+      };
+      gpu.publish(ids, groups, first._transformRevision);
+      const frustum = new PerspectiveFrustum({
+        near: 99.99,
+        far: 1000,
+        fov: 1,
+        aspectRatio: 1,
+      });
+
+      function drawFrustum(near) {
+        frustum.near = near;
+        context.uniformState.updateFrustum(frustum);
+        const command = renderer.forwardCommand(gpu.command);
+        command.execute(context, pass);
+        return command;
+      }
+
+      const derived = drawFrustum(99.99);
+      expect(instanced.calls.mostRecent().args[3]).toBe(2);
+      const gl = context._gl;
+      const current = gl.getParameter(gl.CURRENT_PROGRAM);
+      expect(
+        gl.getUniformLocation(current, "u_sgForward_showHeightFog"),
+      ).not.toBeNull();
+      expect(derived.uniformMap.u_sgForward_showAerialPerspective()).toBeTrue();
+      expect(
+        gl.getUniformLocation(current, "u_sgForward_cameraScattering"),
+      ).toBeNull();
+      expect(drawFrustum(0.1)).toBe(derived);
+      expect(instanced.calls.mostRecent().args[3]).toBe(3);
+      const empty = drawFrustum(170);
+      expect(empty.instanceCount).toBe(0);
+      expect(instanced).toHaveBeenCalledTimes(2);
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(ordinary).not.toHaveBeenCalled();
+
+      frustum.xOffset = 0.2;
+      expect(drawFrustum(99.99)).toBe(derived);
+      expect(instanced.calls.mostRecent().args[3]).toBe(4);
+      frustum.xOffset = 0;
+      first._transformRevision++;
+      drawFrustum(99.99);
+      expect(instanced.calls.mostRecent().args[3]).toBe(4);
+      const resorted = { ...groups, keys: Float32Array.of(150, 80, 50, 1e-5) };
+      gpu.publish(ids, resorted, first._transformRevision);
+      expect(drawFrustum(99.99)).toBe(derived);
+      expect(instanced.calls.mostRecent().args[3]).toBe(1);
+
+      unrelated.instanceCount = 4;
+      renderer.forwardCommand(unrelated).execute(context, pass);
+      expect(instanced.calls.mostRecent().args[3]).toBe(4);
+      expect(
+        gl.getUniformLocation(
+          gl.getParameter(gl.CURRENT_PROGRAM),
+          "u_sgForward_aerialPerspectiveDistanceScale",
+        ),
+      ).not.toBeNull();
+
+      other.publish(ids);
+      renderer.forwardCommand(other.command).execute(context, pass);
+      expect(instanced.calls.mostRecent().args[3]).toBe(4);
+      expect(gpu.command.instanceCount).toBe(4);
+      expect(renderer._gaussianCameraScattering).toBeUndefined();
+
+      expect(collection.remove(first)).toBeTrue();
+      expect(first.isDestroyed()).toBeFalse();
+      expect(gpu.texture.isDestroyed()).toBeFalse();
+      collection.add(first);
+      expect(drawFrustum(99.99)).toBe(derived);
+      expect(instanced.calls.mostRecent().args[3]).toBe(1);
+    } finally {
+      for (const owner of owners) {
+        collection.remove(owner);
+        owner.destroy();
+      }
+    }
+  });
+
+  function setupPagedColorStartup(hasParallelCompile) {
+    connectGlobeWithDeferredAssets();
+    const context = scene.context;
+    if (!context.webgl2 || !context.colorBufferFloat) {
+      return;
+    }
+    scene.highDynamicRange = false;
+    scene.logarithmicDepthBuffer = false;
+    scene.camera.setView({
+      destination: Cartesian3.fromDegrees(12, 30, 10),
+    });
+    scene.updateFrameState();
+    const frame = scene.frameState;
+    effects.firstUpdate(scene, frame.time);
+    const renderer = effects._pipeline;
+    const { transmittance, scattering, irradiance } = createLutBuffers();
+    renderer.publishResources(context, {
+      transmittance,
+      scattering,
+      irradiance,
+    });
+    renderer.prepareGlobeLighting(frame, frame.time);
+    frame.passes.render = true;
+    const pass = new PassState(context);
+    pass.viewport = new BoundingRectangle(
+      0,
+      0,
+      context.drawingBufferWidth,
+      context.drawingBufferHeight,
+    );
+    renderer._forwardActive = true;
+    renderer._forwardPassState = pass;
+
+    const gl = context._gl;
+    const getExtension = gl.getExtension.bind(gl);
+    const extension = spyOn(gl, "getExtension").and.callFake((name) =>
+      name === "KHR_parallel_shader_compile"
+        ? hasParallelCompile
+          ? {}
+          : null
+        : getExtension(name),
+    );
+    const probes = [];
+    const shaderPrototype = Object.getPrototypeOf(
+      renderer.currentAerialProgram(),
+    );
+    const prepare = spyOn(shaderPrototype, "_prepare").and.callFake(
+      function () {
+        probes.push(this);
+        return false;
+      },
+    );
+    const workers = [];
+    spyOn(window, "Worker").and.callFake(function () {
+      const worker = {
+        postMessage: jasmine.createSpy(),
+        terminate: jasmine.createSpy(),
+      };
+      workers.push(worker);
+      return worker;
+    });
+    function addOwner(...parents) {
+      const owner = new SceneGISGaussianPagedPrimitive({
+        url: "entry.json",
+        modelMatrix: Matrix4.IDENTITY,
+        requestRender: () => scene.requestRender(),
+      });
+      for (const parent of parents.length ? parents : [scene.primitives]) {
+        parent.add(owner);
+      }
+      owner.update(frame);
+      expect(owner.state).toBe("loading");
+      if (hasParallelCompile) {
+        expect(scene._sceneGISEnvironmentEffectsPipeline).toBe(renderer);
+        expect(renderer.currentAerialProgram()).toBeDefined();
+        expect(scene.logarithmicDepthBuffer).toBeFalsy();
+        expect(frame.useLogDepth).toBeFalsy();
+        expect(renderer._perspective).toBeTrue();
+        expect(owner._firstColorPreparationAttempted).toBeTrue();
+      }
+      return owner;
+    }
+    function drawFirst(owner, makeViewportIneligible = false) {
+      // Let the real render and publication paths run with a one-root asset.
+      owner._asset = {
+        spec: { roots: 1, nodes: 1 },
+        raw: new Uint32Array(8),
+        centers: new Float32Array(3),
+      };
+      owner._bounds = new BoundingSphere(Cartesian3.ZERO, 2);
+      owner._state = "preparing";
+      frame.frameNumber++;
+      owner.update(frame);
+      const coordinator = workers.at(-1);
+      coordinator.onmessage({ data: { type: "coordinatorReady" } });
+      coordinator.onmessage({ data: { type: "ready" } });
+      frame.frameNumber++;
+      owner.update(frame);
+      coordinator.onmessage({
+        data: {
+          type: "order",
+          id: owner._flight.id,
+          base: 0,
+          target: 1,
+          ids: Float32Array.of(0),
+        },
+      });
+      frame.frameNumber++;
+      owner.update(frame);
+      expect(owner.ready).toBeTrue();
+      expect(frame.commandList).toContain(owner._gpu.command);
+      expect(scene.highDynamicRange).toBeFalse();
+      expect(scene._hdr).toBeTrue();
+
+      if (makeViewportIneligible) {
+        pass.viewport.width--;
+      }
+      context.uniformState.update(frame);
+      const hdr = DerivedCommand.createHdrCommand(
+        owner._gpu.command,
+        context,
+      ).command;
+      renderer._forwardActive = true;
+      renderer._forwardPassState = pass;
+      const color = renderer.forwardCommand(hdr);
+      const draw = spyOn(context, "glDrawArraysInstanced").and.callThrough();
+      color.execute(context, pass);
+      expect(draw).toHaveBeenCalledTimes(1);
+      expect(draw.calls.mostRecent().args[3]).toBe(1);
+      return color.shaderProgram;
+    }
+    return {
+      addOwner,
+      context,
+      frame,
+      probes,
+      prepare,
+      renderer,
+      drawFirst,
+      extension,
+    };
+  }
+
+  it("polls paged color startup on idle ticks and uses the prepared program immediately in the actual draw", function () {
+    const setup = setupPagedColorStartup(true);
+    if (!setup) {
+      return;
+    }
+    const { addOwner, frame, probes, prepare, renderer, drawFirst } = setup;
+    scene.requestRenderMode = true;
+    scene.maximumRenderTimeChange = Infinity;
+    scene.globe.show = false;
+    scene.render(frame.time);
+    const owner = addOwner();
+    expect(probes.length).toBe(1);
+    expect(frame.afterRender.length).toBe(0);
+    const [forward] = probes;
+    prepare.and.callFake(function () {
+      probes.push(this);
+      return true;
+    });
+
+    const frameNumber = frame.frameNumber;
+    const postRender = jasmine.createSpy("postRender");
+    scene.postRender.addEventListener(postRender);
+    scene.render(frame.time);
+    scene.render(frame.time);
+    expect(probes).toEqual([forward, forward]);
+    expect(frame.frameNumber).toBe(frameNumber);
+    expect(postRender).not.toHaveBeenCalled();
+    expect(renderer._gaussianCameraScattering).toBeUndefined();
+    expect(owner._gpu).toBeUndefined();
+    const actual = drawFirst(owner);
+    expect(actual).toBe(forward);
+    expect(renderer._gaussianCameraScattering).toBeUndefined();
+    expect(forward.fragmentShaderSource.defines).toContain("HDR");
+    expect(forward.fragmentShaderSource.defines).toContain(
+      "SCENEGIS_PAGED_CAPTURE_COLOR",
+    );
+    for (const callback of frame.afterRender.splice(0)) {
+      callback();
+    }
+    expect(owner._firstColorPreparation).toBeUndefined();
+    expect(owner._gpu.program._cachedShader.count).toBe(1);
+    expect(renderer._pagedColorPreparations.size).toBe(0);
+  });
+
+  it("releases shared paged color startup references on leaving or invalidating the view", function () {
+    const setup = setupPagedColorStartup(true);
+    if (!setup) {
+      return;
+    }
+    const { addOwner, context, frame, probes, renderer } = setup;
+    const parent = scene.primitives.add(
+      new PrimitiveCollection({ destroyPrimitives: false }),
+    );
+    const first = addOwner(parent);
+    const second = addOwner();
+    const [forward] = probes;
+    try {
+      expect(probes).toEqual([forward, forward]);
+      const base = acquirePagedColorProgram(context);
+      base.destroy();
+      expect(base._cachedShader.count).toBe(2);
+
+      expect(parent.remove(first)).toBeTrue();
+      expect(first.isDestroyed()).toBeFalse();
+      expect(first._firstColorPreparation).toBeUndefined();
+      expect(base._cachedShader.count).toBe(1);
+      expect(renderer._pagedColorPreparations.size).toBe(1);
+      const afterDeadline = performance.now() + 2001;
+      const clock = spyOn(performance, "now").and.returnValue(afterDeadline);
+      scene.preUpdate.raiseEvent(scene, frame.time);
+      expect(probes.length).toBe(2);
+      expect(frame.afterRender.length).toBe(0);
+      clock.and.callThrough();
+
+      // The scene still owns the other loading primitive, but the predicted
+      // program is invalid as soon as the view changes its depth encoding.
+      scene.logarithmicDepthBuffer = true;
+      scene.preUpdate.raiseEvent(scene, frame.time);
+      expect(second._firstColorPreparation).toBeUndefined();
+      expect(base._cachedShader.count).toBe(0);
+      expect(renderer._pagedColorPreparations.size).toBe(0);
+      expect(frame.afterRender.length).toBe(0);
+      context.shaderCache.destroyReleasedShaderPrograms();
+      expect(base.isDestroyed()).toBeTrue();
+      expect(forward.isDestroyed()).toBeTrue();
+
+      scene.logarithmicDepthBuffer = false;
+      const third = addOwner();
+      expect(third._firstColorPreparation).toBeDefined();
+      renderer.detach();
+      expect(third._firstColorPreparation).toBeUndefined();
+      expect(renderer._pagedColorPreparations.size).toBe(0);
+    } finally {
+      first.destroy();
+    }
+  });
+
+  it("keeps paged color startup on any visible collection path", function () {
+    const setup = setupPagedColorStartup(true);
+    if (!setup) {
+      return;
+    }
+    const { addOwner, context, frame, probes } = setup;
+    const hidden = scene.primitives.add(
+      new PrimitiveCollection({ show: false, destroyPrimitives: false }),
+    );
+    const visible = scene.primitives.add(
+      new PrimitiveCollection({ destroyPrimitives: false }),
+    );
+    const owner = addOwner(hidden, visible);
+    try {
+      expect(probes.length).toBe(1);
+      const base = acquirePagedColorProgram(context);
+      base.destroy();
+      expect(base._cachedShader.count).toBe(1);
+      const preparation = owner._firstColorPreparation;
+      scene.preUpdate.raiseEvent(scene, frame.time);
+      expect(owner._firstColorPreparation).toBe(preparation);
+
+      hidden.show = true;
+      visible.show = false;
+      scene.preUpdate.raiseEvent(scene, frame.time);
+      expect(owner._firstColorPreparation).toBe(preparation);
+      expect(visible.primitiveRemoved.numberOfListeners).toBe(0);
+      expect(hidden.primitiveRemoved.numberOfListeners).toBe(1);
+      expect(visible.remove(owner)).toBeTrue();
+      expect(owner._firstColorPreparation).toBe(preparation);
+
+      hidden.show = false;
+      scene.preUpdate.raiseEvent(scene, frame.time);
+      expect(hidden.contains(owner)).toBeTrue();
+      expect(owner.isDestroyed()).toBeFalse();
+      expect(owner._firstColorPreparation).toBeUndefined();
+      expect(base._cachedShader.count).toBe(0);
+      expect(hidden.primitiveRemoved.numberOfListeners).toBe(0);
+    } finally {
+      visible.remove(owner);
+      hidden.remove(owner);
+      owner.destroy();
+    }
+  });
+
+  it("does not reattach a stopped paged color startup listener during removal", function () {
+    const setup = setupPagedColorStartup(true);
+    if (!setup) {
+      return;
+    }
+    const { addOwner, context, probes } = setup;
+    const hidden = scene.primitives.add(
+      new PrimitiveCollection({ show: false, destroyPrimitives: false }),
+    );
+    const visible = scene.primitives.add(
+      new PrimitiveCollection({ destroyPrimitives: false }),
+    );
+    // This listener runs first. Event still calls the stopped listener in the
+    // same dispatch, while the owner is already reachable by another path.
+    visible.primitiveRemoved.addEventListener((removed) => {
+      removed.show = false;
+    });
+    const owner = addOwner(hidden, visible);
+    try {
+      expect(probes.length).toBe(1);
+      const base = acquirePagedColorProgram(context);
+      base.destroy();
+      expect(base._cachedShader.count).toBe(1);
+      hidden.show = true;
+      expect(visible.remove(owner)).toBeTrue();
+      expect(owner._firstColorPreparation).toBeUndefined();
+      expect(base._cachedShader.count).toBe(0);
+      expect(hidden.primitiveRemoved.numberOfListeners).toBe(0);
+    } finally {
+      hidden.remove(owner);
+      owner.destroy();
+    }
+  });
+
+  it("keeps the real paged color path when startup has no parallel extension", function () {
+    const setup = setupPagedColorStartup(false);
+    if (!setup) {
+      return;
+    }
+    const { addOwner, extension, frame, prepare, drawFirst, renderer } = setup;
+    const owner = addOwner();
+    frame.frameNumber++;
+    owner.update(frame);
+    expect(
+      extension.calls
+        .allArgs()
+        .filter(([name]) => name === "KHR_parallel_shader_compile").length,
+    ).toBe(1);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(owner._firstColorPreparation).toBeUndefined();
+    expect(frame.afterRender.length).toBe(0);
+    const actual = drawFirst(owner);
+    expect(actual.fragmentShaderSource.defines).toContain(
+      "SCENEGIS_PAGED_CAPTURE_COLOR",
+    );
+    expect(renderer._gaussianCameraScattering).toBeUndefined();
+  });
+
+  it("uses the prepared paged receiver even when the viewport disables the prefix", function () {
+    const setup = setupPagedColorStartup(true);
+    if (!setup) {
+      return;
+    }
+    const { addOwner, frame, probes, drawFirst, renderer } = setup;
+    const owner = addOwner();
+    const [expectedForward] = probes;
+    const actual = drawFirst(owner, true);
+    expect(actual).toBe(expectedForward);
+    expect(owner.error).toBeUndefined();
+    expect(owner.ready).toBeTrue();
+    expect(renderer._gaussianCameraScattering).toBeUndefined();
+    for (const callback of frame.afterRender.splice(0)) {
+      callback();
+    }
+    expect(owner._firstColorPreparation).toBeUndefined();
+    expect(owner._gpu.program._cachedShader.count).toBe(1);
+  });
 
   function createThinCloudBuffers(mode) {
     const buffers = createLutBuffers(mode);
@@ -20510,6 +21039,7 @@ ${hardCascadeLibrary}`;
   it("clips Globe height fog at ground before or at the fog start distance on the actual GPU", async function () {
     await connectControlledCloudMode("globe", function () {
       effects.showClouds = false;
+      effects.showHeightFog = true;
     });
     if (!SceneGISEnvironmentEffects.isSupported(scene)) {
       return;
@@ -20552,7 +21082,8 @@ ${hardCascadeLibrary}`;
       ],
       {
         width: 7,
-        defines: resources.aerialProgram.fragmentShaderSource.defines,
+        defines:
+          effects._pipeline.currentAerialProgram().fragmentShaderSource.defines,
         uniformMap: {
           u_transmittance: () => resources.transmittanceTexture,
           u_irradiance: () => resources.irradianceTexture,
@@ -20634,7 +21165,8 @@ ${hardCascadeLibrary}`;
       ],
       {
         width: 11,
-        defines: resources.aerialProgram.fragmentShaderSource.defines,
+        defines:
+          effects._pipeline.currentAerialProgram().fragmentShaderSource.defines,
         uniformMap: {
           u_transmittance: () => resources.transmittanceTexture,
           u_scattering: () => resources.scatteringTexture,

@@ -17,19 +17,26 @@ import PrimitiveCollection from "../../../Scene/PrimitiveCollection.js";
 import SceneMode from "../../../Scene/SceneMode.js";
 import SceneGISPlanarPrimitive from "../SceneGISPlanarPrimitive.js";
 import SceneGISS3MLayer from "../SceneGISS3MLayer.js";
+import SceneGISGaussianPagedPrimitive from "../SceneGISGaussianPagedPrimitive.js";
 import SceneGISGaussianSegmentedPrimitive from "../SceneGISGaussianSegmentedPrimitive.js";
 import GaussianVideo from "./Gaussian/_SceneGISGaussianVideo.js";
 import Depth from "./_SceneGISViewshedDepth.js";
 import GlobeSelection from "./_SceneGISViewshedGlobe.js";
 import FrustumGuide from "./_SceneGISViewshedFrustum.js";
 
-function contains(collection, source) {
+function contains(collection, source, visibleOnly = false) {
+  if (visibleOnly && !collection.show) {
+    return false;
+  }
   if (collection.contains(source)) {
     return true;
   }
   for (let i = 0; i < collection.length; i++) {
     const child = collection.get(i);
-    if (child instanceof PrimitiveCollection && contains(child, source)) {
+    if (
+      child instanceof PrimitiveCollection &&
+      contains(child, source, visibleOnly)
+    ) {
       return true;
     }
   }
@@ -197,12 +204,13 @@ const ObserverPasses = {
     }
     for (const target of targets) {
       if (
-        !(target instanceof SceneGISGaussianSegmentedPrimitive) ||
+        (!(target instanceof SceneGISGaussianSegmentedPrimitive) &&
+          !(target instanceof SceneGISGaussianPagedPrimitive)) ||
         target.isDestroyed() ||
         !contains(scene.primitives, target)
       ) {
         throw new DeveloperError(
-          "gaussianTargets must contain live SceneGISGaussianSegmentedPrimitive members of the bound Scene.",
+          "gaussianTargets must contain live paged or segmented Gaussian members of the bound Scene.",
         );
       }
     }
@@ -357,15 +365,29 @@ const ObserverPasses = {
             if (!target.show) {
               continue;
             }
+            const paged = target instanceof SceneGISGaussianPagedPrimitive;
+            const updated =
+              !paged || target._frame === observerFrame.frameNumber;
+            if (!updated && !contains(scene.primitives, target, true)) {
+              // The regular collection traversal skipped this target.
+              continue;
+            }
             if (target.error) {
               throw target.error;
             }
-            if (!GaussianVideo.ready(target)) {
+            if (
+              !updated ||
+              !(paged
+                ? target._projectionCoverageReady()
+                : GaussianVideo.ready(target))
+            ) {
               complete = false;
               continue;
             }
             state.commands.push(
-              GaussianVideo.depthCommand(target, state, observerFrame),
+              paged
+                ? target._gpu.observerDepthCommand(state, observerFrame)
+                : GaussianVideo.depthCommand(target, state, observerFrame),
             );
           }
           state.depth ??= new Depth(scene);

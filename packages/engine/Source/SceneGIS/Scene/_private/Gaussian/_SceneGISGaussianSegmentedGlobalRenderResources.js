@@ -21,6 +21,7 @@ import Texture from "../../../../Renderer/Texture.js";
 import VertexArray from "../../../../Renderer/VertexArray.js";
 import GaussianStreamFS from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianStreamFS.js";
 import GaussianStreamVS from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianStreamVS.js";
+import GaussianDirectionalColor from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianDirectionalColor.js";
 import flattenRegionShader from "../../../../Shaders/SceneGIS/SceneGISFlattenRegion.js";
 import GaussianClipping from "./_SceneGISGaussianClipping.js";
 import GaussianVideo from "./_SceneGISGaussianVideo.js";
@@ -91,6 +92,7 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
       builder.addUniform("float", "u_falloff", ShaderDestination.FRAGMENT);
       this._videoBuilder = builder.clone();
       this._context = frameState.context;
+      builder.addVertexLines(GaussianDirectionalColor);
       builder.addVertexLines(GaussianStreamVS);
       builder.addFragmentLines(GaussianStreamFS);
       this._shaderProgram = this._buildShaderProgram
@@ -276,6 +278,7 @@ export default class _SceneGISGaussianSegmentedGlobalRenderResources {
       if (mode !== "base") {
         GaussianVideo.configure(builder, mode === "depth");
       }
+      builder.addVertexLines(GaussianDirectionalColor);
       builder.addVertexLines(GaussianStreamVS);
       builder.addFragmentLines(GaussianStreamFS);
       this._videoPrograms.set(key, builder.buildShaderProgram(this._context));

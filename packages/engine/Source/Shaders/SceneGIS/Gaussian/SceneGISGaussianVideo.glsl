@@ -1,14 +1,12 @@
-// Approximate receiver position: maximum Gaussian density along the display ray.
-vec3 sceneGIS_gaussianVideoPosition()
+#ifdef SCENEGIS_GAUSSIAN_VIDEO_DEPTH
+void sceneGIS_gaussianWriteObserverDepth(vec3 position, float alpha)
 {
-    vec3 origin = u_gvPerspective ? vec3(0.0) : vec3(v_gvRay.xy, 0.0);
-    vec3 ray = u_gvPerspective ? v_gvRay : vec3(0.0, 0.0, -1.0);
-    float distanceAlongRay = dot(ray, v_gvPrecision * (v_gvCenter - origin)) /
-        dot(ray, v_gvPrecision * ray);
-    return origin + ray * distanceAlongRay;
+    float depth = -position.z;
+    if (alpha < u_gvAlphaThreshold || depth < u_gvDepthRange.x || depth > u_gvDepthRange.y) discard;
+    gl_FragDepth = log2(depth - u_gvDepthRange.x + 1.0) /
+        log2(u_gvDepthRange.y - u_gvDepthRange.x + 1.0);
 }
-
-#ifndef SCENEGIS_GAUSSIAN_VIDEO_DEPTH
+#else
 vec3 sceneGIS_gaussianProjectVideo(vec3 color, vec3 position,
     sampler2D video, sampler2D depthTexture, mat4 viewToObserver, mat4 projection,
     vec4 range, vec4 media, vec4 distortion, vec4 tanHalf, bool ready)

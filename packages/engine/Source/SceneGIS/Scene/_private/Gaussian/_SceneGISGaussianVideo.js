@@ -12,6 +12,15 @@ const stageAt = (primitive, slot) => primitive._videoProjectors?.[slot];
 
 /** Explicit internal bridge between the observer coordinator and owned splat renderer. @private */
 const GaussianVideo = {
+  observers(primitive, frame) {
+    const active = frame._sceneGISObservers;
+    if (active?.length) {
+      return active.filter((state) =>
+        state.gaussianTargets?.includes(primitive),
+      );
+    }
+  },
+
   configure(builder, depth) {
     builder.addDefine(
       "SCENEGIS_GAUSSIAN_VIDEO",
@@ -131,16 +140,14 @@ const GaussianVideo = {
   },
 
   update(primitive, frame) {
-    primitive._videoProjectors = (frame._sceneGISObservers ?? []).filter(
-      (state) => state.gaussianTargets?.includes(primitive),
-    );
+    primitive._videoProjectors = GaussianVideo.observers(primitive, frame);
     primitive._videoPerspective =
       "infiniteProjectionMatrix" in frame.camera.frustum;
     const controller = primitive._controller;
     const command = controller._d3?.current?.command;
     if (command) {
       command.shaderProgram = controller._renderResources.getProgram(
-        primitive._videoProjectors.length > 0 && !frame.passes.pick
+        primitive._videoProjectors?.length > 0 && !frame.passes.pick
           ? "receiver"
           : "base",
       );

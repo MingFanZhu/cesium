@@ -80,7 +80,7 @@ function validateViewCamera(value) {
  *
  * 播放、音频、跳转、src 和 srcObject 均由调用方控制。此类不会暂停视频或停止流轨道。图片按原始尺寸直接上传，不经过 Canvas。要求 WebGL2 和 SCENE3D，视频源还需要帧回调支持。精度受有限深度分辨率与源 LOD 约束，此 API 为实验性。
  *
- * gaussianTargets 非空时，仅向这些自有分段高斯投射，不再执行不透明表面覆盖。高斯共享显示和投影相机的选级预算，以片元透明度阈值近似遮挡表面；媒体在高斯捕获 RGB 中混合，随后参与场景曝光与显示变换，保留原透明度。每个目标最多同时接收四路投射，顺序与 postProcessStages 一致。不修改数据页、SH 或借用目标的所有权。
+ * gaussianTargets 非空时，向指定的自有分段或分页高斯投射。高斯共享显示和投影相机的选级预算，以片元透明度阈值近似遮挡表面。媒体先与采集 RGB 混合，再参与场景曝光与显示变换，保留原透明度。每个目标最多同时接收四路投射，顺序与 postProcessStages 一致。不修改数据页、SH 或借用目标的所有权。
  *
  * @alias SceneGISVideoProjection
  * @extends PostProcessStage
@@ -101,7 +101,7 @@ function validateViewCamera(value) {
  * @param {number} [options.distortion.k2=0] 二阶径向畸变系数。
  * @param {number} [options.resolution=1024] 正方形观察者深度图尺寸。
  * @param {Array<Model|Cesium3DTileset|SceneGISS3MLayer|Primitive|SceneGISPlanarPrimitive>} [options.sources=[]] 借用 scene.primitives 中的显式遮挡物，不是接收者过滤器。
- * @param {Array<SceneGISGaussianSegmentedPrimitive>} [options.gaussianTargets=[]] 同一 Scene 任意层级集合中的自有高斯接收者，同时作为高斯遮挡物。非空时切换为高斯接收路径；创建后不可更换列表。
+ * @param {Array<SceneGISGaussianSegmentedPrimitive|SceneGISGaussianPagedPrimitive>} [options.gaussianTargets=[]] 同一 Scene 任意层级集合中可混用的分段与分页高斯，同时作为高斯遮挡物。非空时切换为高斯接收路径。创建后不可更换列表。
  * @param {number} [options.gaussianAlphaThreshold=0.3] 高斯遮挡深度的单片元透明度阈值，范围 (0,1]；不是多粒子累积透明度。
  * @param {boolean} [options.terrain=true] 遮挡是否包含 World 地形。
  * @param {number} [options.depthBias=0.1] 米制深度比较容差。
@@ -186,7 +186,7 @@ class SceneGISVideoProjection extends PostProcessStage {
 
   /**
    * 借用的自有高斯目标列表，只读；非空表示高斯专用接收路径。
-   * @type {Array<SceneGISGaussianSegmentedPrimitive>}
+   * @type {Array<SceneGISGaussianSegmentedPrimitive|SceneGISGaussianPagedPrimitive>}
    * @readonly
    */
   get gaussianTargets() {

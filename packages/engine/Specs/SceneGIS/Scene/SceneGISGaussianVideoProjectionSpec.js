@@ -1,4 +1,5 @@
 import {
+  SceneGISGaussianPagedPrimitive,
   Cartesian3,
   Color,
   Globe,
@@ -23,6 +24,7 @@ import { createMacroChunkRuntimeManifest } from "../../../Source/SceneGIS/Core/_
 import createScene from "../../../../../Specs/createScene.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
+import createPagedSceneFixture from "./Gaussian/createPagedSceneFixture.js";
 
 describe("SceneGIS/Scene/SceneGISGaussianVideoProjection", function () {
   let scene, primitive, projection, media, stream;
@@ -405,6 +407,47 @@ describe("SceneGIS/Scene/SceneGISGaussianVideoProjection", function () {
       expect(primitive._controller._view.additionalViews.length).toBe(1);
       if (!globe) {
         scene.postProcessStages.remove(projection);
+        const root = new Uint32Array(8);
+        new Float32Array(root.buffer, 0, 3).set([0.5, 0.5, 0.5]);
+        root[3] = 0xe0080200;
+        root[4] = 0x38003800;
+        root[5] = 0x00ff3800;
+        root[6] = 0x7500ffff;
+        root[7] = 0xffffffff;
+        const { url, release } = await createPagedSceneFixture([root]);
+        try {
+          const paged = collection.add(
+            new SceneGISGaussianPagedPrimitive({
+              url,
+              modelMatrix: Matrix4.fromTranslation(new Cartesian3(32, 20, 22)),
+              maximumSelectedSplats: 1,
+              requestRender: () => scene.requestRender(),
+            }),
+          );
+          projection = scene.postProcessStages.add(
+            new SceneGISVideoProjection({
+              ...settings,
+              video: media,
+              gaussianTargets: [primitive, paged],
+            }),
+          );
+          await until(() => projection.projectionReady);
+          expect(projection.gaussianTargets).toEqual([primitive, paged]);
+          expect(projection.statistics.drawCalls).toBeGreaterThanOrEqual(2);
+          expect(
+            projection._observer.gaussianCommands.has(primitive),
+          ).toBeTrue();
+          expect(
+            projection._observer.commands.some(
+              (command) =>
+                command.owner === paged && command.instanceCount === 1,
+            ),
+          ).toBeTrue();
+          expect(scene.postProcessStages.remove(projection)).toBeTrue();
+          expect(paged.isDestroyed()).toBeFalse();
+        } finally {
+          release();
+        }
       }
       expect(media.paused).toBe(true);
       expect(stream.getVideoTracks()[0].readyState).toBe("live");

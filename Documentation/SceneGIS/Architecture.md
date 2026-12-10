@@ -75,6 +75,11 @@ packages/engine/Source/Workers/SceneGISVectorTileWorker.js
 packages/engine/Source/Workers/SceneGISS3mWorker.js
 packages/engine/Source/Workers/SceneGISGaussianSortWorker.js
 packages/engine/Source/Workers/SceneGISGaussianMappingWorker.js
+packages/engine/Source/Workers/SceneGISGaussianPagedBootstrapWorker.js
+packages/engine/Source/Workers/SceneGISGaussianPagedCoordinatorWorker.js
+packages/engine/Source/Workers/SceneGISGaussianPagedSelectionWorker.js
+packages/engine/Source/Workers/SceneGISGaussianPagedDataWorker.js
+packages/engine/Source/Workers/SceneGISGaussianPagedOrderWorker.js
 packages/engine/Source/Workers/SceneGISVoxelizeWorker.js
 ```
 
@@ -112,6 +117,8 @@ ADR-0188 批准两个精确 Worker entries：`SceneGISGaussianSortWorker.js` 与
 SGP-0067 仅扩展 unsigned integer array sampler 分派。移除图元时同步释放依赖 Context 的
 VAO/shader，随后异步收敛 Worker/page ownership；Scene 销毁不要求继续 render 或等待 Worker。
 整数数组纹理归图元自有。
+
+[ADR-0217](Decisions/ADR-0217-paged-gaussian-global-roots.md) 定义分页图元、五个专属 Worker、排序资源和独立 Python 切片入口的所有权及部署边界。
 
 `AgentDocs/**` 是架构 Agent、执行 Agent 和评审 Agent 之间的持久协作区。它不属于 Cesium 或 SceneGIS 的运行时代码，不得被 engine、widgets、Sandcastle、构建或发布流程导入，也不进入 npm 产物。未来如果工具需要读取该目录，必须先通过 ADR 明确协议、失败行为和发布影响。
 
