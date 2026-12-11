@@ -22,6 +22,7 @@ function publicBuildResult(result) {
   });
 }
 
+/** @deprecated Produces legacy Segment assets. Use Tools/GaussianSplatTiler/paged/slice.py for new PLY inputs. */
 export async function buildSegmentedGaussianScene(
   inputPly,
   outputDirectory,

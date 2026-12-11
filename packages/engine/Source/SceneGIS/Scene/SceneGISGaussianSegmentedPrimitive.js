@@ -176,11 +176,12 @@ function validateOptions(options) {
 }
 
 /**
- * 流式加载 MCI4 分段 Gaussian 产品，提供有预算的 CPU/GPU 驻留管理与逐实例异步排序。要求 WebGL2 和 HTTP Range 支持。源坐标单位为米，有效变换为 modelMatrix 乘以产品的 localToFixed，两者都必须是保向刚体变换。球面使用 ENU 矩阵，平面使用笛卡尔矩阵。
+ * 已弃用的 MCI4 分段高斯加载器。提供有预算的 CPU/GPU 驻留管理与逐实例异步排序。要求 WebGL2 和 HTTP Range 支持。源坐标单位为米，有效变换为 modelMatrix 乘以产品的 localToFixed，两者都必须是保向刚体变换。球面使用 ENU 矩阵，平面使用笛卡尔矩阵。
  * 图元拥有请求、Worker、显示资源和 GPU 页。按采集外观绘制，不进行 PBR 重新受光或逐高斯点拾取。验证后的页默认使用独立 IndexedDB 缓存；usePersistentCache=false 可关闭，maximumPersistentCacheBytes 和 maximumPersistentCacheStagingBytes 分别限制持久存储与 CPU 暂存。
  *
  * @alias SceneGISGaussianSegmentedPrimitive
  * @constructor
+ * @deprecated 新项目请使用分页高斯格式和 {@link SceneGISGaussianPagedPrimitive}。已有 MCI4 分段数据仍可通过本图元加载。
  * @param {object} options 初始化选项，内存预算单位为字节。
  * @param {string|Resource} options.url scene.mcl.json 的 URL。
  * @param {number} [options.maximumSelectedSplats=3000000] 最大可见高斯点数。

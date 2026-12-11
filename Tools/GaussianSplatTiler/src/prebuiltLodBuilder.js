@@ -93,7 +93,10 @@ export async function validatePrebuiltLodProduct(directory) {
   };
 }
 
-/** Import authored scene LODs into the existing segmented per-tile runtime ABI. */
+/**
+ * Import authored scene LODs into the segmented per-tile runtime ABI.
+ * @deprecated Produces legacy Segment assets from authored LOD manifests.
+ */
 export async function buildPrebuiltLodProduct(
   manifestFile,
   output,
