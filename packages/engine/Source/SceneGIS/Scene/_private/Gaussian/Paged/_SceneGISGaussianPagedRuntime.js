@@ -34,7 +34,7 @@ export default class _SceneGISGaussianPagedRuntime {
     } = options;
     this.order = order;
     this.post = post;
-    const { spec, table, counts } = asset;
+    const { spec, table, counts, allowWholeFile } = asset;
     this.asset = { spec, table, counts };
     this.budget = budget;
     this.wake = wake;
@@ -50,7 +50,7 @@ export default class _SceneGISGaussianPagedRuntime {
     this.missing = new Map();
     this.settled = false;
     this.pages = new Pages(
-      { spec, payload: asset.payload },
+      { spec, payload: asset.payload, allowWholeFile },
       dataUrl,
       (batch) => {
         satisfyDemand(this.missing, batch);
@@ -85,6 +85,8 @@ export default class _SceneGISGaussianPagedRuntime {
         this._deferredHandoff = undefined;
         this.acceptedEvaluation = m.cameraRevision;
         this.stats.evaluations++;
+        this.stats.lookupGET += m.lookupGET ?? 0;
+        this.stats.lookupBytes += m.lookupBytes ?? 0;
         this.stats.lastSelectionMs = m.lodEvaluationMs;
         this.stats.guardRevision = m.guardRevision;
         this.stats.flattenSelectionBytes = m.flattenSelectionBytes ?? 0;
@@ -121,10 +123,13 @@ export default class _SceneGISGaussianPagedRuntime {
     this.selector.postMessage({
       asset: { spec, raw, table, loss, counts, cellRoots },
       residual,
+      allowWholeFile,
       budget: this.budget,
     });
     this.stats = {
       evaluations: 0,
+      lookupGET: 0,
+      lookupBytes: 0,
       collections: 0,
       orders: 0,
       rejected: 0,

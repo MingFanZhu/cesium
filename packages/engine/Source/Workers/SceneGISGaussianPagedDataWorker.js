@@ -1,13 +1,21 @@
 import { readCutBatch } from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedRanges.js";
+import RangeSource from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedRangeSource.js";
 const signal = new AbortController().signal;
 let outstanding = 0;
+let source;
 
 self.onmessage = async ({ data: request }) => {
   const { id } = request;
   const start = performance.now();
   const concurrentFetchCount = ++outstanding;
   try {
-    const batch = await readCutBatch(request, signal);
+    source ??= new RangeSource(
+      request.resource,
+      request.totalBytes,
+      signal,
+      request.allowWholeFile,
+    );
+    const batch = await readCutBatch(request, signal, source);
     self.postMessage(
       {
         type: "cutsReady",

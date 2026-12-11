@@ -4,6 +4,7 @@ import spatial, {
 } from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedSpatial.js";
 import { ByteStore } from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedStores.js";
 import { readDemandRows } from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedRanges.js";
+import RangeSource from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedRangeSource.js";
 import firstSelection from "../SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedFirstSelection.js";
 const {
   Selection,
@@ -16,7 +17,7 @@ const { assetBounds, allocateFirstSelection } = firstSelection;
 const { cellRuns, frustum, build, contains, centerPlanes, intersectsPlanes } =
   spatial;
 let asset,
-  entry,
+  residualSource,
   budget,
   boxes,
   radii,
@@ -28,14 +29,20 @@ let asset,
   projectedBounds,
   history;
 const rows = new ByteStore(16 * 1024 * 1024);
+const signal = new AbortController().signal;
 function setup(m) {
   asset = m.asset;
-  entry = m.residual;
   budget = m.budget;
   const { raw, spec } = asset,
     R = spec.roots,
     H = spec.height,
     f = new Float32Array(raw.buffer);
+  residualSource = new RangeSource(
+    m.residual,
+    R * (H - 1) * spec.residualStride,
+    signal,
+    m.allowWholeFile,
+  );
   boxes = new Float64Array(R * 6);
   radii = new Float64Array(R);
   cost = asset.counts;
@@ -155,13 +162,7 @@ async function loadResiduals(stats, ids, needed) {
     const locations = missing.map((i) => ({ id: ids[i], row: rowForRoot[i] }));
     Object.assign(
       stats,
-      await readDemandRows(
-        entry,
-        spec,
-        locations,
-        residual,
-        new AbortController().signal,
-      ),
+      await readDemandRows(residualSource, spec, locations, residual, signal),
     );
     for (const i of missing) {
       const offset = rowForRoot[i] * stride;

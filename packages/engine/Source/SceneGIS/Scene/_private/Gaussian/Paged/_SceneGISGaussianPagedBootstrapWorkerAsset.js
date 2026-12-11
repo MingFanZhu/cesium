@@ -1,6 +1,10 @@
 import RuntimeError from "../../../../../Core/RuntimeError.js";
 import { validateMacroChunkRigidTransform } from "../../../../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
 import { pagedShWords } from "./_SceneGISGaussianPagedLayout.js";
+import RangeSource, {
+  maximumWholeAssetBytes,
+  rangeRequired,
+} from "./_SceneGISGaussianPagedRangeSource.js";
 
 export function requireFormat(test, message) {
   if (!test) {
@@ -8,22 +12,22 @@ export function requireFormat(test, message) {
   }
 }
 
-// The writer emits tightly packed, independently gzipped blocks in cell order.
-async function readRange(resource, start, end, total, signal) {
-  const response = await fetch(resource.url, {
-    headers: { ...resource.headers, Range: `bytes=${start}-${end - 1}` },
-    signal,
-    cache: "no-store",
-  });
+async function readRange(source, start, end, signal) {
+  const { response, whole, responseBytes } = await source.open(
+    `bytes=${start}-${end - 1}`,
+  );
+  signal.throwIfAborted();
+  if (whole) {
+    return { bytes: whole.subarray(start, end), responseBytes };
+  }
   requireFormat(
-    response.status === 206 &&
-      response.headers.get("Content-Range") ===
-        `bytes ${start}-${end - 1}/${total}`,
+    response.headers.get("Content-Range") ===
+      `bytes ${start}-${end - 1}/${source.total}`,
     "invalid range response",
   );
-  const bytes = await response.arrayBuffer();
+  const bytes = new Uint8Array(await response.arrayBuffer());
   requireFormat(bytes.byteLength === end - start, "short range response");
-  return bytes;
+  return { bytes, responseBytes: bytes.byteLength };
 }
 
 function cellCount(grid) {
@@ -65,7 +69,7 @@ export default async function _SceneGISGaussianPagedBootstrapWorkerAsset(
   });
   requireFormat(response.ok, `entry HTTP ${response.status}`);
   const spec = await response.json();
-  const { roots, height, grid, nodes, shDegree } = spec;
+  const { roots, height, grid, nodes, shDegree, residualStride = 6 } = spec;
   const directional = spec.format === "sg-paged-3";
   requireFormat(
     directional || spec.format === "sg-paged-2",
@@ -89,14 +93,37 @@ export default async function _SceneGISGaussianPagedBootstrapWorkerAsset(
     Number.isSafeInteger(height) &&
       height > 0 &&
       Number.isSafeInteger(nodes) &&
-      nodes >= 0,
+      nodes >= 0 &&
+      (height === 1 ||
+        (Number.isSafeInteger(residualStride) && residualStride > 0)),
     "invalid hierarchy",
   );
+  spec.residualStride = residualStride;
   const cells = cellCount(grid);
+  const directoryLength = cells * 8;
+  const knownLength =
+    directoryLength +
+    nodes * (28 + shWords * 4) +
+    roots * (height - 1) * residualStride;
+  const directorySource = new RangeSource(
+    addresses,
+    directoryLength,
+    signal,
+    Number.isSafeInteger(knownLength) && knownLength <= maximumWholeAssetBytes,
+  );
+  const { bytes: directoryBytes } = await readRange(
+    directorySource,
+    0,
+    directoryLength,
+    signal,
+  );
   const directory = new Uint32Array(
-    await readRange(addresses, 0, cells * 8, cells * 8, signal),
+    directoryBytes.buffer,
+    directoryBytes.byteOffset,
+    cells * 2,
   );
 
+  // The writer emits tightly packed, independently gzipped blocks in cell order.
   const batches = [];
   let end = 0;
   for (let cell = 0; cell < cells; cell++) {
@@ -115,6 +142,13 @@ export default async function _SceneGISGaussianPagedBootstrapWorkerAsset(
     batch.end = end;
     batch.cells.push(cell);
   }
+  const allowWholeFile =
+    Number.isSafeInteger(knownLength) &&
+    knownLength + end <= maximumWholeAssetBytes;
+  requireFormat(allowWholeFile || !directorySource.hasWholeFile, rangeRequired);
+  const blockSource = new RangeSource(blocks, end, signal, allowWholeFile);
+  let rangeRequests = 1;
+  let rangeBytes = directoryLength;
 
   const raw = new Uint32Array(roots * 8),
     table = new Uint32Array(roots * height * 3);
@@ -196,24 +230,25 @@ export default async function _SceneGISGaussianPagedBootstrapWorkerAsset(
   async function readBlocks() {
     while (nextBatch < batches.length) {
       const batch = batches[nextBatch++];
-      const buffer = await readRange(
-        blocks,
+      const { bytes, responseBytes } = await readRange(
+        blockSource,
         batch.start,
         batch.end,
-        end,
         signal,
       );
+      rangeRequests += Number(responseBytes > 0);
+      rangeBytes += responseBytes;
       const decoder = createDecoder(maxMemberBytes);
       try {
         for (const cell of batch.cells) {
           signal.throwIfAborted();
-          const offset = directory[2 * cell] - batch.start,
+          const offset = directory[2 * cell] - batch.start + bytes.byteOffset,
             size = directory[2 * cell + 1] - 4;
           requireFormat(
-            new DataView(buffer, offset, 4).getUint32(0, true) === size,
+            new DataView(bytes.buffer, offset, 4).getUint32(0, true) === size,
             "invalid gzip frame length",
           );
-          assemble(cell, decoder.read(buffer, offset + 4, size));
+          assemble(cell, decoder.read(bytes.buffer, offset + 4, size));
         }
       } finally {
         decoder.close();
@@ -251,8 +286,9 @@ export default async function _SceneGISGaussianPagedBootstrapWorkerAsset(
       cellRoots,
       lo,
       hi,
-      rangeRequests: 1 + batches.length,
-      rangeBytes: directory.byteLength + end,
+      allowWholeFile,
+      rangeRequests,
+      rangeBytes,
     },
     transfer: [
       raw.buffer,

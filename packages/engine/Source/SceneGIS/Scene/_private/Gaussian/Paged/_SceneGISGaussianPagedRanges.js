@@ -1,17 +1,21 @@
+import RangeSource from "./_SceneGISGaussianPagedRangeSource.js";
+
 // Verify each range before exposing its bytes to typed-array consumers.
-export async function fetchBatch(resource, spans, total, signal, accept) {
+export async function fetchBatch(source, spans, signal, accept) {
+  const total = source.total;
   const ranges = spans.map(({ start, end }) => [
     start,
     Math.min(end + 1, total) - 1,
   ]);
   const header = `bytes=${ranges.map(([lo, hi]) => `${lo}-${hi}`).join(",")}`;
-  const response = await fetch(resource.url, {
-    headers: { ...resource.headers, Range: header },
-    cache: "no-store",
-    signal,
-  });
-  if (response.status !== 206) {
-    throw Error(`Expected 206, got ${response.status}`);
+  const { response, whole, responseBytes } = await source.open(header);
+  signal.throwIfAborted();
+  if (whole) {
+    for (let i = 0; i < spans.length; i++) {
+      const [lo, hi] = ranges[i];
+      accept(spans[i], whole, lo, hi - lo + 1);
+    }
+    return { bytes: responseBytes, requests: Number(responseBytes > 0) };
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   signal.throwIfAborted();
@@ -28,7 +32,7 @@ export async function fetchBatch(resource, spans, total, signal, accept) {
       throw Error("Invalid single range");
     }
     accept(spans[0], bytes, 0, bytes.length);
-    return bytes.length;
+    return { bytes: bytes.length, requests: 1 };
   }
   // Decode just the ASCII headers. Advance across binary records using their verified length.
   const decoder = new TextDecoder("ascii"),
@@ -71,7 +75,7 @@ export async function fetchBatch(resource, spans, total, signal, accept) {
   if (decoder.decode(bytes.subarray(cursor)).trim() !== `--${boundary}--`) {
     throw Error("Bad closing boundary");
   }
-  return bytes.length;
+  return { bytes: bytes.length, requests: 1 };
 }
 export function planFresh(ordered, records, stride = 32, cap = 2097152) {
   ordered.sort((a, b) => a.start - b.start);
@@ -136,7 +140,11 @@ export function planFresh(ordered, records, stride = 32, cap = 2097152) {
 
 // Pack only the requested cuts, in actual response part order. The parser
 // may call the writer before checking the tail, but only a complete batch escapes.
-export async function readCutBatch(request, signal) {
+export async function readCutBatch(
+  request,
+  signal,
+  source = new RangeSource(request.resource, request.totalBytes, signal),
+) {
   const shWords = request.shWords ?? 0;
   const stride = 28 + shWords * 4;
   const spans = request.spans.map(({ start, end, actions }, index) => ({
@@ -156,10 +164,9 @@ export async function readCutBatch(request, signal) {
   let part = 0;
   let written = 0;
   let shWritten = points * 8;
-  const responseBytes = await fetchBatch(
-    request.resource,
+  const receipt = await fetchBatch(
+    source,
     spans,
-    request.totalBytes,
     signal,
     (span, bytes, start, length) => {
       words ??= new Uint32Array(points * (8 + shWords));
@@ -189,18 +196,26 @@ export async function readCutBatch(request, signal) {
       }
     },
   );
-  return { packed: words.buffer, order, responseBytes };
+  return {
+    packed: words.buffer,
+    order,
+    responseBytes: receipt.bytes,
+    responseCount: receipt.requests,
+  };
 }
 
 // Root IDs give fixed physical offsets independent of camera and grid cell.
 export async function readDemandRows(
-  resource,
+  source,
   spec,
   locations,
   destination,
   signal,
 ) {
   const rowBytes = (spec.height - 1) * spec.residualStride;
+  if (!rowBytes || !locations.length) {
+    return { lookupGET: 0, lookupBytes: 0 };
+  }
   locations.sort((a, b) => a.id - b.id);
   const spans = [];
   for (let i = 0; i < locations.length; i++) {
@@ -233,14 +248,14 @@ export async function readDemandRows(
     batch.spans.push(span);
   }
   let next = 0,
+    lookupGET = 0,
     bodyBytes = 0;
   async function read() {
     while (next < batches.length) {
       const batch = batches[next++];
-      const bytes = await fetchBatch(
-        resource,
+      const receipt = await fetchBatch(
+        source,
         batch.spans,
-        spec.roots * rowBytes,
         signal,
         (span, bytes, start) => {
           for (let i = span.first; i < span.stop; i++) {
@@ -252,11 +267,12 @@ export async function readDemandRows(
           }
         },
       );
-      bodyBytes += bytes;
+      lookupGET += receipt.requests;
+      bodyBytes += receipt.bytes;
     }
   }
   await Promise.all(Array.from({ length: Math.min(12, batches.length) }, read));
-  return { lookupGET: batches.length, lookupBytes: bodyBytes };
+  return { lookupGET, lookupBytes: bodyBytes };
 }
 
 /** @private */

@@ -295,12 +295,31 @@ function createCoordinator(p) {
   };
 }
 function attachCoordinator(p) {
-  const { spec, raw, table, loss, counts, cellRoots, payload, residual } =
-    p._asset;
+  const {
+    spec,
+    raw,
+    table,
+    loss,
+    counts,
+    cellRoots,
+    payload,
+    residual,
+    allowWholeFile,
+  } = p._asset;
   p._worker.postMessage(
     {
       type: "attach",
-      asset: { spec, raw, table, loss, counts, cellRoots, payload, residual },
+      asset: {
+        spec,
+        raw,
+        table,
+        loss,
+        counts,
+        cellRoots,
+        payload,
+        residual,
+        allowWholeFile,
+      },
       budget: p._budget,
       maximumCacheBytes: p._maximumCacheBytes,
       capacity: p._capacity,

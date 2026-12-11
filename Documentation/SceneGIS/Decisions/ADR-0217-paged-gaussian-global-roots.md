@@ -2,7 +2,9 @@
 
 状态为 accepted。公共入口为 `SceneGISGaussianPagedPrimitive`，接收 `entry.json`。SH0 使用 `sg-paged-2`，SH1 至 SH3 使用 `sg-paged-3`。局部米制坐标通过入口的明文 `localToFixed` 或显式 `modelMatrix` 摆位。两者同时存在时，应用矩阵左乘资产矩阵。
 
-`Tools/GaussianSplatTiler/paged/slice.py` 是独立 Python CLI。离线配对、分区与完整层打包只产生入口、根目录、压缩根块、细节记录和残差五份文件。服务器需支持单段与多段 HTTP Range。浏览器和引擎包均不依赖 Python。
+`Tools/GaussianSplatTiler/paged/slice.py` 是独立 Python CLI。离线配对、分区与完整层打包只产生入口、根目录、压缩根块、细节记录和残差五份文件。浏览器和引擎包均不依赖 Python。
+
+加载器使用单段与多段 HTTP Range。单资产的根目录、压缩根块、细节载荷及残差合计最多 64 MiB（67,108,864 字节）时，也可部署到忽略 Range、返回 HTTP 200 整文件的静态服务。整读按格式计算的解码正文长度逐文件校验，首次需要时发起，当前图元的消费 Worker 复用原字节；根块随启动 Worker 释放。超过上限的资产需由服务器返回 HTTP 206。两种部署方式均支持现有 sg-paged-2 和 sg-paged-3。
 
 图元在主 3D 透视视图的 Gaussian Pass 中绘制。Bootstrap 验证并转移全局根。Coordinator 管理完整层、缓存与槽位，Selection 按当前观察选择层级，Data 读取所需记录，Order 对已注册中心进行稳定排序。主绘制帧发布已接纳的集合；Order 确认后才能复用旧槽位。非活动切片缓存可通过 `maximumCacheBytes` 调整，活动槽位和绘制预算分别受 `maximumResidentSplats` 和 `maximumSelectedSplats` 约束。
 

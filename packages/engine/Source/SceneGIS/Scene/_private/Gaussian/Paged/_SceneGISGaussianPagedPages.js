@@ -119,6 +119,7 @@ export default class _SceneGISGaussianPagedPages {
         id,
         resource: this.asset.payload,
         totalBytes: this.asset.spec.nodes * this.stride,
+        allowWholeFile: this.asset.allowWholeFile,
         ...(this.shWords && { shWords: this.shWords }),
         spans,
       });
@@ -149,7 +150,7 @@ export default class _SceneGISGaussianPagedPages {
         }
       }
     }
-    this.stats.responses++;
+    this.stats.responses += m.responseCount;
     this.stats.responseBytes += m.responseBytes;
     this.stats.arrivals += cuts.length;
     this.stats.lastArrivalMs = performance.now() - req.start;

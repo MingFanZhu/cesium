@@ -227,6 +227,7 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive/Demand and range plannin
       order: Uint16Array.of(0),
       packed: new ArrayBuffer(sizes[2].count * 32),
       responseBytes: sizes[2].count * 28,
+      responseCount: 1,
       elapsed: 0,
     });
     expect(pages.ready.calls.mostRecent().args[0][0].start).toBe(
@@ -654,6 +655,7 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive/Demand and range plannin
       order: Uint16Array.of(0),
       elapsed: 0,
       responseBytes: 112,
+      responseCount: 1,
     });
     expect(rt.missing.size).toBe(0);
     expect(Array.from(rt.cuts.resolve())).toEqual([0, 1]);

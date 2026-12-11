@@ -174,6 +174,7 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive/Revisit", function () {
       packed: target.words.buffer,
       order: Uint16Array.of(0),
       responseBytes: target.count * 28,
+      responseCount: 1,
       elapsed: 0,
     });
     runtime.step();
