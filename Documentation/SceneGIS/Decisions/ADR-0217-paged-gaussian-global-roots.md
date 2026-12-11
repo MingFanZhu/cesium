@@ -6,4 +6,6 @@
 
 图元在主 3D 透视视图的 Gaussian Pass 中绘制。Bootstrap 验证并转移全局根。Coordinator 管理完整层、缓存与槽位，Selection 按当前观察选择层级，Data 读取所需记录，Order 对已注册中心进行稳定排序。主绘制帧发布已接纳的集合；Order 确认后才能复用旧槽位。非活动切片缓存可通过 `maximumCacheBytes` 调整，活动槽位和绘制预算分别受 `maximumResidentSplats` 和 `maximumSelectedSplats` 约束。
 
+单图元默认绘制预算为 300 万个高斯点，应用可在构造时通过 `maximumSelectedSplats` 指定最多 1000 万个点。设备必须能容纳所需的驻留纹理和排序工作集。提高绘制预算时，默认非活动缓存上限仍为 256 MiB。切片格式与绘制预算相互独立，同一份资产可用于各个预算档位。
+
 五个自有 Worker 随 Cesium 的 Worker 构建发布，排序 WASM 和加载模块位于 `Assets/SceneGIS/GaussianPaged/`，随同一版引擎部署。工具目录的 `wasm/build.sh` 使用 Emscripten 3.1.56 重建这两个资源。复用当前剖切、压平、媒体投射与前向颜色接收路径，分页高斯保留采集色与高度雾。上游接入沿用已有 SGP-0008、SGP-0065 等缝隙，本次没有上游文件变更。

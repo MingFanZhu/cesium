@@ -61,6 +61,9 @@ async function handle(m) {
     }
     sourcePtr = wasm._source_ptr();
     cameraPtr = wasm._malloc(38 * 8);
+    if (!cameraPtr) {
+      throw new Error("Paged order heap capacity exceeded");
+    }
     output = new ArrayBuffer(m.draw * 4);
     self.postMessage({
       type: "ready",

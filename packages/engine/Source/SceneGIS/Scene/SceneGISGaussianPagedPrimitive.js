@@ -18,7 +18,10 @@ import PagedRender from "./_private/Gaussian/Paged/_SceneGISGaussianPagedRender.
 import PagedRenderBridge from "./_private/Gaussian/Paged/_SceneGISGaussianPagedRenderBridge.js";
 import SceneGISModelFlatten from "./SceneGISModelFlatten.js";
 
-const defaultDrawBudget = 3000000;
+const defaultDrawBudget = 3_000_000;
+const maximumDrawBudget = 10_000_000;
+// Physical slot IDs are carried as Float32 instance attributes.
+const maximumSlotCapacity = 2 ** 24;
 const defaultCacheBytes = 256 * 1024 * 1024;
 
 function effectivePlacement(p, result) {
@@ -360,8 +363,10 @@ function advance(p, frame) {
   if (!p._gpu) {
     if (!p._capacity) {
       // Permanent roots, one draw budget and one half-budget staging allowance.
-      p._capacity =
-        Math.ceil((n + p._budget + Math.ceil(p._budget / 2)) / 1024) * 1024;
+      p._capacity = Math.min(
+        maximumSlotCapacity,
+        Math.ceil((n + p._budget + Math.ceil(p._budget / 2)) / 1024) * 1024,
+      );
       p._stats.poolCapacity = p._capacity;
     }
     if (n > p._capacity) {
@@ -504,9 +509,9 @@ function advance(p, frame) {
  * @param {boolean} [options.show=true] 是否显示。
  * @param {Color} [options.color=Color.WHITE] 采集色和透明度的乘子。构造时复制此值。
  * @param {number} [options.falloff=1] 正有限的径向透明度衰减倍率。小于 1 保留更多边缘，大于 1 抑制边缘。
- * @param {number} [options.maximumSelectedSplats=3000000] 最大绘制实例数。
- * @param {number} [options.maximumResidentSplats] GPU 属性容量，默认采用根数加 1.5 倍绘制预算，向上对齐至纹理行。
- * @param {number} [options.maximumCacheBytes] 非活动切片共用的 CPU 缓存上限，单位为字节。默认 300 万绘制点时为 256 MiB，较小绘制预算按比例向下取整。接受非负安全整数，0 表示不保留非活动切片。
+ * @param {number} [options.maximumSelectedSplats=3000000] 最大绘制实例数，接受 1 至 10,000,000 的整数。绘制与驻留容量须能容纳资产的全部根实例。
+ * @param {number} [options.maximumResidentSplats] GPU 属性容量，上限为 2^24，默认采用根数加 1.5 倍绘制预算，向上对齐至纹理行并受该上限约束。实际可用容量还取决于设备的纹理尺寸和显存。
+ * @param {number} [options.maximumCacheBytes] 非活动切片共用的 CPU 缓存上限，单位为字节。绘制预算至少 300 万点时默认 256 MiB，较小预算按比例向下取整。接受非负安全整数，0 表示不保留非活动切片。
  * @param {ClippingPlaneCollection} [options.clippingPlanes] 相对资产实际米制模型坐标的剖切平面集合，生命周期由图元管理。
  * @param {ClippingPolygonCollection} [options.clippingPolygons] 世界坐标的剖切多边形集合。平面 World 使用绝对米制 XY，球面 World 使用 ECEF，生命周期由图元管理。
  * @param {SceneGISModelFlatten} [options.customShader] 调用方拥有的多边形压平配置，随已接纳的高斯排序生效。
@@ -538,16 +543,19 @@ function SceneGISGaussianPagedPrimitive(options = {}) {
   if (
     !Number.isSafeInteger(budget) ||
     budget < 1 ||
-    budget > defaultDrawBudget ||
+    budget > maximumDrawBudget ||
     !Number.isSafeInteger(capacity) ||
     capacity < 1 ||
-    capacity > 16777216
+    capacity > maximumSlotCapacity
   ) {
     throw new DeveloperError("Invalid paged draw or physical slot budget");
   }
   const cacheBytes =
     options.maximumCacheBytes === undefined
-      ? Math.floor((defaultCacheBytes * budget) / defaultDrawBudget)
+      ? Math.floor(
+          (defaultCacheBytes * Math.min(budget, defaultDrawBudget)) /
+            defaultDrawBudget,
+        )
       : options.maximumCacheBytes;
   validateCacheBytes(cacheBytes);
   this._budget = budget;

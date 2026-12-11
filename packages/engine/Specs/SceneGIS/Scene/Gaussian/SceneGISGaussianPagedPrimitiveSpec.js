@@ -11,6 +11,7 @@ import {
   Resource,
   RuntimeError,
   SceneGISGaussianPagedPrimitive,
+  _SceneGISGaussianPagedRender as PagedRender,
   buildModuleUrl,
 } from "../../../../index.js";
 describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
@@ -38,6 +39,8 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
     for (const [maximumSelectedSplats, maximumCacheBytes, expected] of [
       [undefined, undefined, 268435456],
       [1000000, undefined, 89478485],
+      [6_000_000, undefined, 268435456],
+      [10_000_000, undefined, 268435456],
       [1, undefined, 89],
       [1, 0, 0],
       [1, Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
@@ -331,7 +334,7 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
       () =>
         new SceneGISGaussianPagedPrimitive({
           ...o,
-          maximumSelectedSplats: 3000001,
+          maximumSelectedSplats: 10_000_001,
         }),
     ).toThrowDeveloperError();
   });
@@ -344,6 +347,21 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
     expect(p.statistics.poolCapacity).toBe(2048);
     expect(p.statistics.activeCount).toBe(0);
     p.destroy();
+    expect(
+      () =>
+        new SceneGISGaussianPagedPrimitive({
+          ...options(),
+          maximumSelectedSplats: 10_000_000,
+          maximumResidentSplats: 2 ** 24 + 1,
+        }),
+    ).toThrowDeveloperError();
+  });
+  it("reports a device texture limit before allocating the large pool", function () {
+    const gl = { MAX_TEXTURE_SIZE: 3379, getParameter: () => 8192 };
+    const frame = { context: { _gl: gl, webgl2: true } };
+    expect(
+      () => new PagedRender(undefined, frame, 2 ** 24, 10_000_000, 0),
+    ).toThrowError(RuntimeError, /2048 x 16384.*device limit 8192/);
   });
   it("preserves the active layout when only a subset fits in the candidate pool", function () {
     const ranges = new Allocator(2, 6);
@@ -413,7 +431,7 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
     }
     try {
       expect(await receive()).toEqual({ type: "coordinatorReady" });
-      await send({
+      const orderReady = await send({
         type: "init",
         orderUrl: buildModuleUrl("Workers/SceneGISGaussianPagedOrderWorker.js"),
         capacity: 8,
@@ -424,6 +442,7 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
           "Assets/SceneGIS/GaussianPaged/persistent-scalar.wasm",
         ),
       });
+      expect(orderReady.heap).toBe(192 * 1024 * 1024);
       const job = {
         type: "sort",
         base: 0,
@@ -449,6 +468,59 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive", function () {
       expect(accepted.version).toBe(1);
     } finally {
       worker.postMessage({ type: "dispose" });
+    }
+  });
+
+  it("grows the order heap and sorts and acknowledges the largest legal physical slot", async function () {
+    const worker = new Worker(
+      buildModuleUrl("Workers/SceneGISGaussianPagedOrderWorker.js"),
+      { type: "module" },
+    );
+    function send(message, transfer = []) {
+      return new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) =>
+          data.type === "error"
+            ? reject(new Error(data.message))
+            : resolve(data);
+        worker.onerror = (event) => reject(new Error(event.message));
+        worker.postMessage(message, transfer);
+      });
+    }
+    const capacity = 2 ** 24;
+    try {
+      const ready = await send({
+        type: "init",
+        capacity,
+        draw: 2,
+        roots: 1,
+        rootIdBase: 1,
+        wasmUrl: buildModuleUrl(
+          "Assets/SceneGIS/GaussianPaged/persistent-scalar.wasm",
+        ),
+      });
+      expect(ready.heap).toBeGreaterThan(256 * 1024 * 1024);
+      expect(ready.heap).toBeLessThan(260 * 1024 * 1024);
+      const candidate = await send({
+        type: "sort",
+        id: 1,
+        base: 0,
+        target: 1,
+        count: 2,
+        collection: true,
+        roots: 1,
+        centers: Float32Array.of(0, 0, 0, 1, 0, 0, 2, 0, 0),
+        sources: Uint32Array.of(0, 0, 1),
+        edits: Uint32Array.of(0, capacity - 2, 2, 2, 1),
+        camera: [0, 0, 0, 1, 0, 0],
+      });
+      expect(Array.from(candidate.ids)).toEqual([capacity - 1, capacity - 2]);
+      const accepted = await send(
+        { type: "ack", id: 1, accept: true, buffer: candidate.ids.buffer },
+        [candidate.ids.buffer],
+      );
+      expect(accepted).toEqual({ type: "ack", id: 1, version: 1 });
+    } finally {
+      worker.terminate();
     }
   });
 });
