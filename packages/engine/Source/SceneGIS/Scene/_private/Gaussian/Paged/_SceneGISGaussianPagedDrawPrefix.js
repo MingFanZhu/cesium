@@ -33,7 +33,7 @@ function symmetricPerspective(projection) {
  * system. The input projection is the actual draw's (overlapping) frustum.
  * @private
  */
-export default function pagedDrawPrefix(count, groups, uniformState, render) {
+function rangeEnd(count, groups, uniformState, render, step, range) {
   const projection = uniformState.projection;
   const { x: near, y: far } = uniformState.currentFrustum;
   const px = Math.fround(projection[0]);
@@ -118,11 +118,66 @@ export default function pagedDrawPrefix(count, groups, uniformState, render) {
       depthMargin -
       (render._depthAllowance ?? 0),
   );
-  const { keys, stride } = groups;
-  for (let group = 0; group < keys.length; group++) {
-    if (keys[group] < lower) {
-      return group * stride;
+  let upper = Infinity;
+  if (
+    range &&
+    !render.geometry?.flatten &&
+    render._depthAllowance === undefined
+  ) {
+    // Relax clip.z < clip.w for the two Float32 operations in a * z - b.
+    const coefficient = a * (1 - epsilon) - 1;
+    if (coefficient > 0) {
+      const farBound = Math.max(far, ((1 + epsilon) * b) / coefficient);
+      if (Number.isFinite(farBound)) {
+        const upperSlope =
+          -eyeDirection.z + cx * hx + cy * hy + error * Math.max(1, hx, hy);
+        const bound = depthKey(
+          offset + upperSlope * farBound + error * translation + depthMargin,
+        );
+        if (Number.isFinite(bound)) {
+          upper = bound;
+        }
+      }
     }
   }
-  return count;
+  const { keys, stride } = groups;
+  let end = count;
+  let skip = 0;
+  for (let group = 0; group < keys.length; group++) {
+    const key = keys[group];
+    if (key < lower) {
+      end = group * stride;
+      break;
+    }
+    // The successor's head bounds all instances of the preceding group.
+    // Equality cannot discard that group, and the last group has no successor.
+    if (key > upper) {
+      skip = group * stride;
+    }
+  }
+  if (skip > 0) {
+    const start = Math.floor(skip / step) * step;
+    if (start < end) {
+      range.start = start;
+    }
+  }
+  return end;
+}
+
+/** @private */
+export default function pagedDrawPrefix(count, groups, uniformState, render) {
+  return rangeEnd(count, groups, uniformState, render);
+}
+
+/** @private */
+export function pagedDrawRange(
+  count,
+  groups,
+  uniformState,
+  render,
+  step,
+  range,
+) {
+  range.start = 0;
+  range.end = rangeEnd(count, groups, uniformState, render, step, range);
 }

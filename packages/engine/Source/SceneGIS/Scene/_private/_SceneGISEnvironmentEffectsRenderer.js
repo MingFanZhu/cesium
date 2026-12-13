@@ -3675,7 +3675,7 @@ function getPagedColorReceiver(command) {
   }
 }
 
-function canUsePagedColorPrefix(renderer, command) {
+function canUsePagedColorRange(renderer, command) {
   const scene = renderer._scene;
   const context = scene.context;
   const passState = renderer._forwardPassState;
@@ -3697,7 +3697,7 @@ function canUsePagedColorPrefix(renderer, command) {
 }
 
 // SGP-0008 executes the returned command. Cesium treats zero instances as a
-// non-instanced draw, so an empty paged prefix must bypass Context.draw.
+// non-instanced draw, so an empty paged range must bypass Context.draw.
 class EmptyPagedForwardCommand extends DrawCommand {
   execute() {}
 }
@@ -4106,19 +4106,23 @@ SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
     );
     cached.uniforms = { ...this._forwardUniforms, ...command.uniformMap };
   }
-  const count =
-    pagedReceiver && canUsePagedColorPrefix(this, command)
-      ? pagedReceiver.colorInstanceCount(
+  const range =
+    pagedReceiver && canUsePagedColorRange(this, command)
+      ? pagedReceiver.colorInstanceRange(
           command.instanceCount,
           this._scene.context.uniformState,
         )
-      : command.instanceCount;
+      : undefined;
+  const count = range ? range.end - range.start : command.instanceCount;
   const result =
     pagedReceiver && count === 0
       ? (cached.emptyPagedCommand ??= new EmptyPagedForwardCommand())
       : cached.command;
   const derived = DrawCommand.shallowClone(command, result);
   derived.instanceCount = count;
+  if (range) {
+    derived.vertexArray = range.vertexArray;
+  }
   derived.shaderProgram = cached.program;
   derived.uniformMap = cached.uniforms;
   return derived;

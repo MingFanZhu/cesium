@@ -29,11 +29,34 @@ import fs from "../../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianPagedFS
 import GaussianClipping from "../_SceneGISGaussianClipping.js";
 import GaussianVideo from "../_SceneGISGaussianVideo.js";
 import { updateGaussianSourceRenderTransform } from "../_SceneGISGaussianViewObservation.js";
-import pagedDrawPrefix from "./_SceneGISGaussianPagedDrawPrefix.js";
+import { pagedDrawRange } from "./_SceneGISGaussianPagedDrawPrefix.js";
 import { pagedShWords } from "./_SceneGISGaussianPagedLayout.js";
 
 // All distinguishable non-center weights are already suppressed at this gain.
 const maximumFloat32 = 3.4028234663852886e38;
+const colorRangeSteps = 64;
+
+function createVertexArray(render, start) {
+  return new VertexArray({
+    context: render.context,
+    attributes: [
+      {
+        index: 0,
+        vertexBuffer: render.corners,
+        componentsPerAttribute: 1,
+        componentDatatype: ComponentDatatype.FLOAT,
+      },
+      {
+        index: 1,
+        vertexBuffer: render.indices,
+        componentsPerAttribute: 1,
+        componentDatatype: ComponentDatatype.FLOAT,
+        instanceDivisor: 1,
+        offsetInBytes: start * Float32Array.BYTES_PER_ELEMENT,
+      },
+    ],
+  });
+}
 
 export function acquirePagedColorProgram(context, degree) {
   return ShaderProgram.fromCache({
@@ -157,6 +180,8 @@ export default class _SceneGISGaussianPagedRender {
     this.eye = new Cartesian3();
     this.rotation = new Quaternion();
     this.axes = new Matrix3();
+    this._colorRangeStep = Math.ceil(budget / colorRangeSteps);
+    this._colorRange = { start: 0, end: 0, vertexArray: undefined };
     try {
       this.texture = new Texture({
         context,
@@ -188,24 +213,10 @@ export default class _SceneGISGaussianPagedRender {
         typedArray: new Float32Array([0, 1, 2, 3]),
         usage: BufferUsage.STATIC_DRAW,
       });
-      this.va = new VertexArray({
-        context,
-        attributes: [
-          {
-            index: 0,
-            vertexBuffer: this.corners,
-            componentsPerAttribute: 1,
-            componentDatatype: ComponentDatatype.FLOAT,
-          },
-          {
-            index: 1,
-            vertexBuffer: this.indices,
-            componentsPerAttribute: 1,
-            componentDatatype: ComponentDatatype.FLOAT,
-            instanceDivisor: 1,
-          },
-        ],
-      });
+      // All color VAOs reference the same two buffers. The render owns them.
+      this.indices.vertexArrayDestroyable = false;
+      this.corners.vertexArrayDestroyable = false;
+      this.va = createVertexArray(this, 0);
       this.program = acquirePagedColorProgram(context, degree);
       this.command = new DrawCommand({
         owner,
@@ -455,26 +466,42 @@ export default class _SceneGISGaussianPagedRender {
     this._orderGroups = groups;
     this._orderTransform = transform;
   }
-  colorInstanceCount(count, uniformState) {
+  colorInstanceRange(count, uniformState) {
+    const range = this._colorRange;
+    const step = this._colorRangeStep;
     if (
-      !this._orderGroups ||
-      this._orderTransform !== this.command.owner._transformRevision ||
-      this.command.instanceCount !== count
+      this._orderGroups &&
+      this._orderTransform === this.command.owner._transformRevision &&
+      this.command.instanceCount === count
     ) {
-      return count;
+      pagedDrawRange(count, this._orderGroups, uniformState, this, step, range);
+    } else {
+      range.start = 0;
+      range.end = count;
     }
-    return pagedDrawPrefix(count, this._orderGroups, uniformState, this);
+    range.vertexArray = this.va;
+    if (range.start > 0) {
+      const arrays = (this._colorRangeArrays ??= new Array(colorRangeSteps));
+      const index = range.start / step;
+      range.vertexArray = arrays[index] ??= createVertexArray(
+        this,
+        range.start,
+      );
+    }
+    return range;
   }
   destroy() {
     if (this.context.isDestroyed() || this.context._gl.isContextLost()) {
       return;
     }
-    if (this.va) {
-      this.va.destroy();
-    } else {
-      this.indices?.destroy();
-      this.corners?.destroy();
+    if (this._colorRangeArrays) {
+      for (const array of this._colorRangeArrays) {
+        array?.destroy();
+      }
     }
+    this.va?.destroy();
+    this.indices?.destroy();
+    this.corners?.destroy();
     this.texture?.destroy();
     this.shTexture?.destroy();
     this._flattenTexture?.destroy();
