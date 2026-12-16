@@ -1,8 +1,11 @@
 import BoundingSphere from "../../../Core/BoundingSphere.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
+import Cartesian4 from "../../../Core/Cartesian4.js";
 import ComponentDatatype from "../../../Core/ComponentDatatype.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
+import Geometry from "../../../Core/Geometry.js";
+import Heap from "../../../Core/Heap.js";
 import GeometryAttribute from "../../../Core/GeometryAttribute.js";
 import Matrix4 from "../../../Core/Matrix4.js";
 import Occluder from "../../../Core/Occluder.js";
@@ -28,7 +31,7 @@ const eastScratch = new Cartesian3();
 const localScratch = new Cartesian3();
 const pixelScratch = new Cartesian2();
 
-function makeNode(mesh, x, y, size, polygons, shores, parent) {
+function makeNode(mesh, x, y, size, polygons, shores, parent, quadrant) {
   let min = Infinity,
     max = -Infinity;
   for (const polygon of polygons) {
@@ -58,6 +61,13 @@ function makeNode(mesh, x, y, size, polygons, shores, parent) {
     polygons,
     shores,
     parent,
+    path: parent ? parent.path + quadrant : "",
+    // Work in integer multiples of the finest spacing, even for fractional meters.
+    column: parent ? parent.column + (quadrant % 2) * (size / mesh.spacing) : 0,
+    row: parent
+      ? parent.row + Math.floor(quadrant / 2) * (size / mesh.spacing)
+      : 0,
+    span: size / mesh.spacing,
     bounds: sphere,
     drawBounds: BoundingSphere.clone(sphere),
     minHeight: min,
@@ -99,7 +109,7 @@ function split(mesh, node) {
         Math.max(a.y, b.y) >= y - 4 &&
         Math.min(a.y, b.y) <= y + size + 4,
     );
-    node.children.push(makeNode(mesh, x, y, size, polygons, shores, node));
+    node.children.push(makeNode(mesh, x, y, size, polygons, shores, node, j));
   }
   return node.children;
 }
@@ -123,6 +133,7 @@ function SceneGISEllipsoidWaterMesh(
   this.spacing = spacing;
   this.nodes = new Set();
   this.selected = [];
+  this.grids = new Map();
   this.statistics = {
     visitedTiles: 0,
     selectedTiles: 0,
@@ -234,100 +245,159 @@ SceneGISEllipsoidWaterMesh.prototype.select = function (
     }
     this.occluder.cameraPosition = frame.camera.positionWC;
   }
-  const leaves = [this.root];
-  let visited = 1,
-    budgetLimited = false;
-  this.root.priority = nodePriority(
-    this,
-    this.root,
-    frame,
-    displacement,
-    error,
-  );
-  // Refine the largest projected error first, so budget is spent on the visible near field.
-  for (;;) {
-    let index = -1,
-      priority = 1;
-    for (let i = 0; i < leaves.length; ++i) {
-      if (leaves[i].priority > priority) {
-        index = i;
-        priority = leaves[i].priority;
-      }
-    }
-    if (index < 0) {
-      break;
-    }
-    if (leaves.length + 3 > tileLimit) {
-      budgetLimited = true;
-      break;
-    }
-    const node = leaves[index];
-    const children = split(this, node);
-    for (const child of children) {
-      child.priority = nodePriority(this, child, frame, displacement, error);
-      ++visited;
-    }
-    leaves.splice(index, 1, ...children);
-  }
-  this.selected = leaves.filter((node) => node.priority > 0);
-  // Keep dyadic grid origins relative to the root in the common clipping generator.
-  for (const node of this.selected) {
-    node.edgeCoordinates = Array.from({ length: 4 }, () => new Set());
-    node.lastUsed = frame.frameNumber;
-    for (let p = node.parent; p; p = p.parent) {
-      p.lastUsed = frame.frameNumber;
-    }
-  }
-  // Compare intervals, not only tile centers: a coarse edge can touch several fine tiles.
-  const join = (a, sideA, b, sideB, axis) => {
-    const origin = axis === 0 ? this.root.x : this.root.y;
-    const av = axis === 0 ? a.x : a.y,
-      bv = axis === 0 ? b.x : b.y;
-    const lo = Math.max(av, bv) - origin,
-      hi = Math.min(av + a.size, bv + b.size) - origin;
-    const step = Math.min(a.size, b.size) / cells;
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-      a.edgeCoordinates[sideA].add(v);
-      b.edgeCoordinates[sideB].add(v);
+  // The path breaks ties in the original depth-first leaf order.
+  const queue = new Heap({
+    comparator: (a, b) => b.priority - a.priority || (a.path < b.path ? -1 : 1),
+  });
+  let visited = 0,
+    leaves = 1;
+  const consider = (node) => {
+    ++visited;
+    node.refined = false;
+    node.priority = nodePriority(this, node, frame, displacement, error);
+    if (node.priority > 1) {
+      queue.insert(node);
     }
   };
-  for (let i = 0; i < this.selected.length; ++i) {
-    const a = this.selected[i];
-    for (let j = i + 1; j < this.selected.length; ++j) {
-      const b = this.selected[j];
-      const yOverlap =
-        Math.min(a.y + a.size, b.y + b.size) > Math.max(a.y, b.y);
-      const xOverlap =
-        Math.min(a.x + a.size, b.x + b.size) > Math.max(a.x, b.x);
-      if (yOverlap && Math.abs(a.x + a.size - b.x) < 1e-7) {
-        join(a, 1, b, 0, 1);
-      }
-      if (yOverlap && Math.abs(b.x + b.size - a.x) < 1e-7) {
-        join(a, 0, b, 1, 1);
-      }
-      if (xOverlap && Math.abs(a.y + a.size - b.y) < 1e-7) {
-        join(a, 3, b, 2, 0);
-      }
-      if (xOverlap && Math.abs(b.y + b.size - a.y) < 1e-7) {
-        join(a, 2, b, 3, 0);
-      }
+  consider(this.root);
+  while (queue.length && leaves + 3 <= tileLimit) {
+    const node = queue.pop();
+    node.refined = true;
+    const children = split(this, node);
+    leaves += children.length - 1;
+    for (const child of children) {
+      consider(child);
     }
   }
-  for (const node of this.selected) {
-    node.edgeCoordinates = node.edgeCoordinates.map((set) =>
-      [...set].sort((a, b) => a - b),
-    );
+  const selected = [];
+  function collect(node) {
+    if (node.priority === 0) {
+      return;
+    }
+    node.lastUsed = frame.frameNumber;
+    if (node.refined) {
+      for (const child of node.children) {
+        collect(child);
+      }
+    } else {
+      selected.push(node);
+    }
+  }
+  collect(this.root);
+  if (
+    selected.length !== this.selected.length ||
+    selected.some((node, i) => node !== this.selected[i])
+  ) {
+    this.selected = selected;
+    for (const node of selected) {
+      node.edgeCoordinates = [[], [], [], []];
+    }
+    stitch(selected, "column", "row", 0, this.spacing);
+    stitch(selected, "row", "column", 2, this.spacing);
+    for (const node of selected) {
+      node.key = node.edgeCoordinates.map((edge) => edge.join(",")).join(";");
+    }
   }
   this.statistics.visitedTiles = visited;
-  this.statistics.selectedTiles = this.selected.length;
-  this.statistics.budgetLimited = budgetLimited;
+  this.statistics.selectedTiles = selected.length;
+  this.statistics.budgetLimited = queue.length > 0;
   return this.selected;
 };
 
-SceneGISEllipsoidWaterMesh.prototype.createGeometry = function (node) {
-  // Translate the chart so all dyadic grid lines are exact multiples of the spacing.
-  const ox = this.root.x,
-    oy = this.root.y;
+// Merge opposite sides in grid order. Only a coarse side needs extra vertices.
+// A same-level neighbor entering or leaving the frustum never changes topology.
+function stitch(nodes, axis, along, side, spacing) {
+  const lower = nodes
+    .slice()
+    .sort((a, b) => a[axis] - b[axis] || a[along] - b[along]);
+  const upper = nodes
+    .slice()
+    .sort(
+      (a, b) => a[axis] + a.span - (b[axis] + b.span) || a[along] - b[along],
+    );
+  let i = 0,
+    j = 0;
+  while (i < lower.length && j < upper.length) {
+    const a = lower[i],
+      b = upper[j];
+    const delta = a[axis] - (b[axis] + b.span);
+    const endA = a[along] + a.span,
+      endB = b[along] + b.span;
+    if (delta === 0 && a.span !== b.span) {
+      const edge =
+        a.span > b.span ? a.edgeCoordinates[side] : b.edgeCoordinates[side + 1];
+      const fine = Math.min(a.span, b.span) / cells;
+      const coarse = Math.max(a.span, b.span) / cells;
+      const end = Math.min(endA, endB);
+      for (let p = Math.max(a[along], b[along]); p <= end; p += fine) {
+        if (p % coarse !== 0 && p * spacing !== edge[edge.length - 1]) {
+          edge.push(p * spacing);
+        }
+      }
+    }
+    if (delta < 0 || (delta === 0 && endA <= endB)) {
+      ++i;
+    }
+    if (delta > 0 || (delta === 0 && endB <= endA)) {
+      ++j;
+    }
+  }
+}
+
+// Full, constant-height interior tiles share the clipper's original triangulation.
+// Preserve the polygon's starting corner because it determines cell diagonals.
+function regularGrid(mesh, node) {
+  if (
+    mesh.river ||
+    node.shores.length ||
+    node.minHeight !== node.maxHeight ||
+    node.polygons.length !== 1 ||
+    node.polygons[0].length !== 4 ||
+    node.key !== ";;;"
+  ) {
+    return;
+  }
+  const polygon = node.polygons[0];
+  let corners = 0;
+  for (const [x, y] of polygon) {
+    const right = x === node.x + node.size;
+    const top = y === node.y + node.size;
+    if ((!right && x !== node.x) || (!top && y !== node.y)) {
+      return;
+    }
+    corners |= 1 << (Number(right) + 2 * Number(top));
+  }
+  if (corners !== 15) {
+    return;
+  }
+  const key =
+    Number(polygon[0][0] !== node.x) + 2 * Number(polygon[0][1] !== node.y);
+  let grid = mesh.grids.get(key);
+  if (!grid) {
+    grid = WaterMesh.prototype.createGeometry.call(
+      { spacing: 1, size: cells, doublePrecision: true },
+      {
+        x: 0,
+        y: 0,
+        shores: [],
+        bounds: node.bounds,
+        polygons: [
+          polygon.map(([x, y]) => [
+            x === node.x ? 0 : cells,
+            y === node.y ? 0 : cells,
+          ]),
+        ],
+      },
+      0,
+    );
+    mesh.grids.set(key, grid);
+  }
+  return grid;
+}
+
+function clippedGrid(mesh, node) {
+  const ox = mesh.root.x,
+    oy = mesh.root.y;
   const tile = {
     x: node.x - ox,
     y: node.y - oy,
@@ -341,16 +411,29 @@ SceneGISEllipsoidWaterMesh.prototype.createGeometry = function (node) {
       new Cartesian3(b.x - ox, b.y - oy),
     ]),
   };
-  const geometry = WaterMesh.prototype.createGeometry.call(
+  return WaterMesh.prototype.createGeometry.call(
     {
       spacing: node.size / cells,
       size: node.size,
       doublePrecision: true,
-      river: this.river,
+      river: mesh.river,
     },
     tile,
     0,
   );
+}
+
+SceneGISEllipsoidWaterMesh.prototype.createGeometry = function (node) {
+  const grid = regularGrid(this, node);
+  const geometry = grid
+    ? new Geometry({
+        attributes: { ...grid.attributes },
+        indices: grid.indices,
+      })
+    : clippedGrid(this, node);
+  const scale = grid ? node.size / cells : 1;
+  const ox = grid ? node.x : this.root.x,
+    oy = grid ? node.y : this.root.y;
   const source = geometry.attributes.position.values,
     count = source.length / 3;
   const positions = new Float32Array(source.length),
@@ -371,9 +454,14 @@ SceneGISEllipsoidWaterMesh.prototype.createGeometry = function (node) {
     new Matrix4(),
   );
   for (let i = 0; i < count; ++i) {
-    const x = source[i * 3] + ox,
-      y = source[i * 3 + 1] + oy;
-    this.position(x, y, source[i * 3 + 2], pointScratch);
+    const x = source[i * 3] * scale + ox,
+      y = source[i * 3 + 1] * scale + oy;
+    this.position(
+      x,
+      y,
+      grid ? node.minHeight : source[i * 3 + 2],
+      pointScratch,
+    );
     Matrix4.multiplyByPoint(node.inverse, pointScratch, localScratch);
     Cartesian3.pack(localScratch, positions, i * 3);
     const n = this.chart.normal(x, y, normalScratch);
@@ -416,15 +504,76 @@ const attributeLocations = {
 };
 SceneGISEllipsoidWaterMesh.attributeLocations = attributeLocations;
 
+// Camera objects, frusta and planes are mutated in place. Snapshot their values.
+function sameView(view, frame, displacement, surface) {
+  const planes = frame.cullingVolume.planes;
+  const { drawingBufferWidth: width, drawingBufferHeight: height } =
+    frame.context;
+  const pixel = frame.camera.frustum.getPixelDimensions(
+    width,
+    height,
+    1,
+    1,
+    pixelScratch,
+  );
+  return (
+    view &&
+    view.program === surface._command.shaderProgram &&
+    view.displacement === displacement &&
+    view.error === surface.maximumScreenSpaceError &&
+    view.limit === surface.maximumTileCount &&
+    view.width === width &&
+    view.height === height &&
+    Cartesian2.equals(pixel, view.pixel) &&
+    Cartesian3.equals(frame.camera.positionWC, view.camera) &&
+    view.planes.length === planes.length &&
+    planes.every((p, i) => Cartesian4.equals(p, view.planes[i]))
+  );
+}
+
+function saveView(mesh, frame, displacement, surface) {
+  const view = (mesh.view ??= { planes: [] });
+  view.program = surface._command.shaderProgram;
+  view.displacement = displacement;
+  view.error = surface.maximumScreenSpaceError;
+  view.limit = surface.maximumTileCount;
+  view.width = frame.context.drawingBufferWidth;
+  view.height = frame.context.drawingBufferHeight;
+  view.pixel = frame.camera.frustum.getPixelDimensions(
+    view.width,
+    view.height,
+    1,
+    1,
+    view.pixel ?? new Cartesian2(),
+  );
+  view.camera = Cartesian3.clone(frame.camera.positionWC, view.camera);
+  const planes = frame.cullingVolume.planes;
+  view.planes.length = planes.length;
+  for (let i = 0; i < planes.length; ++i) {
+    view.planes[i] = Cartesian4.clone(planes[i], view.planes[i]);
+  }
+}
+
 SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
   if (!frame.passes.render) {
     frame.commandList.push(...(surface._commands ?? []));
     return;
   }
+  const displacement =
+    (surface.windWaves?._maximumDisplacement ?? 0) +
+    (surface._river?.currentRippleAmplitude ?? 0);
+  if (sameView(this.view, frame, displacement, surface)) {
+    this.statistics.geometryBuilds = 0;
+    this.statistics.visitedTiles = 0;
+    frame.commandList.push(...surface._commands);
+    return;
+  }
+  if (this.view) {
+    this.view.program = undefined;
+  }
   const selected = this.select(
     frame,
-    (surface.windWaves?._maximumDisplacement ?? 0) +
-      (surface._river?.currentRippleAmplitude ?? 0),
+    displacement,
     surface.maximumScreenSpaceError,
     surface.maximumTileCount,
   );
@@ -434,7 +583,7 @@ SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
     builds = 0;
   const base = surface._command;
   for (const node of selected) {
-    const key = node.edgeCoordinates.map((edge) => edge.join(",")).join(";");
+    const key = node.key;
     let entry = node.cache.find((e) => e.key === key);
     if (!entry) {
       const geometry = this.createGeometry(node);
@@ -472,13 +621,14 @@ SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
       pickId: "u_pickColor",
     });
     const command = node.command;
-    command.uniformMap ??= {
-      ...base.uniformMap,
-      u_waterOffset: () => node.offset,
-      u_waterFoamOffset: () => node.foamOffset,
-      u_riverOffset: () => node.riverOffset,
-    };
-    Object.assign(command.uniformMap, base.uniformMap);
+    if (command.shaderProgram !== base.shaderProgram) {
+      command.uniformMap = {
+        ...base.uniformMap,
+        u_waterOffset: () => node.offset,
+        u_waterFoamOffset: () => node.foamOffset,
+        u_riverOffset: () => node.riverOffset,
+      };
+    }
     command.vertexArray = entry.vertexArray;
     command.modelMatrix = node.modelMatrix;
     command.boundingVolume = node.drawBounds;
@@ -491,6 +641,7 @@ SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
   this.trim(frame.frameNumber, surface.maximumTileCount);
   this.statistics.triangles = triangles;
   this.statistics.geometryBuilds = builds;
+  saveView(this, frame, displacement, surface);
 };
 
 function disposeNode(mesh, node) {
@@ -529,25 +680,27 @@ SceneGISEllipsoidWaterMesh.prototype.trim = function (frameNumber, tileLimit) {
     inactiveBytes -= entry.bytes;
   }
   // Retain the current traversal and bound old CPU branches after touring the region.
-  const candidates = [...this.nodes].filter(
-    (n) => n.children && n.lastUsed !== frameNumber,
-  );
-  candidates.sort((a, b) => a.lastUsed - b.lastUsed);
-  for (const node of candidates) {
-    if (this.nodes.size <= tileLimit * 8) {
-      break;
+  if (this.nodes.size > tileLimit * 8) {
+    const candidates = [...this.nodes].filter(
+      (n) => n.children && n.lastUsed !== frameNumber,
+    );
+    candidates.sort((a, b) => a.lastUsed - b.lastUsed);
+    for (const node of candidates) {
+      if (this.nodes.size <= tileLimit * 8) {
+        break;
+      }
+      // Keep the parent coverage and release a complete inactive child set.
+      for (const child of node.children ?? []) {
+        disposeNode(this, child);
+      }
+      node.children = undefined;
     }
-    // Keep the parent coverage and release a complete inactive child set.
-    for (const child of node.children ?? []) {
-      disposeNode(this, child);
-    }
-    node.children = undefined;
-  }
-  inactiveBytes = 0;
-  for (const node of this.nodes) {
-    for (const entry of node.cache) {
-      if (entry.lastUsed !== frameNumber) {
-        inactiveBytes += entry.bytes;
+    inactiveBytes = 0;
+    for (const node of this.nodes) {
+      for (const entry of node.cache) {
+        if (entry.lastUsed !== frameNumber) {
+          inactiveBytes += entry.bytes;
+        }
       }
     }
   }
@@ -557,6 +710,8 @@ SceneGISEllipsoidWaterMesh.prototype.trim = function (frameNumber, tileLimit) {
 };
 
 SceneGISEllipsoidWaterMesh.prototype.destroy = function () {
+  this.grids.clear();
+  this.selected.length = 0;
   disposeNode(this, this.root);
 };
 export default SceneGISEllipsoidWaterMesh;

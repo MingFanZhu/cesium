@@ -292,6 +292,52 @@ describe("SceneGIS/Scene/SceneGISEllipsoidWater", function () {
     }
     expect(mixedPairs).toBeGreaterThan(10);
   });
+  it("keeps the same mesh key when an equal-resolution neighbor leaves the view", function () {
+    const mesh = new Mesh(polygon(), ellipsoid, 30, false, 0.75);
+    const view = frame(1000);
+    const [a, b] = mesh.select(view, 0, 2, 4);
+    expect(a.size).toBe(b.size);
+    const key = a.key;
+    view.cullingVolume.computeVisibility = (bounds) =>
+      bounds === b.drawBounds ? -1 : 1;
+    const visible = mesh.select(view, 0, 2, 4);
+    expect(visible).toContain(a);
+    expect(visible).not.toContain(b);
+    expect(a.key).toBe(key);
+    mesh.destroy();
+  });
+
+  it("reuses interior topology while preserving heights and triangle coverage", function () {
+    const mesh = new Mesh(polygon(), ellipsoid, 30, false, 1);
+    const nodes = mesh.select(frame(1000), 0, 2, 128);
+    const grid = nodes.find(
+      (n) =>
+        n.shores.length === 0 &&
+        n.polygons.length === 1 &&
+        n.polygons[0].length === 4 &&
+        n.edgeCoordinates.every((edge) => edge.length === 0),
+    );
+    const geometry = mesh.createGeometry(grid);
+    expect(mesh.grids.size).toBe(1);
+    expect(geometry.indices.length).toBe(16 * 16 * 6);
+    const p = geometry.attributes.position.values;
+    const position = new Cartesian3();
+    for (let i = 0; i < p.length; i += 3) {
+      Matrix4.multiplyByPoint(
+        grid.modelMatrix,
+        Cartesian3.fromArray(p, i, position),
+        position,
+      );
+      expect(ellipsoid.cartesianToCartographic(position).height).toEqualEpsilon(
+        30,
+        0.0001,
+      );
+    }
+    expect(mesh.createGeometry(grid).indices).toBe(geometry.indices);
+    mesh.destroy();
+    expect(mesh.grids.size).toBe(0);
+  });
+
   function setup(planar = false) {
     scene = createScene({ canvas: createCanvas(128, 128), scene3DOnly: true });
     scene.highDynamicRange = true;
@@ -340,6 +386,27 @@ describe("SceneGIS/Scene/SceneGISEllipsoidWater", function () {
       scene.camera.lookAtTransform(Matrix4.IDENTITY);
     }
   }
+  it("reuses unchanged views while waves advance and reselects on projection or budget changes", function () {
+    setup();
+    scene.renderForSpecs(time);
+    const select = spyOn(water._gridMesh, "select").and.callThrough();
+    const commands = water._commands.slice();
+    scene.renderForSpecs(JulianDate.addSeconds(time, 1, new JulianDate()));
+    expect(waves._state.seconds).toBe(1);
+    expect(select).not.toHaveBeenCalled();
+    expect(water.statistics.geometryBuilds).toBe(0);
+    expect(water._commands[0]).toBe(commands[0]);
+    scene.camera.frustum.fov *= 0.8;
+    scene.renderForSpecs(time);
+    expect(select).toHaveBeenCalledTimes(1);
+    water.maximumTileCount = 8;
+    scene.renderForSpecs(time);
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(water.statistics.selectedTiles).toBeLessThanOrEqual(8);
+    scene.camera.moveRight(4000);
+    scene.renderForSpecs(time);
+    expect(select).toHaveBeenCalledTimes(3);
+  });
   it("renders and picks curved coverage and holes, reuses frozen FFT and releases resources", function () {
     setup();
     expect(scene.context.webgl2 && scene.context.colorBufferFloat).toBeTrue();

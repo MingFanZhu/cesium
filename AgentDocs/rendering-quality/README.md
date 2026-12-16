@@ -10,12 +10,12 @@
 | Status                 | `active`                                                    |
 | Planning model         | `extension`                                                 |
 | Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)  |
-| Current phase          | 立面灯带、按视角光源管理与夜景 CPU 优化已完成               |
-| Active phase plan      | 无（技术评审已完成）                                        |
+| Current phase          | R39 已完成                                                  |
+| Active phase plan      | 无                                                          |
 | Active standalone plan | 无，最近完成[夜景 CPU](plans/2026-11-29-local-light-cpu.md) |
 | Architecture contact   | Current task                                                |
 | Execution contact      | Current task                                                |
-| Last updated           | `2026-11-29`                                                |
+| Last updated           | `2026-12-16`                                                |
 
 ## Scope
 
@@ -36,6 +36,8 @@
 - R1 example: [级联阴影](../../Test/Planar/级联阴影.html).
 
 ## Current handoff
+
+水面统一与性能工作见[总体计划](plans/2026-09-18-rendering-quality-extension.md)。架构与执行由当前任务负责，[R39 区域网格评审](reviews/2026-12-16-r39-water-mesh.md)完成。后续按路线推进 R40。无待决讨论。
 
 万灯街区的视角预算、零预算画面对照、五组 CPU 耗时与剩余性能边界集中记录在[街区验收记录](reviews/2026-11-29-city-lights.md)。本地展示和常规回归入口见[开发指南](../../Documentation/SceneGIS/DevelopmentGuide.md#城市街区灯光)。
 
