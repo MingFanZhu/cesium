@@ -40,7 +40,7 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
       () => {
         effects.update(scene, scene.frameState.time);
         return holdAtmosphere
-          ? !!effects._pipeline._pendingAtmospherePrograms
+          ? !!effects._pipeline._renderResources._pendingAtmospherePrograms
           : effects.ready;
       },
       { timeout: 60000 },
@@ -96,7 +96,7 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     effects.showClouds = true;
     await pollToPromise(() => {
       update();
-      return !!effects._pipeline._pendingCloudResources;
+      return !!effects._pipeline._renderResources._pendingCloudResources;
     });
   }
 
@@ -110,7 +110,9 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
   it("publishes the atmosphere after all current-depth programs finish and prepares the other depth without rebuilding the LUTs", async function () {
     await initialize(true);
     const pipeline = effects._pipeline;
-    expect(Object.keys(pipeline._pendingAtmospherePrograms).sort()).toEqual([
+    expect(
+      Object.keys(pipeline._renderResources._pendingAtmospherePrograms).sort(),
+    ).toEqual([
       "aerialLogDepthProgram",
       "backgroundProgram",
       "diffuseIrradianceProgram",
@@ -124,7 +126,8 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
         .some((args) => args[1] === scene.context._gl.LINK_STATUS),
     ).toBe(false);
     const atlasProgram =
-      pipeline._pendingAtmospherePrograms.diffuseIrradianceProgram;
+      pipeline._renderResources._pendingAtmospherePrograms
+        .diffuseIrradianceProgram;
     held = false;
     await waitForAtmosphere();
     const resources = pipeline._resources;
@@ -143,9 +146,9 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     update();
     expect(effects.ready).toBe(false);
     expect(pipeline.currentAerialProgram()).toBeUndefined();
-    expect(Object.keys(pipeline._pendingAtmospherePrograms)).toEqual([
-      "aerialProgram",
-    ]);
+    expect(
+      Object.keys(pipeline._renderResources._pendingAtmospherePrograms),
+    ).toEqual(["aerialProgram"]);
     held = false;
     await waitForAtmosphere();
     expect(pipeline.currentAerialProgram()).toBe(resources.aerialProgram);
@@ -153,23 +156,31 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     scene.frameState.useLogDepth = true;
     update();
     expect(pipeline.currentAerialProgram()).toBe(log);
-    expect(pipeline._pendingAtmospherePrograms).toBeUndefined();
+    expect(
+      pipeline._renderResources._pendingAtmospherePrograms,
+    ).toBeUndefined();
   }, 120000);
 
   it("releases uncommitted atmosphere programs on disable and on a failed generation", async function () {
     await initialize(true);
     const pipeline = effects._pipeline;
-    const cancelled = Object.values(pipeline._pendingAtmospherePrograms);
+    const cancelled = Object.values(
+      pipeline._renderResources._pendingAtmospherePrograms,
+    );
     effects.enabled = false;
     scene.context.shaderCache.destroyReleasedShaderPrograms();
     expect(cancelled.every((program) => program.isDestroyed())).toBe(true);
-    expect(pipeline._pendingAtmospherePrograms).toBeUndefined();
+    expect(
+      pipeline._renderResources._pendingAtmospherePrograms,
+    ).toBeUndefined();
     effects.enabled = true;
     await pollToPromise(() => {
       update();
-      return !!pipeline._pendingAtmospherePrograms;
+      return !!pipeline._renderResources._pendingAtmospherePrograms;
     });
-    const pending = Object.values(pipeline._pendingAtmospherePrograms);
+    const pending = Object.values(
+      pipeline._renderResources._pendingAtmospherePrograms,
+    );
     const error = new Error("atmosphere preparation failure");
     spyOn(pending[0], "_prepare").and.throwError(error);
     const errors = jasmine.createSpy("errors");
@@ -195,7 +206,9 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     await startClouds();
     expect(link.calls.count()).toBe(3);
     expect(
-      Object.keys(pipeline._pendingCloudResources.resources).sort(),
+      Object.keys(
+        pipeline._renderResources._pendingCloudResources.resources,
+      ).sort(),
     ).toEqual([
       "aerialLogDepthProgram",
       "cloudLogDepthProgram",
@@ -269,11 +282,15 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     scene.frameState.useLogDepth = false;
     update();
     expect(effects.ready).toBe(false);
-    const pending = Object.values(pipeline._pendingCloudResources.resources);
+    const pending = Object.values(
+      pipeline._renderResources._pendingCloudResources.resources,
+    );
     scene.frameState.useLogDepth = true;
     update();
     expect(effects.ready).toBe(true);
-    expect(pipeline._pendingCloudResources === undefined).toBe(true);
+    expect(pipeline._renderResources._pendingCloudResources === undefined).toBe(
+      true,
+    );
     scene.context.shaderCache.destroyReleasedShaderPrograms();
     expect(pending.every((candidate) => candidate.isDestroyed())).toBe(true);
     expect(resources.cloudShapeTexture).toBe(shape);
@@ -286,14 +303,18 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     const pipeline = effects._pipeline;
     const resources = pipeline._resources;
     await startClouds();
-    const first = Object.values(pipeline._pendingCloudResources.resources);
+    const first = Object.values(
+      pipeline._renderResources._pendingCloudResources.resources,
+    );
     effects.showClouds = false;
     scene.context.shaderCache.destroyReleasedShaderPrograms();
-    expect(pipeline._pendingCloudResources).toBeUndefined();
+    expect(pipeline._renderResources._pendingCloudResources).toBeUndefined();
     first.forEach((program) => expect(program.isDestroyed()).toBe(true));
     effects.showClouds = true;
     update();
-    const second = Object.values(pipeline._pendingCloudResources.resources);
+    const second = Object.values(
+      pipeline._renderResources._pendingCloudResources.resources,
+    );
     effects.enabled = false;
     scene.context.shaderCache.destroyReleasedShaderPrograms();
     second.forEach((program) => expect(program.isDestroyed()).toBe(true));
@@ -302,7 +323,7 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     await startClouds();
     const error = new Error("cloud preparation failure");
     const pendingPrograms = Object.values(
-      pipeline._pendingCloudResources.resources,
+      pipeline._renderResources._pendingCloudResources.resources,
     );
     spyOn(pendingPrograms[1], "_prepare").and.throwError(error);
     const errors = jasmine.createSpy("errors");
@@ -313,7 +334,7 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     expect(errors.calls.argsFor(0)).toEqual([effects, error]);
     expect(effects.ready).toBe(false);
     expect(pipeline._resources).toBe(resources);
-    expect(pipeline._pendingCloudResources).toBeUndefined();
+    expect(pipeline._renderResources._pendingCloudResources).toBeUndefined();
     scene.context.shaderCache.destroyReleasedShaderPrograms();
     pendingPrograms.forEach((program) =>
       expect(program.isDestroyed()).toBe(true),
@@ -334,8 +355,10 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     held = true;
     effects.showCloudShadows = true;
     update();
-    expect(Object.keys(pipeline._pendingShadowPrograms).length).toBe(2);
-    expect(pipeline._globeShadowResources).toBeUndefined();
+    expect(Object.keys(pipeline._cloudShadowPass._pendingPrograms).length).toBe(
+      2,
+    );
+    expect(pipeline._cloudShadowPass._atlas).toBeUndefined();
     expect(effects.ready).toBe(false);
     expect(pipeline._globeLightingRecord.showCloudShadows).toBe(false);
     held = false;
@@ -346,10 +369,10 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
       },
       { timeout: 60000 },
     );
-    expect(pipeline._pendingShadowPrograms).toBeUndefined();
-    expect(pipeline._globeShadowResources.currentFramebuffer).toBeDefined();
-    const program = pipeline._globeShadowResources.program;
-    const resolve = pipeline._globeShadowResources.resolveProgram;
+    expect(pipeline._cloudShadowPass._pendingPrograms).toBeUndefined();
+    expect(pipeline._cloudShadowPass._atlas.currentFramebuffer).toBeDefined();
+    const program = pipeline._cloudShadowPass._atlas.program;
+    const resolve = pipeline._cloudShadowPass._atlas.resolveProgram;
     effects.enabled = false;
     scene.context.shaderCache.destroyReleasedShaderPrograms();
     expect(program.isDestroyed()).toBe(true);

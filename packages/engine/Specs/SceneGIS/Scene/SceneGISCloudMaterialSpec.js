@@ -11,7 +11,7 @@ import {
   TextureWrap,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js";
+import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsRenderer.js";
 import materialSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
 import cloudSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
 

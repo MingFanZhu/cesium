@@ -12,7 +12,7 @@ import DirectionalLight from "../../Scene/DirectionalLight.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import SunLight from "../../Scene/SunLight.js";
 import SceneGISPlanarWorld from "./SceneGISPlanarWorld.js";
-import SceneGISEnvironmentEffectsRenderer from "./_private/_SceneGISEnvironmentEffectsRenderer.js";
+import SceneGISEnvironmentEffectsRenderer from "./_private/Environment/_SceneGISEnvironmentEffectsRenderer.js";
 
 const globeMode = "globe";
 const planarMode = "planar";

@@ -1,17 +1,16 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Color from "../../../Core/Color.js";
-import DirectionalLight from "../../../Scene/DirectionalLight.js";
-import defined from "../../../Core/defined.js";
-import JulianDate from "../../../Core/JulianDate.js";
-import Matrix3 from "../../../Core/Matrix3.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import Simon1994PlanetaryPositions from "../../../Core/Simon1994PlanetaryPositions.js";
-import Transforms from "../../../Core/Transforms.js";
+import Cartesian2 from "../../../../../Core/Cartesian2.js";
+import Cartesian3 from "../../../../../Core/Cartesian3.js";
+import Cartesian4 from "../../../../../Core/Cartesian4.js";
+import Color from "../../../../../Core/Color.js";
+import DirectionalLight from "../../../../../Scene/DirectionalLight.js";
+import defined from "../../../../../Core/defined.js";
+import JulianDate from "../../../../../Core/JulianDate.js";
+import Matrix3 from "../../../../../Core/Matrix3.js";
+import Matrix4 from "../../../../../Core/Matrix4.js";
+import Simon1994PlanetaryPositions from "../../../../../Core/Simon1994PlanetaryPositions.js";
+import Transforms from "../../../../../Core/Transforms.js";
 import SceneGISAtmosphereReferenceFrame from "./_SceneGISAtmosphereReferenceFrame.js";
 import SceneGISSkyReflections from "./_SceneGISSkyReflections.js";
-import CloudShadows from "./_SceneGISEnvironmentCloudShadows.js";
 
 const cloudTileMeters = 200000.0;
 
@@ -385,29 +384,15 @@ function prepare(renderer, frameState, time) {
     return;
   }
 
-  const shadow = CloudShadows.prepare(renderer, frameState);
-  const activeCaster = defined(shadow) && renderer._shadowCloudCasterActive;
   renderer._skyReflections ??= new SceneGISSkyReflections(renderer);
-  const record = Object.freeze({
+  const record = {
     active: true,
     getTranslucentSurfaceAerialTextureCount:
       renderer._getTranslucentSurfaceAerialTextureCount,
     whiteBalance: renderer._owner._whiteBalance,
     skyReflections: renderer._skyReflections,
-    atlasTexture:
-      shadow?.outputFramebuffer.getColorTexture(0) ??
-      frameState.context.defaultTexture,
     transmittanceTexture: renderer._resources.transmittanceTexture,
     irradianceTexture: renderer._resources.irradianceTexture,
-    matrices: renderer._shadowMatrices,
-    inverseMatrices: renderer._shadowInverseMatrices,
-    intervals: renderer._shadowIntervals,
-    cascadeCount: renderer._shadowCascadeCount,
-    near: renderer._shadowNear,
-    far: renderer._shadowFar,
-
-    showCloudShadows: activeCaster && renderer._owner._showCloudShadows,
-    showCrepuscularRays: activeCaster && renderer._owner._showCrepuscularRays,
     surfaceRadianceScale: renderer._owner._surfaceRadianceScale,
     nightAmbientIntensity: renderer._owner._nightAmbientIntensity,
     surfacePosition: renderer._frame.surfacePosition,
@@ -420,10 +405,9 @@ function prepare(renderer, frameState, time) {
     secondarySunWeight: renderer._secondarySunWeight,
     moonIrradiance: renderer._moonIrradiance,
     cameraPosition: renderer._frame.cameraPosition,
-    cloudTop: renderer._shadowCloudSupport.y,
-    cameraRelativePosition: renderer._shadowCameraRelative,
-    shadowOrigin: renderer._shadowOrigin,
-  });
+  };
+  renderer._cloudShadowPass.prepare(frameState, record);
+  Object.freeze(record);
   renderer._globeLightingRecord = record;
   if (globe) {
     frameState._sceneGISGlobeLighting = record;
@@ -459,14 +443,14 @@ function release(renderer) {
   renderer._globeLightingRecord = undefined;
   renderer._skyReflections = renderer._skyReflections?.destroy();
 
-  CloudShadows.release(renderer);
+  renderer._cloudShadowPass.release();
 }
 
 /**
  * Computes observer-relative lighting and publishes each world's receivers.
  * @private
  */
-const SceneGISEnvironmentLighting = {
+const SceneGISCelestialLighting = {
   initialize,
   prepare,
   release,
@@ -474,4 +458,4 @@ const SceneGISEnvironmentLighting = {
   isUnderground,
   updateStarRotation,
 };
-export default SceneGISEnvironmentLighting;
+export default SceneGISCelestialLighting;

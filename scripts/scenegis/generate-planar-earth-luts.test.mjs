@@ -578,14 +578,14 @@ test("restores the previous target after a publication failure", async () => {
 });
 
 test("keeps both Planar and Globe runtime upload in binary16", async () => {
-  const renderer = await readFile(
+  const resources = await readFile(
     path.join(
       repositoryRoot,
-      "packages/engine/Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js",
+      "packages/engine/Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentRenderResources.js",
     ),
     "utf8",
   );
-  assert.match(renderer, /new Uint16Array\(buffer\)/);
-  assert.match(renderer, /PixelDatatype\.HALF_FLOAT/);
-  assert.doesNotMatch(renderer, /Float32Array\(buffer\)/);
+  assert.match(resources, /new Uint16Array\(buffer\)/);
+  assert.match(resources, /PixelDatatype\.HALF_FLOAT/);
+  assert.doesNotMatch(resources, /Float32Array\(buffer\)/);
 });

@@ -1769,11 +1769,21 @@ API 默认关闭，不改变原生固定曝光。`enabled=false` 释放自有 GP
 
 ## 双世界环境资源与屏幕效果
 
-环境渲染器负责大气与透明合成的次序。修改云追踪、历史连续性或泛光时，分别检查
-`_SceneGISEnvironmentCloudPass` 和 `_SceneGISEnvironmentBloom`。屏幕目标共用
-`_SceneGISEnvironmentScreenPass`，保持同一 Context 的资源所有权和失败时的旧目标。
-更换几何资源、改变视口或切换深度时，应验证复用命令、纹理读写和最终返回的颜色纹理，
-见 [ADR-0271](Decisions/ADR-0271-environment-screen-passes.md)。
+私有实现位于 `packages/engine/Source/SceneGIS/Scene/_private/Environment/`。
+主渲染器负责绘制顺序和共享输入，四个实例按场景隔离。按下表定位实现。
+
+| 功能                             | 文件                                                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Scene 接入与调度                 | `_SceneGISEnvironmentEffectsPipeline.js`、`_SceneGISEnvironmentEffectsRenderer.js`                               |
+| GPU 资源、程序准备与通用全屏绘制 | `_SceneGISEnvironmentRenderResources.js`、`_SceneGISEnvironmentScreenPass.js`                                    |
+| 天体光照、坐标系与天空反射       | `Atmosphere/_SceneGISCelestialLighting.js`、`_SceneGISAtmosphereReferenceFrame.js`、`_SceneGISSkyReflections.js` |
+| 体积云、历史与云影级联           | `Clouds/_SceneGISVolumetricCloudPass.js`、`Clouds/_SceneGISCloudShadowPass.js`                                   |
+| 泛光与镜头光晕                   | `PostProcess/_SceneGISEnvironmentBloomPass.js`                                                                   |
+
+更换几何资源、改变视口或切换深度时，应验证复用命令、纹理读写和最终返回的颜色纹理。
+平面云雾对有限深度按实际接收距离裁剪，未命中云体的低空视线仍经过云雾。
+见 [ADR-0271](Decisions/ADR-0271-environment-screen-passes.md) 和
+[ADR-0273](Decisions/ADR-0273-environment-pass-ownership.md)。
 
 在直接连接控制器的测试中，投影变化后按新的 frameState 准备当前深度变体，再断言云历史。
 构造原生深度纹理的探针需要明确区分原生深度和延迟管线提供的线性深度。用严格 WebGL

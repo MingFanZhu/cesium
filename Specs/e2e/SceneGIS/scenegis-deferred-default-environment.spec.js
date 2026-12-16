@@ -57,8 +57,8 @@ for (const mode of ["globe", "planar"]) {
           (renderer._skyReflections?._source?.sizeInBytes ?? 0) +
           (renderer._skyReflections?.texture?.sizeInBytes ?? 0),
         hasClouds: renderer.hasCloudResources(),
-        hasCloudShadows: !!renderer._globeShadowResources,
-        hasBloom: !!renderer._bloomResources,
+        hasCloudShadows: !!renderer._cloudShadowPass._atlas,
+        hasBloom: !!renderer._bloomPass._targets,
         materialDraws: scene._sceneGISDeferred.drawCount,
         deferredBytes: scene._sceneGISDeferred.byteLength,
         glError: scene.context._gl.getError(),
@@ -189,7 +189,7 @@ for (const mode of ["globe", "planar"]) {
       window.example.effects.cloudCoverage = 0.7;
     });
     await page.waitForFunction(
-      () => window.example.effects._pipeline._shadowCascadeCount > 0,
+      () => window.example.effects._pipeline._cloudShadowPass._cascadeCount > 0,
     );
     async function sample(color) {
       await page.locator("#lightColor").fill(color);
@@ -235,7 +235,7 @@ for (const mode of ["globe", "planar"]) {
             shadowDirection,
             customLight.direction,
           ),
-          cascades: renderer._shadowCascadeCount,
+          cascades: renderer._cloudShadowPass._cascadeCount,
           materialDraws: scene._sceneGISDeferred.drawCount,
           materialBytes: scene._sceneGISDeferred.byteLength,
           glError: scene.context._gl.getError(),

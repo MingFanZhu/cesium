@@ -1,42 +1,42 @@
-import Buffer from "../../../Renderer/Buffer.js";
-import BufferUsage from "../../../Renderer/BufferUsage.js";
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import defined from "../../../Core/defined.js";
-import BlendingState from "../../../Scene/BlendingState.js";
-import DrawCommand from "../../../Renderer/DrawCommand.js";
-import Framebuffer from "../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
-import RenderState from "../../../Renderer/RenderState.js";
-import Sampler from "../../../Renderer/Sampler.js";
-import ShaderProgram from "../../../Renderer/ShaderProgram.js";
-import ShaderSource from "../../../Renderer/ShaderSource.js";
-import Texture from "../../../Renderer/Texture.js";
-import Texture3D from "../../../Renderer/Texture3D.js";
-import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFilter.js";
-import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";
-import TextureWrap from "../../../Renderer/TextureWrap.js";
-import VertexArray from "../../../Renderer/VertexArray.js";
-import brunetonCommonSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
-import brunetonDefinitionsSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonDefinitions.js";
-import brunetonRuntimeSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonRuntime.js";
-import cloudShadowSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudShadows.js";
-import aerialFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
-import atmosphereSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
-import backgroundFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBackgroundFS.js";
-import diffuseIrradianceFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeDiffuseIrradianceFS.js";
-import starsFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsStarsFS.js";
-import starsVertexSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsStarsVS.js";
-import cloudFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudFS.js";
-import cloudResolveFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudResolveFS.js";
-import heightFogSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISExponentialHeightFog.js";
-import globeCloudSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
-import cloudSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
-import planarCloudTransportSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISPlanarCloudTransport.js";
-import vertexSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsVS.js";
-import SceneGISAtmosphereReferenceFrame from "./_SceneGISAtmosphereReferenceFrame.js";
+import Buffer from "../../../../Renderer/Buffer.js";
+import BufferUsage from "../../../../Renderer/BufferUsage.js";
+import BoundingRectangle from "../../../../Core/BoundingRectangle.js";
+import ComponentDatatype from "../../../../Core/ComponentDatatype.js";
+import defined from "../../../../Core/defined.js";
+import BlendingState from "../../../../Scene/BlendingState.js";
+import DrawCommand from "../../../../Renderer/DrawCommand.js";
+import Framebuffer from "../../../../Renderer/Framebuffer.js";
+import PixelDatatype from "../../../../Renderer/PixelDatatype.js";
+import PixelFormat from "../../../../Core/PixelFormat.js";
+import PrimitiveType from "../../../../Core/PrimitiveType.js";
+import RenderState from "../../../../Renderer/RenderState.js";
+import Sampler from "../../../../Renderer/Sampler.js";
+import ShaderProgram from "../../../../Renderer/ShaderProgram.js";
+import ShaderSource from "../../../../Renderer/ShaderSource.js";
+import Texture from "../../../../Renderer/Texture.js";
+import Texture3D from "../../../../Renderer/Texture3D.js";
+import TextureMagnificationFilter from "../../../../Renderer/TextureMagnificationFilter.js";
+import TextureMinificationFilter from "../../../../Renderer/TextureMinificationFilter.js";
+import TextureWrap from "../../../../Renderer/TextureWrap.js";
+import VertexArray from "../../../../Renderer/VertexArray.js";
+import brunetonCommonSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
+import brunetonDefinitionsSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonDefinitions.js";
+import brunetonRuntimeSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonRuntime.js";
+import cloudShadowSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudShadows.js";
+import aerialFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
+import atmosphereSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
+import backgroundFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBackgroundFS.js";
+import diffuseIrradianceFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeDiffuseIrradianceFS.js";
+import starsFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsStarsFS.js";
+import starsVertexSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsStarsVS.js";
+import cloudFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudFS.js";
+import cloudResolveFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudResolveFS.js";
+import heightFogSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISExponentialHeightFog.js";
+import globeCloudSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
+import cloudSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
+import planarCloudTransportSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISPlanarCloudTransport.js";
+import vertexSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsVS.js";
+import SceneGISAtmosphereReferenceFrame from "./Atmosphere/_SceneGISAtmosphereReferenceFrame.js";
 import ScreenPass from "./_SceneGISEnvironmentScreenPass.js";
 
 const { attributeLocations, linearSampler, createCommand, destroyResource } =
@@ -833,125 +833,149 @@ function createResources(renderer, context, buffers, prepared) {
   return candidate;
 }
 
-function prepareAtmosphere(renderer, context, buffers) {
-  if (defined(renderer.currentAerialProgram())) {
-    if (defined(renderer._pendingAtmospherePrograms)) {
-      renderer.cancelAtmospherePreparation();
-    }
-    return true;
+/** Owns the published generation and candidate atmosphere and cloud programs. @private */
+class SceneGISEnvironmentRenderResources {
+  constructor(renderer) {
+    this._renderer = renderer;
+    this.current = undefined;
+    this._pendingCloudResources = undefined;
+    this._pendingAtmospherePrograms = undefined;
   }
-  try {
-    let programs = renderer._pendingAtmospherePrograms;
-    if (!defined(programs)) {
-      programs = {};
-      renderer._pendingAtmospherePrograms = programs;
-      const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
-      if (!defined(renderer._resources)) {
-        acquireAtmospherePrograms(context, globe, programs);
+
+  cancelAtmospherePreparation() {
+    releasePrograms(this._pendingAtmospherePrograms);
+    this._pendingAtmospherePrograms = undefined;
+  }
+
+  cancelCloudPreparation() {
+    releasePrograms(this._pendingCloudResources?.resources);
+    this._pendingCloudResources = undefined;
+  }
+
+  // Keep the old generation alive until borrowed vertex arrays are rebound.
+  swap(candidate) {
+    this.cancelAtmospherePreparation();
+    this.cancelCloudPreparation();
+    const previous = this.current;
+    this.current = candidate;
+    return previous;
+  }
+
+  release() {
+    destroyResources(this.swap(undefined));
+  }
+
+  prepareAtmosphere(context, buffers) {
+    const renderer = this._renderer;
+    if (defined(renderer.currentAerialProgram())) {
+      if (defined(this._pendingAtmospherePrograms)) {
+        this.cancelAtmospherePreparation();
       }
-      const logDepth = renderer._scene.frameState.useLogDepth;
-      programs[logDepth ? "aerialLogDepthProgram" : "aerialProgram"] =
-        acquireAerialProgram(context, globe, logDepth, false);
+      return true;
     }
-    if (preparePrograms(programs)) {
-      renderer._pendingAtmospherePrograms = undefined;
-      if (defined(renderer._resources)) {
-        Object.assign(renderer._resources, programs);
-      } else {
-        renderer._resources = createResources(
-          renderer,
-          context,
-          buffers,
-          programs,
-        );
-        renderer.invalidateCloudHistory("generation-replacement");
+    try {
+      let programs = this._pendingAtmospherePrograms;
+      if (!defined(programs)) {
+        programs = {};
+        this._pendingAtmospherePrograms = programs;
+        const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
+        if (!defined(this.current)) {
+          acquireAtmospherePrograms(context, globe, programs);
+        }
+        const logDepth = renderer._scene.frameState.useLogDepth;
+        programs[logDepth ? "aerialLogDepthProgram" : "aerialProgram"] =
+          acquireAerialProgram(context, globe, logDepth, false);
       }
-      if (defined(renderer.currentAerialProgram())) {
-        return true;
+      if (preparePrograms(programs)) {
+        this._pendingAtmospherePrograms = undefined;
+        if (defined(this.current)) {
+          Object.assign(this.current, programs);
+        } else {
+          this.current = createResources(renderer, context, buffers, programs);
+          renderer.invalidateCloudHistory("generation-replacement");
+        }
+        if (defined(renderer.currentAerialProgram())) {
+          return true;
+        }
       }
+      renderer._scene.requestRender();
+      return false;
+    } catch (error) {
+      this.cancelAtmospherePreparation();
+      throw error;
     }
-    renderer._scene.requestRender();
-    return false;
-  } catch (error) {
-    renderer.cancelAtmospherePreparation();
-    throw error;
+  }
+
+  prepareClouds(context, buffers) {
+    const renderer = this._renderer;
+    if (renderer.hasCloudResources()) {
+      if (defined(this._pendingCloudResources)) {
+        this.cancelCloudPreparation();
+      }
+      return true;
+    }
+    const useLogDepth = renderer._scene.frameState.useLogDepth;
+    let pending = this._pendingCloudResources;
+    try {
+      if (!defined(pending)) {
+        this.cancelAtmospherePreparation();
+        pending = { useLogDepth, resources: {} };
+        this._pendingCloudResources = pending;
+        const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
+        const defines = useLogDepth ? ["LOG_DEPTH", "LOG_DEPTH_READ_ONLY"] : [];
+        const suffix = useLogDepth ? "LogDepthProgram" : "Program";
+        for (const [name, source] of [
+          ["cloud", cloudFragmentSource],
+          ["cloudResolve", cloudResolveFragmentSource],
+          ["aerial", aerialFragmentSource],
+        ]) {
+          pending.resources[`${name}${suffix}`] = acquireProgram(
+            context,
+            source,
+            globe,
+            defines,
+          );
+        }
+      }
+      if (!preparePrograms(pending.resources)) {
+        renderer._scene.requestRender();
+        return false;
+      }
+      this._pendingCloudResources = undefined;
+      const resources = this.current;
+      const candidate = renderer.hasCloudTextures()
+        ? pending.resources
+        : createCloudResources(
+            renderer,
+            context,
+            buffers,
+            resources.vertexArray,
+            pending.resources,
+          );
+      const aerialKey = pending.useLogDepth
+        ? "aerialLogDepthProgram"
+        : "aerialProgram";
+      destroyResource(resources[aerialKey]);
+      Object.assign(resources, candidate);
+      renderer.invalidateCloudHistory("cloud-resources");
+      if (pending.useLogDepth !== useLogDepth) {
+        renderer._scene.requestRender();
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.cancelCloudPreparation();
+      throw error;
+    }
   }
 }
 
-function prepareClouds(renderer, context, buffers) {
-  if (renderer.hasCloudResources()) {
-    if (defined(renderer._pendingCloudResources)) {
-      renderer.cancelCloudPreparation();
-    }
-    return true;
-  }
-  const useLogDepth = renderer._scene.frameState.useLogDepth;
-  let pending = renderer._pendingCloudResources;
-  try {
-    if (!defined(pending)) {
-      renderer.cancelAtmospherePreparation();
-      pending = { useLogDepth, resources: {} };
-      renderer._pendingCloudResources = pending;
-      const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
-      const defines = useLogDepth ? ["LOG_DEPTH", "LOG_DEPTH_READ_ONLY"] : [];
-      const suffix = useLogDepth ? "LogDepthProgram" : "Program";
-      for (const [name, source] of [
-        ["cloud", cloudFragmentSource],
-        ["cloudResolve", cloudResolveFragmentSource],
-        ["aerial", aerialFragmentSource],
-      ]) {
-        pending.resources[`${name}${suffix}`] = acquireProgram(
-          context,
-          source,
-          globe,
-          defines,
-        );
-      }
-    }
-    if (!preparePrograms(pending.resources)) {
-      renderer._scene.requestRender();
-      return false;
-    }
-    renderer._pendingCloudResources = undefined;
-    const resources = renderer._resources;
-    const candidate = renderer.hasCloudTextures()
-      ? pending.resources
-      : createCloudResources(
-          renderer,
-          context,
-          buffers,
-          resources.vertexArray,
-          pending.resources,
-        );
-    const aerialKey = pending.useLogDepth
-      ? "aerialLogDepthProgram"
-      : "aerialProgram";
-    destroyResource(resources[aerialKey]);
-    Object.assign(resources, candidate);
-    renderer.invalidateCloudHistory("cloud-resources");
-    if (pending.useLogDepth !== useLogDepth) {
-      renderer._scene.requestRender();
-      return false;
-    }
-    return true;
-  } catch (error) {
-    renderer.cancelCloudPreparation();
-    throw error;
-  }
-}
-
-/**
- * Owns environment program preparation and generation-scoped GPU assets.
- * @private
- */
-const SceneGISEnvironmentResources = {
+export default SceneGISEnvironmentRenderResources;
+export {
   acquireProgram,
   createProgram,
   preparePrograms,
   releasePrograms,
-  prepareAtmosphere,
-  prepareClouds,
   createResources,
   destroyResources,
 };
-export default SceneGISEnvironmentResources;

@@ -125,7 +125,16 @@ const softPrivateContentSymbols = [
 const softPrivateWidgetSymbols = ["_SceneGISPlanarViewerBootstrap"];
 const privateContentFiles = [
   "package/Source/SceneGIS/Scene/_private/_SceneGISPlanarClipping.js",
-  "package/Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsRenderer.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsPipeline.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentScreenPass.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentRenderResources.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/Clouds/_SceneGISVolumetricCloudPass.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/Clouds/_SceneGISCloudShadowPass.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/PostProcess/_SceneGISEnvironmentBloomPass.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/Atmosphere/_SceneGISAtmosphereReferenceFrame.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/Atmosphere/_SceneGISCelestialLighting.js",
+  "package/Source/SceneGIS/Scene/_private/Environment/Atmosphere/_SceneGISSkyReflections.js",
   "package/Source/SceneGIS/Scene/_private/_SceneGISPlanarCamera.js",
   "package/Source/SceneGIS/Scene/_private/_SceneGISPlanarCameraFlight.js",
   "package/Source/SceneGIS/DataSources/_private/_SceneGISPlanarEntityFraming.js",

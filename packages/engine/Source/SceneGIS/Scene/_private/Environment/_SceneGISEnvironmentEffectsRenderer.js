@@ -1,48 +1,30 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DerivedCommand from "../../../Scene/DerivedCommand.js";
-import defined from "../../../Core/defined.js";
-import BlendFunction from "../../../Scene/BlendFunction.js";
-import BlendingState from "../../../Scene/BlendingState.js";
-import DrawCommand from "../../../Renderer/DrawCommand.js";
-import Pass from "../../../Renderer/Pass.js";
-import ShaderSource from "../../../Renderer/ShaderSource.js";
-import SceneMode from "../../../Scene/SceneMode.js";
-import PerspectiveFrustum from "../../../Core/PerspectiveFrustum.js";
-import aerialFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
-import SceneGISAtmosphereReferenceFrame from "./_SceneGISAtmosphereReferenceFrame.js";
+import DerivedCommand from "../../../../Scene/DerivedCommand.js";
+import defined from "../../../../Core/defined.js";
+import BlendFunction from "../../../../Scene/BlendFunction.js";
+import BlendingState from "../../../../Scene/BlendingState.js";
+import DrawCommand from "../../../../Renderer/DrawCommand.js";
+import Pass from "../../../../Renderer/Pass.js";
+import ShaderSource from "../../../../Renderer/ShaderSource.js";
+import SceneMode from "../../../../Scene/SceneMode.js";
+import PerspectiveFrustum from "../../../../Core/PerspectiveFrustum.js";
+import aerialFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
+import SceneGISAtmosphereReferenceFrame from "./Atmosphere/_SceneGISAtmosphereReferenceFrame.js";
 import SceneGISEnvironmentEffectsPipeline from "./_SceneGISEnvironmentEffectsPipeline.js";
 import ScreenPass from "./_SceneGISEnvironmentScreenPass.js";
-import Bloom from "./_SceneGISEnvironmentBloom.js";
-import CloudPass from "./_SceneGISEnvironmentCloudPass.js";
+import EnvironmentBloomPass from "./PostProcess/_SceneGISEnvironmentBloomPass.js";
+import VolumetricCloudPass from "./Clouds/_SceneGISVolumetricCloudPass.js";
 import PagedRender, {
   acquirePagedColorProgram,
-} from "./Gaussian/Paged/_SceneGISGaussianPagedRender.js";
-import Resources from "./_SceneGISEnvironmentResources.js";
-import CloudShadows from "./_SceneGISEnvironmentCloudShadows.js";
-import Lighting from "./_SceneGISEnvironmentLighting.js";
+} from "../Gaussian/Paged/_SceneGISGaussianPagedRender.js";
+import EnvironmentRenderResources, {
+  createProgram,
+  createResources,
+  destroyResources,
+} from "./_SceneGISEnvironmentRenderResources.js";
+import CloudShadowPass from "./Clouds/_SceneGISCloudShadowPass.js";
+import CelestialLighting from "./Atmosphere/_SceneGISCelestialLighting.js";
 
-const { cloudQualityProfiles, createCloudHistorySnapshot } = CloudPass;
-const { cloudShadowMaximumDistance, shadowGridLatticeCompatible } =
-  CloudShadows;
-const { updateFrame, isUnderground, updateStarRotation } = Lighting;
-const { createResources, destroyResources, createProgram } = Resources;
-const cloudPresetIndices = Object.freeze({
-  cumulus: 0,
-  stratus: 1,
-  cirrus: 2,
-  mixed: 3,
-});
-
-// Every authored Planar texture period divides 240 km. Reduce the origin in
-// CPU double precision before adding local ray offsets in the shader.
-function planarCloudMaterialOrigin(position, result) {
-  const period = 240000.0;
-  result.x = ((position.x % period) + period) % period;
-  result.y = ((position.y % period) + period) % period;
-  return result;
-}
-
+const { updateFrame, isUnderground, updateStarRotation } = CelestialLighting;
 /**
  * Coordinates the environment pipeline and its shared uniform bindings.
  *
@@ -53,18 +35,16 @@ function SceneGISEnvironmentEffectsRenderer(options) {
   this._mode = options.mode;
   this._world = options.world;
   this._owner = options.owner;
-  this._resources = undefined;
-  this._pendingCloudResources = undefined;
-  this._pendingAtmospherePrograms = undefined;
-  this._bloomResources = undefined;
 
-  Lighting.initialize(this);
-  CloudShadows.initialize(this);
+  this._renderResources = new EnvironmentRenderResources(this);
+  this._cloudPass = new VolumetricCloudPass(this);
+  this._cloudShadowPass = new CloudShadowPass(this);
+  this._bloomPass = new EnvironmentBloomPass(this);
+  CelestialLighting.initialize(this);
   this._showAtmosphere = true;
   this._showAerialPerspective = true;
   this._showHeightFog = true;
   this._showClouds = true;
-  this._cloudPassActive = false;
   this._getTranslucentSurfaceAerialTextureCount = () => {
     const aerial = forwardAerialProgram(this);
     if (!defined(aerial) || isUnderground(this)) {
@@ -73,43 +53,10 @@ function SceneGISEnvironmentEffectsRenderer(options) {
     // The surface already supplies transmittance and irradiance.
     return aerialUsesClouds(aerial) ? 3 : 1;
   };
-  this._planarCloudMaterialOrigin = new Cartesian2();
-  this._planarShadowMaterialOrigin = new Cartesian2();
   this._hasCurrentGlobeDepth = true;
   this._inputColorTexture = undefined;
   this._depthTexture = undefined;
-  this._bloomTexture = undefined;
-  this._bloomDirection = new Cartesian2();
-  this._sunViewportCoordinates = new Cartesian2(0.5, 0.5);
-  this._sunLensVisible = false;
-  this._bloomHalfPassState = undefined;
-  this._bloomFullPassState = undefined;
   this._aerialPassState = undefined;
-  this._cloudPassState = undefined;
-  this._cloudResolvePassState = undefined;
-  this._cloudColorTexture = undefined;
-  this._cloudDistanceTexture = undefined;
-  this._cloudLowColorTexture = undefined;
-  this._cloudLowDistanceTexture = undefined;
-  this._cloudHistoryColorTexture = undefined;
-  this._cloudHistoryDistanceTexture = undefined;
-  this._cloudHistoryValid = false;
-  this._cloudHistoryReadIndex = 0;
-  this._cloudHistorySnapshot = createCloudHistorySnapshot();
-  this._cloudCameraDelta = new Cartesian3();
-  this._cloudHistoryWeight = 0.0;
-  this._cloudHistoryStationary = false;
-  this._cloudHistoryReprojection = false;
-  this._cloudHistoryDiagnostics = {
-    stationary: false,
-    mode: "invalid-spatial-only",
-    compatibility: "structured-full-attachments",
-    resetReason: "initial",
-    historyValid: false,
-    weight: 0.0,
-  };
-  this._cloudHistoryPendingResetReason = "initial";
-  this._cloudBufferDimensions = new Cartesian2();
 
   const that = this;
   this._uniformMap = {
@@ -142,49 +89,6 @@ function SceneGISEnvironmentEffectsRenderer(options) {
     u_nightAmbientIntensity: () => that._owner._nightAmbientIntensity,
     u_showAerialPerspective: () => that._showAerialPerspective,
     u_showHeightFog: () => that._showHeightFog,
-    u_showClouds: () => that._cloudPassActive,
-    u_cloudCoverage: () => that._owner._cloudCoverage,
-    u_cloudDensity: () => that._owner._cloudDensity,
-    u_cloudBaseHeight: () => that._owner._cloudBaseHeight,
-    u_cloudThickness: () => that._owner._cloudThickness,
-    u_cloudOffset: () => that._cloudOffset,
-    u_planarCloudMaterialOrigin: () =>
-      planarCloudMaterialOrigin(
-        that._frame.cameraPosition,
-        that._planarCloudMaterialOrigin,
-      ),
-    u_planarShadowMaterialOrigin: () =>
-      planarCloudMaterialOrigin(
-        that._shadowOrigin,
-        that._planarShadowMaterialOrigin,
-      ),
-    u_cloudRadianceScale: () => that._owner._cloudRadianceScale,
-    u_cloudPreset: () => cloudPresetIndices[that._owner._cloudPreset],
-    u_cloudTracePhased: () => that._owner._cloudQuality === "medium",
-    u_cloudStbnSlice: () => {
-      const phase = that._scene.frameState.frameNumber;
-      const slice = ((phase % 64) + 64) % 64;
-      return (slice + 0.5) / 64.0;
-    },
-    // Preserve the accepted Beer atlas phase independently of view reconstruction.
-    u_cloudShadowStbnSlice: () => {
-      const phase =
-        that._mode === SceneGISAtmosphereReferenceFrame.GLOBE
-          ? that._scene.frameState.frameNumber
-          : Math.floor(that._owner._cloudTime * 60.0);
-      const slice = ((phase % 64) + 64) % 64;
-      return (slice + 0.5) / 64.0;
-    },
-    u_cloudPrimarySteps: () =>
-      cloudQualityProfiles[that._owner._cloudQuality].primarySteps,
-    u_cloudFineSteps: () =>
-      cloudQualityProfiles[that._owner._cloudQuality].fineSteps,
-    u_cloudSunSteps: () =>
-      cloudQualityProfiles[that._owner._cloudQuality].sunSteps,
-    u_cloudUseDetail: () =>
-      cloudQualityProfiles[that._owner._cloudQuality].detail,
-    u_sceneGISGlobeCloudTurbulence: () => that._owner._cloudQuality === "high",
-    u_cloudBufferDimensions: () => that._cloudBufferDimensions,
     u_heightFogDensity: () => that._owner._heightFogDensity,
     u_heightFogHeightFalloff: () => that._owner._heightFogHeightFalloff,
     u_heightFogBaseHeight: () => that._owner._heightFogBaseHeight,
@@ -200,15 +104,6 @@ function SceneGISEnvironmentEffectsRenderer(options) {
     u_linearSceneDepth: () => that._linearSceneDepth === true,
     u_sceneDepthPerspective: () => that._perspective,
     u_sceneDepthFrustum: () => that._frustum,
-    u_bloomTexture: () => that._bloomTexture,
-    u_bloomDirection: () => that._bloomDirection,
-    u_sunViewportCoordinates: () => that._sunViewportCoordinates,
-    u_sunLensVisible: () => that._sunLensVisible,
-    u_showBloom: () => that._owner._showBloom,
-    u_showLensFlare: () => that._owner._showLensFlare,
-    u_bloomThreshold: () => that._owner._bloomThreshold,
-    u_bloomIntensity: () => that._owner._bloomIntensity,
-    u_lensFlareIntensity: () => that._owner._lensFlareIntensity,
     u_transmittanceTexture: () => that._resources?.transmittanceTexture,
     u_scatteringTexture: () => that._resources?.scatteringTexture,
     u_irradianceTexture: () => that._resources?.irradianceTexture,
@@ -220,111 +115,10 @@ function SceneGISEnvironmentEffectsRenderer(options) {
     u_cloudWeatherTexture: () => that._resources?.cloudWeatherTexture,
     u_cloudTurbulenceTexture: () => that._resources?.cloudTurbulenceTexture,
     u_cloudStbnTexture: () => that._resources?.cloudStbnTexture,
-    u_cloudLowColorTexture: () => that._cloudLowColorTexture,
-    u_cloudLowDistanceTexture: () => that._cloudLowDistanceTexture,
-    u_cloudHistoryColorTexture: () =>
-      that._cloudHistoryColorTexture ?? that._cloudLowColorTexture,
-    u_cloudHistoryDistanceTexture: () =>
-      that._cloudHistoryDistanceTexture ?? that._cloudLowDistanceTexture,
-    u_cloudHistoryValid: () => that._cloudHistoryValid,
-    u_cloudHistoryWeight: () => that._cloudHistoryWeight,
-    u_cloudHistoryReprojection: () => that._cloudHistoryReprojection,
-    u_cloudPreviousPerspective: () =>
-      that._cloudHistorySnapshot.projection === "perspective",
-    u_cloudPreviousFrustum: () => that._cloudHistorySnapshot.frustum,
-    u_cloudPreviousDepthOffset: () => that._cloudHistorySnapshot.depthOffset,
-    u_cloudPreviousCameraPosition: () =>
-      that._cloudHistorySnapshot.frame.cameraPosition,
-    u_cloudCameraDelta: () => that._cloudCameraDelta,
-    u_cloudPreviousCameraDirection: () =>
-      that._cloudHistorySnapshot.frame.cameraDirection,
-    u_cloudPreviousCameraRight: () =>
-      that._cloudHistorySnapshot.frame.cameraRight,
-    u_cloudPreviousCameraUp: () => that._cloudHistorySnapshot.frame.cameraUp,
-    u_cloudPreviousEast: () => that._cloudHistorySnapshot.frame.east,
-    u_cloudPreviousNorth: () => that._cloudHistorySnapshot.frame.north,
-    u_cloudPreviousCloudOffset: () => that._cloudHistorySnapshot.cloudOffset,
-    u_cloudColorTexture: () =>
-      that._cloudColorTexture ?? that._resources?.transmittanceTexture,
-    u_cloudDistanceTexture: () =>
-      that._cloudDistanceTexture ?? that._resources?.transmittanceTexture,
-    u_sceneGISCloudShadowAtlas: () =>
-      that._globeShadowResources?.outputFramebuffer?.getColorTexture(0) ??
-      that._resources?.transmittanceTexture,
-    u_sceneGISCloudShadowCurrentTexture: () =>
-      that._globeShadowResources?.currentFramebuffer.getColorTexture(0) ??
-      that._resources?.transmittanceTexture,
-    u_sceneGISCloudShadowDepthVelocityTexture: () =>
-      that._globeShadowResources?.currentFramebuffer.getColorTexture(1) ??
-      that._resources?.transmittanceTexture,
-    u_sceneGISCloudShadowHistoryTexture: () => {
-      const shadow = that._globeShadowResources;
-      if (!defined(shadow)) {
-        return that._resources?.transmittanceTexture;
-      }
-      return (
-        shadow.historyReadIndex === 0
-          ? shadow.historyFramebuffer0
-          : shadow.historyFramebuffer1
-      ).getColorTexture(0);
-    },
-    u_sceneGISCloudShadowResolution: () =>
-      that._globeShadowResources?.resolution ?? 1,
-    u_sceneGISCloudShadowHistoryValid: () =>
-      that._globeShadowResources?.historyValid ?? false,
-    u_sceneGISCloudShadowGridLatticeCompatible: () =>
-      shadowGridLatticeCompatible(that),
-    u_sceneGISCloudShadowMatrices: () => that._shadowMatrices,
-    u_sceneGISCloudShadowPreviousMatrices: () => that._shadowPreviousMatrices,
-    u_sceneGISCloudShadowPreviousCloudOffset: () =>
-      that._shadowHistorySnapshot.valid
-        ? that._shadowHistorySnapshot.cloudOffset
-        : that._cloudOffset,
-    u_sceneGISCloudShadowInverseMatrices: () => that._shadowInverseMatrices,
-    u_sceneGISCloudShadowIntervals: () => that._shadowIntervals,
-    u_sceneGISCloudShadowCascadeCount: () => that._shadowCascadeCount,
-    u_sceneGISShowCloudShadows: () =>
-      that._showClouds &&
-      that.hasCloudResources() &&
-      that._owner._showCloudShadows &&
-      that._shadowCloudCasterActive,
-    u_sceneGISShowCrepuscularRays: () =>
-      that._showClouds &&
-      that.hasCloudResources() &&
-      that._owner._showCrepuscularRays &&
-      that._shadowCloudCasterActive,
-    u_sceneGISShadowSurfacePosition: () => that._frame.surfacePosition,
-    u_sceneGISShadowEast: () => that._frame.east,
-    u_sceneGISShadowNorth: () => that._frame.north,
-    u_sceneGISShadowVertical: () => that._frame.vertical,
-    u_sceneGISShadowSunDirection: () => that._primaryLightDirection,
-    u_sceneGISPrimaryLightScale: () => that._primaryLightScale,
-    u_sceneGISShadowCameraPosition: () => that._frame.cameraPosition,
-    u_sceneGISCloudShadowCameraRelativePosition: () =>
-      that._shadowCameraRelative,
-    u_sceneGISShadowCloudTop: () => that._shadowCloudSupport.y,
-    u_sceneGISShadowOrigin: () => that._shadowOrigin,
-    u_sceneGISShadowOriginDelta: () => that._shadowOriginDelta,
-    u_sceneGISShadowCascadeIndex: () => that._shadowCascadeIndex,
-    u_sceneGISShadowRayCenter: () =>
-      that._shadowCenters[that._shadowCascadeIndex],
-    u_sceneGISShadowRayRight: () => that._shadowLightRightWorld,
-    u_sceneGISShadowRayUp: () => that._shadowLightUpWorld,
-    u_sceneGISShadowRayDirection: () => that._shadowRayDirectionWorld,
-    u_sceneGISShadowHalfSize: () =>
-      that._shadowHalfSizes[that._shadowCascadeIndex],
-    u_sceneGISShadowHalfSizes: () => that._shadowHalfSizes,
-    u_sceneGISShadowGridCenter: () =>
-      that._shadowGridCenters[that._shadowCascadeIndex],
-    u_sceneGISShadowGridCenters: () => that._shadowGridCenters,
-    u_sceneGISShadowRayOffset: () => cloudShadowMaximumDistance,
-    u_sceneGISShadowFootprint: () => {
-      const halfSize = that._shadowHalfSizes[that._shadowCascadeIndex];
-      const resolution = that._globeShadowResources?.resolution ?? 1;
-      return (Math.max(halfSize.x, halfSize.y) * 2.0) / resolution;
-    },
-    u_sceneGISShadowSteps: () =>
-      cloudQualityProfiles[that._owner._cloudQuality].shadowSteps,
+
+    ...this._cloudPass.createUniformMap(),
+    ...this._cloudShadowPass.createUniformMap(),
+    ...this._bloomPass.createUniformMap(),
   };
 }
 
@@ -333,6 +127,16 @@ SceneGISEnvironmentEffectsRenderer.prototype = Object.create(
 );
 SceneGISEnvironmentEffectsRenderer.prototype.constructor =
   SceneGISEnvironmentEffectsRenderer;
+
+Object.defineProperty(
+  SceneGISEnvironmentEffectsRenderer.prototype,
+  "_resources",
+  {
+    get: function () {
+      return this._renderResources.current;
+    },
+  },
+);
 
 Object.defineProperty(
   SceneGISEnvironmentEffectsRenderer.prototype,
@@ -356,24 +160,20 @@ SceneGISEnvironmentEffectsRenderer.prototype.publishResources = function (
   buffers,
 ) {
   const candidate = createResources(this, context, buffers);
-  this.cancelAtmospherePreparation();
-  this.cancelCloudPreparation();
-  const previous = this._resources;
   releasePagedColorPreparations(this);
-  this._resources = candidate;
+  const previous = this._renderResources.swap(candidate);
   // Auxiliary passes borrow the generation's fullscreen quad, but own their
   // programs and targets. Rebind before disposing the previous vertex array.
-  Bloom.rebind(this._bloomResources, candidate.vertexArray);
-  CloudShadows.rebind(this, candidate.vertexArray);
-  CloudPass.clearOutput(this);
+  this._bloomPass.rebind(candidate.vertexArray);
+  this._cloudShadowPass.rebind(candidate.vertexArray);
+  this._cloudPass.clearOutput();
   this.invalidateCloudHistory("generation-replacement");
   destroyResources(previous);
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.cancelAtmospherePreparation =
   function () {
-    Resources.releasePrograms(this._pendingAtmospherePrograms);
-    this._pendingAtmospherePrograms = undefined;
+    this._renderResources.cancelAtmospherePreparation();
   };
 
 SceneGISEnvironmentEffectsRenderer.prototype.currentAerialProgram =
@@ -388,7 +188,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.currentAerialProgram =
 
 SceneGISEnvironmentEffectsRenderer.prototype.prepareAtmosphereResources =
   function (context, buffers) {
-    return Resources.prepareAtmosphere(this, context, buffers);
+    return this._renderResources.prepareAtmosphere(context, buffers);
   };
 
 SceneGISEnvironmentEffectsRenderer.prototype.hasCloudResources = function () {
@@ -411,21 +211,20 @@ SceneGISEnvironmentEffectsRenderer.prototype.cloudsReady = function () {
   return (
     this.hasCloudResources() &&
     ((!this._owner._showCloudShadows && !this._owner._showCrepuscularRays) ||
-      defined(this._globeShadowResources))
+      this._cloudShadowPass.ready)
   );
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.cancelCloudPreparation =
   function () {
-    Resources.releasePrograms(this._pendingCloudResources?.resources);
-    this._pendingCloudResources = undefined;
+    this._renderResources.cancelCloudPreparation();
   };
 
 SceneGISEnvironmentEffectsRenderer.prototype.prepareCloudResources = function (
   context,
   buffers,
 ) {
-  return Resources.prepareClouds(this, context, buffers);
+  return this._renderResources.prepareClouds(context, buffers);
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.hasResources = function () {
@@ -436,7 +235,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.prepareGlobeLighting = function (
   frameState,
   time = frameState.time,
 ) {
-  Lighting.prepare(this, frameState, time);
+  CelestialLighting.prepare(this, frameState, time);
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.getPrimaryLightState =
@@ -448,7 +247,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.getPrimaryLightState =
 
 SceneGISEnvironmentEffectsRenderer.prototype.releaseGlobeLighting =
   function () {
-    Lighting.release(this);
+    CelestialLighting.release(this);
   };
 
 SceneGISEnvironmentEffectsRenderer.prototype.setShow = function (
@@ -458,12 +257,12 @@ SceneGISEnvironmentEffectsRenderer.prototype.setShow = function (
   showClouds,
 ) {
   if (this._showClouds !== showClouds) {
-    CloudPass.clearOutput(this);
+    this._cloudPass.clearOutput();
     this.invalidateCloudHistory("show-clouds");
   }
   if (!showClouds) {
     this.cancelCloudPreparation();
-    CloudShadows.cancelShadowPreparation(this);
+    this._cloudShadowPass.cancelPreparation();
   }
   this._showAtmosphere = showAtmosphere;
   this._showAerialPerspective = showAerialPerspective;
@@ -474,17 +273,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.setShow = function (
 SceneGISEnvironmentEffectsRenderer.prototype.invalidateCloudHistory = function (
   reason = "explicit",
 ) {
-  this._cloudHistoryValid = false;
-  this._cloudHistorySnapshot.valid = false;
-  this._cloudHistoryWeight = 0.0;
-  this._cloudHistoryStationary = false;
-  this._cloudHistoryReprojection = false;
-  this._cloudHistoryDiagnostics.stationary = false;
-  this._cloudHistoryDiagnostics.mode = "invalid-spatial-only";
-  this._cloudHistoryDiagnostics.resetReason = reason;
-  this._cloudHistoryDiagnostics.historyValid = false;
-  this._cloudHistoryDiagnostics.weight = 0.0;
-  this._cloudHistoryPendingResetReason = reason;
+  this._cloudPass.invalidateHistory(reason);
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.renderBackground = function (
@@ -502,7 +291,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.renderBackground = function (
     return;
   }
 
-  CloudShadows.execute(this, frameState, passState);
+  this._cloudShadowPass.execute(frameState, passState);
   if (this._showAtmosphere) {
     this._resources.backgroundCommand.execute(frameState.context, passState);
     if (
@@ -1067,7 +856,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
     // The native depth mode may change after the controller update.
     this._scene.requestRender();
     return bloomActive
-      ? Bloom.execute(this, context, colorTexture, depthTexture)
+      ? this._bloomPass.execute(context, colorTexture, depthTexture)
       : colorTexture;
   }
   void idTexture;
@@ -1091,19 +880,19 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
     }
   }
   if (this._forwardActive && !beforeTranslucency) {
-    CloudPass.clearOutput(this);
+    this._cloudPass.clearOutput();
     return bloomActive
-      ? Bloom.execute(this, context, colorTexture, depthTexture)
+      ? this._bloomPass.execute(context, colorTexture, depthTexture)
       : colorTexture;
   }
-  const cloudPassExecuted = CloudPass.execute(this, context, depthTexture);
+  const cloudPassExecuted = this._cloudPass.execute(context, depthTexture);
   if (
     !cloudPassExecuted &&
     !this._showAerialPerspective &&
     !this._showHeightFog
   ) {
     return bloomActive
-      ? Bloom.execute(this, context, colorTexture, depthTexture)
+      ? this._bloomPass.execute(context, colorTexture, depthTexture)
       : colorTexture;
   }
   const hdrTexture = executeAerial(
@@ -1115,7 +904,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
     beforeTranslucency,
   );
   return bloomActive
-    ? Bloom.execute(this, context, hdrTexture, depthTexture)
+    ? this._bloomPass.execute(context, hdrTexture, depthTexture)
     : hdrTexture;
 };
 
@@ -1155,21 +944,17 @@ function executeAerial(
     renderer._inputColorTexture = undefined;
     renderer._depthTexture = undefined;
     if (!retainClouds) {
-      CloudPass.clearOutput(renderer);
+      renderer._cloudPass.clearOutput();
     }
   }
 }
 
 SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
   releasePagedColorPreparations(this);
-  this.cancelAtmospherePreparation();
-  this.cancelCloudPreparation();
   this.releaseGlobeLighting();
-  destroyResources(this._resources);
-  Bloom.destroy(this._bloomResources);
-  CloudPass.clearOutput(this);
-  this._resources = undefined;
-  this._bloomResources = undefined;
+  this._cloudPass.release();
+  this._bloomPass.release();
+  this._renderResources.release();
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.detach = function () {

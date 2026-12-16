@@ -461,8 +461,8 @@ describe("SceneGIS/Scene/SceneGISDefaultEnvironment", function () {
     const resources = renderer._resources;
     expect(resources.cloudShapeTexture).toBeUndefined();
     expect(resources.cloudProgram).toBeUndefined();
-    expect(renderer._globeShadowResources).toBeUndefined();
-    expect(renderer._bloomResources).toBeUndefined();
+    expect(renderer._cloudShadowPass._atlas).toBeUndefined();
+    expect(renderer._bloomPass._targets).toBeUndefined();
     expect(scene.highDynamicRange).toBe(false);
     expect(scene.frameState._sceneGISGlobeLighting.active).toBe(true);
     expect(scene.context._gl.getError()).toBe(0);
@@ -480,11 +480,11 @@ describe("SceneGIS/Scene/SceneGISDefaultEnvironment", function () {
     expect(fetch.calls.count()).toBe(8);
     expect(resources.scatteringTexture).toBe(lut);
     expect(resources.cloudShapeTexture).toBeDefined();
-    expect(renderer._globeShadowResources).toBeUndefined();
+    expect(renderer._cloudShadowPass._atlas).toBeUndefined();
     expect(scene.context._gl.getError()).toBe(0);
     effects.showClouds = false;
     scene.renderForSpecs();
-    expect(renderer._cloudPassActive).toBe(false);
+    expect(renderer._cloudPass._active).toBe(false);
     const cloud = resources.cloudShapeTexture;
     scene.destroyForSpecs();
     scene = undefined;

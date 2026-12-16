@@ -10,7 +10,7 @@ import {
   SceneGISPlanarWorld,
 } from "../../../../index.js";
 import createScene from "../../../../../../Specs/createScene.js";
-import SceneGISAtmosphereReferenceFrame from "../../../../Source/SceneGIS/Scene/_private/_SceneGISAtmosphereReferenceFrame.js";
+import SceneGISAtmosphereReferenceFrame from "../../../../Source/SceneGIS/Scene/_private/Environment/Atmosphere/_SceneGISAtmosphereReferenceFrame.js";
 
 describe("SceneGIS/Scene/_private/SceneGISAtmosphereReferenceFrame", function () {
   let scene;

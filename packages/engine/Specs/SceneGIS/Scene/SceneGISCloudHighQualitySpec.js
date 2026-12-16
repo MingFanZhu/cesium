@@ -12,7 +12,7 @@ import {
   Texture,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js";
+import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsRenderer.js";
 import resolveSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudResolveFS.js";
 import producerSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudFS.js";
 

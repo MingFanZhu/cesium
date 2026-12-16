@@ -8,7 +8,7 @@ import {
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
-import SceneGISEnvironmentEffectsPipeline from "../../../Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsPipeline.js";
+import SceneGISEnvironmentEffectsPipeline from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsPipeline.js";
 
 describe("SceneGIS/Scene/SceneGISAdvancedEnvironmentRenderSlot", function () {
   let scene;

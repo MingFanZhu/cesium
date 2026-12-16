@@ -62,7 +62,7 @@ import { acquirePagedColorProgram } from "../../../Source/SceneGIS/Scene/_privat
 import ShaderSource from "../../../Source/Renderer/ShaderSource.js";
 import TextureWrap from "../../../Source/Renderer/TextureWrap.js";
 import TextureMinificationFilter from "../../../Source/Renderer/TextureMinificationFilter.js";
-import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js";
+import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsRenderer.js";
 import aerialFragmentSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
 import atmosphereSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
 import brunetonCommonSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
@@ -1723,10 +1723,16 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
           targetB = createCloudReplayTarget(width, height);
           effects._pipeline._depthTexture = depthTexture;
           command.framebuffer = targetA.framebuffer;
-          command.execute(scene.context, effects._pipeline._cloudPassState);
+          command.execute(
+            scene.context,
+            effects._pipeline._cloudPass._tracePassState,
+          );
           const independentA = targetA.read();
           command.framebuffer = targetB.framebuffer;
-          command.execute(scene.context, effects._pipeline._cloudPassState);
+          command.execute(
+            scene.context,
+            effects._pipeline._cloudPass._tracePassState,
+          );
           const independentB = targetB.read();
           effects._pipeline._depthTexture = undefined;
           command.framebuffer = ownerFramebuffer;
@@ -2753,7 +2759,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
         render();
         expect(traces).toBe(11);
         expect(resolves).toBe(11);
-        expect(renderer._cloudHistoryStationary).toBe(true);
+        expect(renderer._cloudPass._historyStationary).toBe(true);
         moving = true;
         taa.enabled = true;
         scene.camera.moveRight(1);
@@ -2763,7 +2769,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
           scene.camera.frustum.width = 3000;
         }
         render();
-        expect(renderer._cloudHistoryStationary).toBe(false);
+        expect(renderer._cloudPass._historyStationary).toBe(false);
         expect(resources.cloudHistoryFramebuffer0).toBe(history0);
         expect(resources.cloudHistoryFramebuffer1).toBe(history1);
         effects.disconnectedCallback(effects._element);
@@ -5042,7 +5048,7 @@ ${hardCascadeLibrary}`;
         source.includes("SCENEGIS_ADVANCED_LIGHTING"),
       ),
     ).shaderProgram;
-    const shadow = pipeline._globeShadowResources;
+    const shadow = pipeline._cloudShadowPass._atlas;
     const producer = spyOn(shadow.command, "execute").and.callThrough();
     const resolve = spyOn(shadow.resolveCommand, "execute").and.callThrough();
     effects.showCloudShadows = true;
@@ -5056,7 +5062,7 @@ ${hardCascadeLibrary}`;
     scene.renderForSpecs(time);
     expect(producer).toHaveBeenCalledTimes(2);
     expect(resolve).toHaveBeenCalledTimes(1);
-    expect(pipeline._globeShadowResources).toBe(shadow);
+    expect(pipeline._cloudShadowPass._atlas).toBe(shadow);
 
     function receiverHeights() {
       return executeHalfFloatQuad(
@@ -5118,7 +5124,9 @@ ${hardCascadeLibrary}`;
     effects.cloudTime = 0.5;
     render(20000001, -30000000);
     expect(shadow.historyValid).toBe(true);
-    expect(pipeline._shadowOriginDelta).toEqual(new Cartesian3(1, 0, 0));
+    expect(pipeline._cloudShadowPass._originDelta).toEqual(
+      new Cartesian3(1, 0, 0),
+    );
     expect(receiverHeights()[0].every(Number.isFinite)).toBe(true);
     const velocity = executeHalfFloatQuad(
       [
@@ -5139,7 +5147,7 @@ ${hardCascadeLibrary}`;
     expect(scene.frameState._sceneGISPlanarLighting.showCloudShadows).toBe(
       false,
     );
-    expect(pipeline._globeShadowResources).toBe(shadow);
+    expect(pipeline._cloudShadowPass._atlas).toBe(shadow);
     const shadowFramebuffers = [
       shadow.currentFramebuffer,
       shadow.historyFramebuffer0,
@@ -5199,7 +5207,7 @@ ${hardCascadeLibrary}`;
     scene.frameState.time = fixedTime;
     effects._pipeline._celestialFrameNumber = undefined;
     effects.update(scene, fixedTime);
-    const shadow = effects._pipeline._globeShadowResources;
+    const shadow = effects._pipeline._cloudShadowPass._atlas;
     const execute = spyOn(shadow.command, "execute").and.callThrough();
     const resolve = spyOn(shadow.resolveCommand, "execute").and.callThrough();
     scene.renderForSpecs(fixedTime);
@@ -5482,11 +5490,12 @@ ${hardCascadeLibrary}`;
     const receiverClipX = ((firstX + 0.5) / shadow.resolution) * 2.0 - 1.0;
     const receiverClipY = ((firstY + 0.5) / shadow.resolution) * 2.0 - 1.0;
     const producerRayOrigin = Matrix4.multiplyByPoint(
-      effects._pipeline._shadowInverseMatrices[0],
+      effects._pipeline._cloudShadowPass._inverseMatrices[0],
       new Cartesian3(receiverClipX, receiverClipY, -1.0),
       new Cartesian3(),
     );
-    const producerRayDirection = effects._pipeline._shadowRayDirectionWorld;
+    const producerRayDirection =
+      effects._pipeline._cloudShadowPass._rayDirectionWorld;
     const receiverQuadraticB =
       2.0 * Cartesian3.dot(producerRayOrigin, producerRayDirection);
     const receiverQuadraticC =
@@ -5507,7 +5516,7 @@ ${hardCascadeLibrary}`;
       new Cartesian3(),
     );
     const projectedReceiver = Matrix4.multiplyByPoint(
-      effects._pipeline._shadowMatrices[0],
+      effects._pipeline._cloudShadowPass._matrices[0],
       fixedReceiver,
       new Cartesian3(),
     );
@@ -5547,10 +5556,12 @@ ${hardCascadeLibrary}`;
     const receiverViewDepthOverride = { value: undefined };
     const receiverUniformMap = {
       u_sceneGISCloudShadowAtlas: () => receiverAtlasTexture,
-      u_sceneGISCloudShadowMatrices: () => effects._pipeline._shadowMatrices,
-      u_sceneGISCloudShadowIntervals: () => effects._pipeline._shadowIntervals,
+      u_sceneGISCloudShadowMatrices: () =>
+        effects._pipeline._cloudShadowPass._matrices,
+      u_sceneGISCloudShadowIntervals: () =>
+        effects._pipeline._cloudShadowPass._intervals,
       u_sceneGISCloudShadowCascadeCount: () =>
-        effects._pipeline._shadowCascadeCount,
+        effects._pipeline._cloudShadowPass._cascadeCount,
       u_sceneGISShadowSunDirection: () =>
         effects._pipeline._primaryLightDirection,
       u_sceneGISPrimaryLightDirection: () =>
@@ -5564,9 +5575,9 @@ ${hardCascadeLibrary}`;
           ? receiverViewDepthOverride.value()
           : receiverViewDepth(),
       u_testMutationViewDepth: () =>
-        effects._pipeline._shadowIntervals[0].y * 0.9,
+        effects._pipeline._cloudShadowPass._intervals[0].y * 0.9,
       u_testMutationEuclideanDepth: () =>
-        effects._pipeline._shadowIntervals[0].y * 1.8,
+        effects._pipeline._cloudShadowPass._intervals[0].y * 1.8,
     };
     const receiverPixel = executeHalfFloatQuad(
       [cloudShadowTestSource, receiverFragmentSource],
@@ -5577,7 +5588,7 @@ ${hardCascadeLibrary}`;
     expect(receiverPixel.slice(0, 2).every(Number.isFinite)).toBe(true);
     expect(receiverPixel[2]).toBe(
       effects._pipeline._uniformMap.u_sceneGISCloudShadowCascadeCount() > 1 &&
-        receiverViewDepth() > effects._pipeline._shadowIntervals[0].y
+        receiverViewDepth() > effects._pipeline._cloudShadowPass._intervals[0].y
         ? 1.0
         : 0.0,
     );
@@ -5680,7 +5691,7 @@ ${hardCascadeLibrary}`;
       { uniformMap: receiverUniformMap },
     )[0];
     const legacyOriginalSurfaceReceiver = renderSurfaceReceiver();
-    receiverCloudTop = effects._pipeline._shadowCloudSupport.y;
+    receiverCloudTop = effects._pipeline._cloudShadowPass._cloudSupport.y;
     const wrongReceiverFragmentSource = receiverFragmentSource.replace(
       "u_testReceiver, u_testViewDepth",
       "u_testReceiver + vec3(50000.0, 0.0, 0.0), u_testViewDepth",
@@ -5694,8 +5705,10 @@ ${hardCascadeLibrary}`;
       .withContext("wrong receiver ECEF coordinate mutation")
       .toBeGreaterThan(0.001);
 
-    const transitionNearDepth = effects._pipeline._shadowIntervals[0].y * 0.5;
-    const transitionFarDepth = effects._pipeline._shadowIntervals[0].y * 1.8;
+    const transitionNearDepth =
+      effects._pipeline._cloudShadowPass._intervals[0].y * 0.5;
+    const transitionFarDepth =
+      effects._pipeline._cloudShadowPass._intervals[0].y * 1.8;
     const transitionDirection = Cartesian3.clone(
       effects._pipeline._frame.cameraDirection,
       new Cartesian3(),
@@ -5740,7 +5753,7 @@ ${hardCascadeLibrary}`;
     };
     for (const cascade of [0, 1]) {
       const transitionClip = Matrix4.multiplyByPoint(
-        effects._pipeline._shadowMatrices[cascade],
+        effects._pipeline._cloudShadowPass._matrices[cascade],
         fixedReceiver,
         new Cartesian3(),
       );
@@ -5764,7 +5777,8 @@ ${hardCascadeLibrary}`;
     expect(transitionNearPixel[2]).toBe(0.0);
     expect(transitionFarPixel[2]).toBe(1.0);
     const transitionTexelFootprint =
-      (2.0 * effects._pipeline._shadowHalfSizes[1].x) / shadow.resolution;
+      (2.0 * effects._pipeline._cloudShadowPass._halfSizes[1].x) /
+      shadow.resolution;
     const receiverRadius = Cartesian3.magnitude(fixedReceiver);
     const shadowTopRadius =
       effects._pipeline._uniformMap.u_sceneGISShadowCloudTop();
@@ -5850,12 +5864,12 @@ ${hardCascadeLibrary}`;
       .withContext("ECEF reprojection remains available through rotation")
       .toBe(true);
     const previousReceiverClip = Matrix4.multiplyByPoint(
-      effects._pipeline._shadowPreviousMatrices[0],
+      effects._pipeline._cloudShadowPass._previousMatrices[0],
       fixedReceiver,
       new Cartesian3(),
     );
     const currentReceiverClip = Matrix4.multiplyByPoint(
-      effects._pipeline._shadowMatrices[0],
+      effects._pipeline._cloudShadowPass._matrices[0],
       fixedReceiver,
       new Cartesian3(),
     );
@@ -5901,9 +5915,10 @@ ${hardCascadeLibrary}`;
       { uniformMap: receiverUniformMap },
     )[0];
     const legacyOrbitedSurfaceReceiver = renderSurfaceReceiver();
-    receiverCloudTop = effects._pipeline._shadowCloudSupport.y;
+    receiverCloudTop = effects._pipeline._cloudShadowPass._cloudSupport.y;
     const receiverTexelFootprint =
-      (2.0 * effects._pipeline._shadowHalfSizes[0].x) / shadow.resolution;
+      (2.0 * effects._pipeline._cloudShadowPass._halfSizes[0].x) /
+      shadow.resolution;
     const receiverBinary16Tolerance =
       Math.max(Math.abs(originalReceiverOpticalDepth), 1.0) / 1024.0;
     const receiverOpticalDepthTolerance =
@@ -6084,23 +6099,23 @@ ${hardCascadeLibrary}`;
       shadow.clearCommand.framebuffer = shadow.currentFramebuffer.framebuffer;
       shadow.clearCommand.execute(
         scene.context,
-        effects._pipeline._shadowPassState,
+        effects._pipeline._cloudShadowPass._passState,
       );
       shadow.command.framebuffer = shadow.currentFramebuffer.framebuffer;
-      const viewport = effects._pipeline._shadowPassState.viewport;
+      const viewport = effects._pipeline._cloudShadowPass._passState.viewport;
       for (
         let cascade = 0;
-        cascade < effects._pipeline._shadowCascadeCount;
+        cascade < effects._pipeline._cloudShadowPass._cascadeCount;
         cascade++
       ) {
-        effects._pipeline._shadowCascadeIndex = cascade;
+        effects._pipeline._cloudShadowPass._cascadeIndex = cascade;
         viewport.x = (cascade % 2) * shadow.resolution;
         viewport.y = Math.floor(cascade / 2) * shadow.resolution;
         viewport.width = shadow.resolution;
         viewport.height = shadow.resolution;
         shadow.command.execute(
           scene.context,
-          effects._pipeline._shadowPassState,
+          effects._pipeline._cloudShadowPass._passState,
         );
       }
       return readHalfTextureRawBits(
@@ -6134,8 +6149,12 @@ ${hardCascadeLibrary}`;
     const expectedShadowBottom =
       effects._pipeline._frame.baseHeight + effects.cloudBaseHeight;
     const expectedShadowTop = expectedShadowBottom + 1450.0;
-    expect(effects._pipeline._shadowCloudSupport.x).toBe(expectedShadowBottom);
-    expect(effects._pipeline._shadowCloudSupport.y).toBe(expectedShadowTop);
+    expect(effects._pipeline._cloudShadowPass._cloudSupport.x).toBe(
+      expectedShadowBottom,
+    );
+    expect(effects._pipeline._cloudShadowPass._cloudSupport.y).toBe(
+      expectedShadowTop,
+    );
     expect(effects._pipeline._globeLightingRecord.cloudTop).toBe(
       expectedShadowTop,
     );
@@ -6198,7 +6217,7 @@ ${hardCascadeLibrary}`;
     receiverAtlasTexture = shadow.outputFramebuffer.getColorTexture(0);
     effects.cloudPreset = "cirrus";
     effects.update(scene, fixedTime);
-    expect(effects._pipeline._shadowCloudCasterActive).toBe(false);
+    expect(effects._pipeline._cloudShadowPass._cloudCasterActive).toBe(false);
     expect(effects._pipeline._globeLightingRecord.showCloudShadows).toBe(false);
     expect(effects._pipeline._globeLightingRecord.showCrepuscularRays).toBe(
       false,
@@ -6319,7 +6338,7 @@ ${hardCascadeLibrary}`;
       0.0, 1.0,
     ]);
     const miniInverseMatrix = Matrix4.multiply(
-      effects._pipeline._shadowInverseMatrices[0],
+      effects._pipeline._cloudShadowPass._inverseMatrices[0],
       miniClipTransform,
       new Matrix4(),
     );
@@ -6335,7 +6354,7 @@ ${hardCascadeLibrary}`;
     effects._pipeline._uniformMap.u_sceneGISCloudShadowPreviousMatrices = () =>
       miniMatrices;
     effects._pipeline._uniformMap.u_cloudStbnSlice = () => controlledStbnSlice;
-    effects._pipeline._shadowCascadeIndex = 0;
+    effects._pipeline._cloudShadowPass._cascadeIndex = 0;
     shadow.command.framebuffer = miniFramebuffer;
     const controlledStbnSource = cloudShadowFragmentSource.replace(
       / {8}float normalizedDensity = sceneGISGlobeCloudShadowDensitySample\([\s\S]*? {12}unusedHeightGradient\);/,
@@ -6631,13 +6650,13 @@ ${hardCascadeLibrary}`;
         texelPhase(
           Cartesian3.dot(
             ownerGroundReceiver,
-            effects._pipeline._shadowLightRightWorld,
+            effects._pipeline._cloudShadowPass._lightRightWorld,
           ) / texelSize,
         ),
         texelPhase(
           Cartesian3.dot(
             ownerGroundReceiver,
-            effects._pipeline._shadowLightUpWorld,
+            effects._pipeline._cloudShadowPass._lightUpWorld,
           ) / texelSize,
         ),
       ];
@@ -6672,9 +6691,9 @@ ${hardCascadeLibrary}`;
       scene.context.uniformState.updateCamera(scene.camera);
     };
     const producerBounds = function (cascade) {
-      const interval = effects._pipeline._shadowIntervals[cascade];
-      const near = effects._pipeline._shadowNear;
-      const far = effects._pipeline._shadowFar;
+      const interval = effects._pipeline._cloudShadowPass._intervals[cascade];
+      const near = effects._pipeline._cloudShadowPass._near;
+      const far = effects._pipeline._cloudShadowPass._far;
       const fade = function (split) {
         return 0.25 * (split / far) ** 2 * (far - near);
       };
@@ -6684,9 +6703,9 @@ ${hardCascadeLibrary}`;
       };
     };
     const buildLegacyShadowMatrix = function (geometry, resolution) {
-      const right = effects._pipeline._shadowLightRightWorld;
-      const up = effects._pipeline._shadowLightUpWorld;
-      const ray = effects._pipeline._shadowRayDirectionWorld;
+      const right = effects._pipeline._cloudShadowPass._lightRightWorld;
+      const up = effects._pipeline._cloudShadowPass._lightUpWorld;
+      const ray = effects._pipeline._cloudShadowPass._rayDirectionWorld;
       const texel = (2.0 * geometry.radius) / resolution;
       const snappedX =
         Math.round(Cartesian3.dot(geometry.center, right) / texel) * texel;
@@ -6730,16 +6749,17 @@ ${hardCascadeLibrary}`;
     installFixedCloudStbn();
     const ownerTime = JulianDate.fromIso8601("2026-06-21T10:30:00Z");
     setOwnerCamera(ownerCameras[0], ownerTime);
-    const ownerShadow = effects._pipeline._globeShadowResources;
+    const ownerShadow = effects._pipeline._cloudShadowPass._atlas;
     const receiverTexel =
-      (2.0 * effects._pipeline._shadowHalfSizes[0].x) / ownerShadow.resolution;
+      (2.0 * effects._pipeline._cloudShadowPass._halfSizes[0].x) /
+      ownerShadow.resolution;
     const ownerReceivers = [-4.0, 0.0, 4.0].map((offset) =>
       Cartesian3.multiplyByScalar(
         Cartesian3.normalize(
           Cartesian3.add(
             ownerGroundReceiver,
             Cartesian3.multiplyByScalar(
-              effects._pipeline._shadowLightRightWorld,
+              effects._pipeline._cloudShadowPass._lightRightWorld,
               offset * receiverTexel,
               new Cartesian3(),
             ),
@@ -6925,8 +6945,8 @@ ${hardCascadeLibrary}`;
     );
     expect(inverseAnalyticDensitySource).not.toBe(analyticDensitySource);
     const shadowTexelWitness = function (receiver) {
-      const matrix = effects._pipeline._shadowMatrices[0];
-      const inverse = effects._pipeline._shadowInverseMatrices[0];
+      const matrix = effects._pipeline._cloudShadowPass._matrices[0];
+      const inverse = effects._pipeline._cloudShadowPass._inverseMatrices[0];
       const clip = Matrix4.multiplyByPoint(matrix, receiver, new Cartesian3());
       const pixelX = Math.floor((clip.x * 0.5 + 0.5) * ownerShadow.resolution);
       const pixelY = Math.floor((clip.y * 0.5 + 0.5) * ownerShadow.resolution);
@@ -6944,17 +6964,26 @@ ${hardCascadeLibrary}`;
         clip: [clip.x, clip.y],
         pixel: [pixelX, pixelY],
         rayPlane: [
-          Cartesian3.dot(rayOrigin, effects._pipeline._shadowLightRightWorld),
-          Cartesian3.dot(rayOrigin, effects._pipeline._shadowLightUpWorld),
+          Cartesian3.dot(
+            rayOrigin,
+            effects._pipeline._cloudShadowPass._lightRightWorld,
+          ),
+          Cartesian3.dot(
+            rayOrigin,
+            effects._pipeline._cloudShadowPass._lightUpWorld,
+          ),
         ],
       };
     };
     const fixedLightPlane = new Cartesian2(
       Cartesian3.dot(
         ownerReceivers[0],
-        effects._pipeline._shadowLightRightWorld,
+        effects._pipeline._cloudShadowPass._lightRightWorld,
       ),
-      Cartesian3.dot(ownerReceivers[0], effects._pipeline._shadowLightUpWorld),
+      Cartesian3.dot(
+        ownerReceivers[0],
+        effects._pipeline._cloudShadowPass._lightUpWorld,
+      ),
     );
     const fixedGridCoordinate = new Cartesian2(6418.5, 26021.5);
     const fixedDensityPosition = Cartesian3.multiplyByScalar(
@@ -7000,12 +7029,12 @@ ${hardCascadeLibrary}`;
     const runProducerProbe = function (program) {
       const values = [];
       ownerShadow.historyValid = false;
-      effects._pipeline._shadowHistorySnapshot.valid = false;
+      effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
       ownerShadow.command.shaderProgram = program;
       for (const ownerCamera of ownerCameras) {
         setOwnerCamera(ownerCamera, ownerTime);
         ownerShadow.historyValid = false;
-        effects._pipeline._shadowHistorySnapshot.valid = false;
+        effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
         effects._pipeline.renderBackground(
           scene.frameState,
           new PassState(scene.context),
@@ -7033,7 +7062,7 @@ ${hardCascadeLibrary}`;
     ) {
       const witness = [];
       ownerShadow.command.shaderProgram = producerProgram;
-      effects._pipeline._shadowHistorySnapshot.valid = false;
+      effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
       ownerShadow.historyValid = false;
       for (
         let cameraIndex = 0;
@@ -7043,14 +7072,14 @@ ${hardCascadeLibrary}`;
         const ownerCamera = ownerCameras[cameraIndex];
         setOwnerCamera(ownerCamera, ownerTime);
         if (cameraIndex === 0) {
-          effects._pipeline._shadowHistorySnapshot.valid = false;
+          effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
           ownerShadow.historyValid = false;
         }
         const coverage = [];
         const legacyRadii = [];
         for (
           let cascade = 0;
-          cascade < effects._pipeline._shadowCascadeCount;
+          cascade < effects._pipeline._cloudShadowPass._cascadeCount;
           cascade++
         ) {
           const bounds = producerBounds(cascade);
@@ -7062,7 +7091,7 @@ ${hardCascadeLibrary}`;
           let maximumClip = 0.0;
           for (const corner of geometry.corners) {
             const clip = Matrix4.multiplyByPoint(
-              effects._pipeline._shadowMatrices[cascade],
+              effects._pipeline._cloudShadowPass._matrices[cascade],
               corner,
               new Cartesian3(),
             );
@@ -7081,23 +7110,26 @@ ${hardCascadeLibrary}`;
             );
             Matrix4.clone(
               legacyMatrix,
-              effects._pipeline._shadowMatrices[cascade],
+              effects._pipeline._cloudShadowPass._matrices[cascade],
             );
             Matrix4.inverse(
               legacyMatrix,
-              effects._pipeline._shadowInverseMatrices[cascade],
+              effects._pipeline._cloudShadowPass._inverseMatrices[cascade],
             );
-            effects._pipeline._shadowHalfSizes[cascade].x = geometry.radius;
-            effects._pipeline._shadowHalfSizes[cascade].y = geometry.radius;
+            effects._pipeline._cloudShadowPass._halfSizes[cascade].x =
+              geometry.radius;
+            effects._pipeline._cloudShadowPass._halfSizes[cascade].y =
+              geometry.radius;
             if (!ownerShadow.historyValid) {
               Matrix4.clone(
                 legacyMatrix,
-                effects._pipeline._shadowPreviousMatrices[cascade],
+                effects._pipeline._cloudShadowPass._previousMatrices[cascade],
               );
             }
           }
         }
-        const productRadius = effects._pipeline._shadowHalfSizes[0].x;
+        const productRadius =
+          effects._pipeline._cloudShadowPass._halfSizes[0].x;
         const productPhase = shadowGridPhase(
           productRadius,
           ownerShadow.resolution,
@@ -7122,7 +7154,7 @@ ${hardCascadeLibrary}`;
           legacyRadius: legacyRadii[0],
           phase: productPhase,
           rayDirection: Cartesian3.clone(
-            effects._pipeline._shadowRayDirectionWorld,
+            effects._pipeline._cloudShadowPass._rayDirectionWorld,
           ),
           texels,
           rawTexel: texels.map(
@@ -7163,18 +7195,18 @@ ${hardCascadeLibrary}`;
     const runScaleTransition = function (program) {
       scene.camera.frustum.fov = originalFov;
       setOwnerCamera(ownerCameras[0], ownerTime);
-      effects._pipeline._shadowHistorySnapshot.valid = false;
+      effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
       ownerShadow.historyValid = false;
       ownerShadow.command.shaderProgram = ownerProductShadowProgram;
       effects._pipeline.renderBackground(
         scene.frameState,
         new PassState(scene.context),
       );
-      const previousRadius = effects._pipeline._shadowHalfSizes[0].x;
+      const previousRadius = effects._pipeline._cloudShadowPass._halfSizes[0].x;
       scene.camera.frustum.fov = originalFov * 1.1;
       effects.update(scene, ownerTime);
       scene.context.uniformState.updateCamera(scene.camera);
-      const currentRadius = effects._pipeline._shadowHalfSizes[0].x;
+      const currentRadius = effects._pipeline._cloudShadowPass._halfSizes[0].x;
       const historyValidBeforeRender = ownerShadow.historyValid;
       const gridLatticeCompatible =
         effects._pipeline._uniformMap.u_sceneGISCloudShadowGridLatticeCompatible();
@@ -7215,19 +7247,19 @@ ${hardCascadeLibrary}`;
     const runSunTransition = function (program) {
       scene.camera.frustum.fov = originalFov;
       setOwnerCamera(ownerCameras[0], ownerTime);
-      effects._pipeline._shadowHistorySnapshot.valid = false;
+      effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
       ownerShadow.historyValid = false;
       ownerShadow.command.shaderProgram = ownerProductShadowProgram;
       effects._pipeline.renderBackground(
         scene.frameState,
         new PassState(scene.context),
       );
-      const previousRadius = effects._pipeline._shadowHalfSizes[0].x;
+      const previousRadius = effects._pipeline._cloudShadowPass._halfSizes[0].x;
       const previousSunDirection = Cartesian3.clone(
         effects._pipeline._primaryLightDirection,
       );
       setOwnerCamera(ownerCameras[0], sunTransitionTime);
-      const currentRadius = effects._pipeline._shadowHalfSizes[0].x;
+      const currentRadius = effects._pipeline._cloudShadowPass._halfSizes[0].x;
       const currentSunDirection = Cartesian3.clone(
         effects._pipeline._primaryLightDirection,
       );
@@ -7287,7 +7319,7 @@ ${hardCascadeLibrary}`;
     const runLowAngleEndpoint = function (time, program, collectConsumers) {
       setOwnerCamera(ownerCameras[0], time);
       ownerShadow.command.shaderProgram = program;
-      effects._pipeline._shadowHistorySnapshot.valid = false;
+      effects._pipeline._cloudShadowPass._historySnapshot.valid = false;
       ownerShadow.historyValid = false;
       scene.renderForSpecs(time);
       const rawTexture = ownerShadow.currentFramebuffer.getColorTexture(0);
@@ -7333,33 +7365,34 @@ ${hardCascadeLibrary}`;
       }
 
       const gridCoordinate = new Cartesian2(
-        effects._pipeline._shadowGridCenters[0].x +
+        effects._pipeline._cloudShadowPass._gridCenters[0].x +
           maximumX +
           0.5 -
           ownerShadow.resolution * 0.5,
-        effects._pipeline._shadowGridCenters[0].y +
+        effects._pipeline._cloudShadowPass._gridCenters[0].y +
           maximumY +
           0.5 -
           ownerShadow.resolution * 0.5,
       );
-      const halfSize = effects._pipeline._shadowHalfSizes[0];
+      const halfSize = effects._pipeline._cloudShadowPass._halfSizes[0];
       const footprint = (2.0 * halfSize.x) / ownerShadow.resolution;
       const lightPlane = Cartesian3.add(
         Cartesian3.multiplyByScalar(
-          effects._pipeline._shadowLightRightWorld,
+          effects._pipeline._cloudShadowPass._lightRightWorld,
           gridCoordinate.x * footprint,
           new Cartesian3(),
         ),
         Cartesian3.multiplyByScalar(
-          effects._pipeline._shadowLightUpWorld,
+          effects._pipeline._cloudShadowPass._lightUpWorld,
           gridCoordinate.y * footprint,
           new Cartesian3(),
         ),
         new Cartesian3(),
       );
       const cloudTopRadius =
-        6360000.0 + effects._pipeline._shadowCloudSupport.y;
-      const rayDirection = effects._pipeline._shadowRayDirectionWorld;
+        6360000.0 + effects._pipeline._cloudShadowPass._cloudSupport.y;
+      const rayDirection =
+        effects._pipeline._cloudShadowPass._rayDirectionWorld;
       const rayOrigin = Cartesian3.add(
         lightPlane,
         Cartesian3.multiplyByScalar(
@@ -7562,8 +7595,8 @@ ${hardCascadeLibrary}`;
       1000.0,
       Math.max(
         100.0,
-        (effects._pipeline._shadowCloudSupport.y -
-          effects._pipeline._shadowCloudSupport.x) /
+        (effects._pipeline._cloudShadowPass._cloudSupport.y -
+          effects._pipeline._cloudShadowPass._cloudSupport.x) /
           effects._pipeline._uniformMap.u_sceneGISShadowSteps(),
       ),
     );
@@ -7785,8 +7818,8 @@ ${hardCascadeLibrary}`;
     expect(
       cloudResources.cloudTurbulenceTexture.sampler.minificationFilter,
     ).toBe(TextureMinificationFilter.LINEAR_MIPMAP_LINEAR);
-    expect(pipeline._bloomResources).toBeUndefined();
-    const highShadow = pipeline._globeShadowResources;
+    expect(pipeline._bloomPass._targets).toBeUndefined();
+    const highShadow = pipeline._cloudShadowPass._atlas;
     const texture = highShadow.currentFramebuffer.getColorTexture(0);
     expect(texture.width).toBe(1536);
     expect(texture.height).toBe(1536);
@@ -7803,7 +7836,7 @@ ${hardCascadeLibrary}`;
     expect(4 * texture.width * texture.height * 4 * 2).toBe(75497472);
     expect(highShadow.resolveProgram).toBeDefined();
     expect(highShadow.resolveCommand).toBeDefined();
-    expect(pipeline._shadowCascadeCount).toBe(3);
+    expect(pipeline._cloudShadowPass._cascadeCount).toBe(3);
     expect(pipeline._uniformMap.u_cloudPrimarySteps()).toBe(64);
     expect(pipeline._uniformMap.u_cloudFineSteps()).toBe(4);
     expect(pipeline._uniformMap.u_cloudSunSteps()).toBe(4);
@@ -7820,24 +7853,30 @@ ${hardCascadeLibrary}`;
     });
     effects.update(scene, scene.frameState.time);
     function expectWorldAnchoredShadowGrid() {
-      for (let cascade = 0; cascade < pipeline._shadowCascadeCount; cascade++) {
-        const center = pipeline._shadowCenters[cascade];
+      for (
+        let cascade = 0;
+        cascade < pipeline._cloudShadowPass._cascadeCount;
+        cascade++
+      ) {
+        const center = pipeline._cloudShadowPass._centers[cascade];
         const texel =
-          (pipeline._shadowHalfSizes[cascade].x * 2.0) /
-          pipeline._globeShadowResources.resolution;
+          (pipeline._cloudShadowPass._halfSizes[cascade].x * 2.0) /
+          pipeline._cloudShadowPass._atlas.resolution;
         const projectedX =
-          Cartesian3.dot(center, pipeline._shadowLightRightWorld) / texel;
+          Cartesian3.dot(center, pipeline._cloudShadowPass._lightRightWorld) /
+          texel;
         const projectedY =
-          Cartesian3.dot(center, pipeline._shadowLightUpWorld) / texel;
+          Cartesian3.dot(center, pipeline._cloudShadowPass._lightUpWorld) /
+          texel;
         expect(projectedX).toEqualEpsilon(Math.round(projectedX), 1.0e-6);
         expect(projectedY).toEqualEpsilon(Math.round(projectedY), 1.0e-6);
         const clipCenter = Matrix4.multiplyByPoint(
-          pipeline._shadowMatrices[cascade],
+          pipeline._cloudShadowPass._matrices[cascade],
           center,
           new Cartesian3(),
         );
         const reconstructedCenter = Matrix4.multiplyByPoint(
-          pipeline._shadowInverseMatrices[cascade],
+          pipeline._cloudShadowPass._inverseMatrices[cascade],
           clipCenter,
           new Cartesian3(),
         );
@@ -7850,7 +7889,7 @@ ${hardCascadeLibrary}`;
       }
     }
     expectWorldAnchoredShadowGrid();
-    pipeline._shadowHalfSizes.forEach(function (halfSize) {
+    pipeline._cloudShadowPass._halfSizes.forEach(function (halfSize) {
       expect(halfSize.x).toBe(halfSize.y);
     });
     scene.camera.setView({
@@ -7864,9 +7903,11 @@ ${hardCascadeLibrary}`;
     effects.update(scene, scene.frameState.time);
     expectWorldAnchoredShadowGrid();
     const stableShadowRightWorld = Cartesian3.clone(
-      pipeline._shadowLightRightWorld,
+      pipeline._cloudShadowPass._lightRightWorld,
     );
-    const stableShadowUpWorld = Cartesian3.clone(pipeline._shadowLightUpWorld);
+    const stableShadowUpWorld = Cartesian3.clone(
+      pipeline._cloudShadowPass._lightUpWorld,
+    );
     scene.camera.setView({
       destination: Cartesian3.fromDegrees(20.0, 45.0, 500.0),
       orientation: {
@@ -7879,7 +7920,7 @@ ${hardCascadeLibrary}`;
     expectWorldAnchoredShadowGrid();
     expect(
       Cartesian3.equalsEpsilon(
-        pipeline._shadowLightRightWorld,
+        pipeline._cloudShadowPass._lightRightWorld,
         stableShadowRightWorld,
         1.0e-12,
       ),
@@ -7888,7 +7929,7 @@ ${hardCascadeLibrary}`;
       .toBe(true);
     expect(
       Cartesian3.equalsEpsilon(
-        pipeline._shadowLightUpWorld,
+        pipeline._cloudShadowPass._lightUpWorld,
         stableShadowUpWorld,
         1.0e-12,
       ),
@@ -7898,7 +7939,7 @@ ${hardCascadeLibrary}`;
     const resourceKeys = Object.keys(pipeline._resources).sort();
     effects.cloudQuality = "low";
     effects.update(scene, scene.frameState.time);
-    const lowShadow = pipeline._globeShadowResources;
+    const lowShadow = pipeline._cloudShadowPass._atlas;
     const lowTexture = lowShadow.currentFramebuffer.getColorTexture(0);
     expect(lowShadow).not.toBe(highShadow);
     expect(lowTexture.width).toBe(512);
@@ -7906,7 +7947,7 @@ ${hardCascadeLibrary}`;
     expect(lowTexture.width * lowTexture.height * 4 * 2).toBe(2097152);
     expect(3 * lowTexture.width * lowTexture.height * 4 * 2).toBe(6291456);
     expect(4 * lowTexture.width * lowTexture.height * 4 * 2).toBe(8388608);
-    expect(pipeline._shadowCascadeCount).toBe(2);
+    expect(pipeline._cloudShadowPass._cascadeCount).toBe(2);
     expect(pipeline._uniformMap.u_cloudPrimarySteps()).toBe(32);
     expect(pipeline._uniformMap.u_cloudFineSteps()).toBe(1);
     expect(pipeline._uniformMap.u_cloudSunSteps()).toBe(2);
@@ -7914,7 +7955,7 @@ ${hardCascadeLibrary}`;
     expect(pipeline._uniformMap.u_sceneGISShadowSteps()).toBe(25);
     effects.cloudQuality = "medium";
     effects.update(scene, scene.frameState.time);
-    const mediumShadow = pipeline._globeShadowResources;
+    const mediumShadow = pipeline._cloudShadowPass._atlas;
     const mediumTexture = mediumShadow.currentFramebuffer.getColorTexture(0);
     expect(mediumShadow).not.toBe(highShadow);
     expect(mediumShadow).not.toBe(lowShadow);
@@ -7927,7 +7968,7 @@ ${hardCascadeLibrary}`;
     expect(4 * mediumTexture.width * mediumTexture.height * 4 * 2).toBe(
       33554432,
     );
-    expect(pipeline._shadowCascadeCount).toBe(3);
+    expect(pipeline._cloudShadowPass._cascadeCount).toBe(3);
     expect(pipeline._uniformMap.u_cloudPrimarySteps()).toBe(64);
     expect(pipeline._uniformMap.u_cloudFineSteps()).toBe(4);
     expect(pipeline._uniformMap.u_cloudSunSteps()).toBe(3);
@@ -7940,7 +7981,7 @@ ${hardCascadeLibrary}`;
     effects.showCloudShadows = false;
     effects.showCrepuscularRays = false;
     effects.update(scene, scene.frameState.time);
-    expect(pipeline._globeShadowResources).toBe(shadow);
+    expect(pipeline._cloudShadowPass._atlas).toBe(shadow);
     expect(scene.frameState._sceneGISGlobeLighting.showCloudShadows).toBe(
       false,
     );
@@ -7949,7 +7990,7 @@ ${hardCascadeLibrary}`;
     );
     effects.surfaceRadianceScale = 4.0;
     effects.update(scene, scene.frameState.time);
-    expect(pipeline._globeShadowResources).toBe(shadow);
+    expect(pipeline._cloudShadowPass._atlas).toBe(shadow);
     expect(pipeline._uniformMap.u_surfaceRadianceScale()).toBe(4.0);
     expect(scene.frameState._sceneGISGlobeLighting.surfaceRadianceScale).toBe(
       4.0,
@@ -7962,12 +8003,13 @@ ${hardCascadeLibrary}`;
     effects.surfaceRadianceScale = 4.0;
     expect(requestRender).not.toHaveBeenCalled();
 
-    const moonHistoryReason = pipeline._cloudHistoryDiagnostics.resetReason;
+    const moonHistoryReason =
+      pipeline._cloudPass._historyDiagnostics.resetReason;
     effects.showMoonlight = false;
     effects.moonlightIntensity = 2.0;
     effects.update(scene, scene.frameState.time);
     expect(requestRender).toHaveBeenCalledTimes(2);
-    expect(pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+    expect(pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
       moonHistoryReason,
     );
     expect(scene.light).toBe(effects._directionalLight);
@@ -7988,14 +8030,16 @@ ${hardCascadeLibrary}`;
     effects.showBloom = false;
     effects.showLensFlare = false;
     const input = scene.context.defaultTexture;
-    const resetReason = pipeline._cloudHistoryDiagnostics.resetReason;
+    const resetReason = pipeline._cloudPass._historyDiagnostics.resetReason;
     expect(pipeline.executeHdr(scene.context, input, input, input)).toBe(input);
-    expect(pipeline._bloomResources).toBeUndefined();
-    expect(pipeline._cloudHistoryDiagnostics.resetReason).toBe(resetReason);
+    expect(pipeline._bloomPass._targets).toBeUndefined();
+    expect(pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
+      resetReason,
+    );
 
     effects.showBloom = true;
     const bloomOutput = pipeline.executeHdr(scene.context, input, input, input);
-    const bloomResources = pipeline._bloomResources;
+    const bloomResources = pipeline._bloomPass._targets;
     const thresholdFramebuffer =
       bloomResources.thresholdFramebuffer.framebuffer;
     const blurFramebuffer = bloomResources.blurFramebuffer.framebuffer;
@@ -8036,13 +8080,13 @@ ${hardCascadeLibrary}`;
     effects.update(scene, scene.frameState.time);
     expect(bloomErrors.length).toBe(1);
     expect(bloomErrors[0].error.message).toContain("post-process bloom");
-    expect(pipeline._bloomResources).toBe(bloomResources);
+    expect(pipeline._bloomPass._targets).toBe(bloomResources);
     scene.postProcessStages.bloom.enabled = false;
     removeBloomErrorListener();
 
     effects.enabled = false;
-    expect(pipeline._bloomResources).toBe(bloomResources);
-    expect(pipeline._globeShadowResources).toBeUndefined();
+    expect(pipeline._bloomPass._targets).toBe(bloomResources);
+    expect(pipeline._cloudShadowPass._atlas).toBeUndefined();
     expect(scene.frameState._sceneGISGlobeLighting).toBeUndefined();
     expect(scene.globe.depthTestAgainstTerrain).toBe(false);
     expect(scene.light).toBe(callerLight);
@@ -8076,7 +8120,7 @@ ${hardCascadeLibrary}`;
     expect(scene.globe.depthTestAgainstTerrain).toBe(true);
     effects.disconnectedCallback(effects._element);
     expect(scene.globe.depthTestAgainstTerrain).toBe(false);
-    expect(pipeline._bloomResources).toBeUndefined();
+    expect(pipeline._bloomPass._targets).toBeUndefined();
     expect(thresholdFramebuffer.isDestroyed()).toBe(true);
     expect(blurFramebuffer.isDestroyed()).toBe(true);
     expect(compositeFramebuffer.isDestroyed()).toBe(true);
@@ -8206,19 +8250,19 @@ ${hardCascadeLibrary}`;
     expect(pipeline._moonContribution).toBe(1);
     scene.renderForSpecs(time);
     scene.renderForSpecs(time);
-    expect(pipeline._cloudHistoryValid).toBe(true);
+    expect(pipeline._cloudPass._historyValid).toBe(true);
     const history = resources.cloudHistoryFramebuffer0;
-    const shadow = pipeline._globeShadowResources;
+    const shadow = pipeline._cloudShadowPass._atlas;
     effects.moonlightIntensity = 2;
     update();
     scene.renderForSpecs(time);
-    expect(pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+    expect(pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
       "primary-light-energy",
     );
     expect(pipeline._moonContribution).toBe(2);
     expect(pipeline._resources).toBe(resources);
     expect(resources.cloudHistoryFramebuffer0).toBe(history);
-    expect(pipeline._globeShadowResources).toBe(shadow);
+    expect(pipeline._cloudShadowPass._atlas).toBe(shadow);
     effects.showMoonlight = false;
     update();
     expect(pipeline._primaryLightScale).toEqual(Cartesian3.ZERO);
@@ -8660,10 +8704,10 @@ ${hardCascadeLibrary}`;
     }
     try {
       expect(draw(small) === small).toBeTrue();
-      expect(pipeline._bloomResources === undefined).toBeTrue();
+      expect(pipeline._bloomPass._targets === undefined).toBeTrue();
       effects.showBloom = true;
       const first = draw(small);
-      const bloom = pipeline._bloomResources;
+      const bloom = pipeline._bloomPass._targets;
       const threshold = bloom.thresholdFramebuffer;
       const blur = bloom.blurFramebuffer;
       const drawThreshold = spyOn(
@@ -8714,15 +8758,17 @@ ${hardCascadeLibrary}`;
       pipeline.executeHdr(context, source, source);
     }
     expect(render).toThrowError("resolve failed");
-    expect(pipeline._cloudLowColorTexture === undefined).toBeTrue();
-    expect(pipeline._cloudLowDistanceTexture === undefined).toBeTrue();
-    expect(pipeline._cloudHistoryColorTexture === undefined).toBeTrue();
-    expect(pipeline._cloudHistoryDistanceTexture === undefined).toBeTrue();
+    expect(pipeline._cloudPass._lowColorTexture === undefined).toBeTrue();
+    expect(pipeline._cloudPass._lowDistanceTexture === undefined).toBeTrue();
+    expect(pipeline._cloudPass._historyColorTexture === undefined).toBeTrue();
+    expect(
+      pipeline._cloudPass._historyDistanceTexture === undefined,
+    ).toBeTrue();
     expect(pipeline._depthTexture).toBeUndefined();
-    expect(pipeline._cloudHistoryValid).toBeFalse();
+    expect(pipeline._cloudPass._historyValid).toBeFalse();
     resolve.and.callThrough();
     render();
-    expect(pipeline._cloudHistoryValid).toBeTrue();
+    expect(pipeline._cloudPass._historyValid).toBeTrue();
   });
 
   it("keeps Planar P3 HDR lazy and warm, gates below-plane Sun, rejects native conflict and releases resized resources", async function () {
@@ -8745,7 +8791,7 @@ ${hardCascadeLibrary}`;
     const pipeline = effects._pipeline;
     const input = scene.context.defaultTexture;
     expect(pipeline.executeHdr(scene.context, input, input, input)).toBe(input);
-    expect(pipeline._bloomResources).toBeUndefined();
+    expect(pipeline._bloomPass._targets).toBeUndefined();
 
     const resizeInput = new Texture({
       context: scene.context,
@@ -8764,8 +8810,8 @@ ${hardCascadeLibrary}`;
       });
       const first = pipeline.executeHdr(scene.context, input, input, input);
       expect(first).not.toBe(input);
-      expect(pipeline._sunLensVisible).toBe(true);
-      const resources = pipeline._bloomResources;
+      expect(pipeline._bloomPass._sunLensVisible).toBe(true);
+      const resources = pipeline._bloomPass._targets;
       const firstFbos = [
         resources.thresholdFramebuffer.framebuffer,
         resources.blurFramebuffer.framebuffer,
@@ -8779,7 +8825,7 @@ ${hardCascadeLibrary}`;
       );
       expect(resizeResult.width).toBe(5);
       expect(resizeResult.height).toBe(3);
-      expect(pipeline._bloomResources).toBe(resources);
+      expect(pipeline._bloomPass._targets).toBe(resources);
       firstFbos.forEach((framebuffer) =>
         expect(framebuffer.isDestroyed()).toBe(true),
       );
@@ -8791,11 +8837,12 @@ ${hardCascadeLibrary}`;
       expect(
         textures.reduce((bytes, texture) => bytes + texture.sizeInBytes, 0),
       ).toBe(216);
-      const originalReason = pipeline._cloudHistoryDiagnostics.resetReason;
+      const originalReason =
+        pipeline._cloudPass._historyDiagnostics.resetReason;
       effects.showBloom = true;
       effects.bloomIntensity = 0.2;
       effects.lensFlareIntensity = 2;
-      expect(pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+      expect(pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
         originalReason,
       );
       environment.sunDirection = new Cartesian3(0, 0, -1);
@@ -8808,15 +8855,15 @@ ${hardCascadeLibrary}`;
         },
       });
       pipeline.executeHdr(scene.context, resizeInput, input, input);
-      expect(pipeline._sunLensVisible).toBe(false);
+      expect(pipeline._bloomPass._sunLensVisible).toBe(false);
       effects.showBloom = false;
       effects.showLensFlare = false;
       expect(
         pipeline.executeHdr(scene.context, resizeInput, input, input),
       ).toBe(resizeInput);
-      expect(pipeline._bloomResources).toBe(resources);
+      expect(pipeline._bloomPass._targets).toBe(resources);
       effects.enabled = false;
-      expect(pipeline._bloomResources).toBe(resources);
+      expect(pipeline._bloomPass._targets).toBe(resources);
       effects.disconnectedCallback(effects._element);
       textures.forEach((texture) => expect(texture.isDestroyed()).toBe(true));
       expect(resizeInput.isDestroyed()).toBe(false);
@@ -8898,7 +8945,7 @@ ${hardCascadeLibrary}`;
     Cartesian3.clone(viewUp, scene.camera.up);
     Cartesian3.clone(viewRight, scene.camera.right);
     pipeline.executeHdr(scene.context, dimmed, clearDepth, clearDepth);
-    const sunUv = Cartesian2.clone(pipeline._sunViewportCoordinates);
+    const sunUv = Cartesian2.clone(pipeline._bloomPass._sunViewportCoordinates);
     const sourceX = Math.min(
       width - 2,
       Math.max(0, Math.floor(sunUv.x * width)),
@@ -8923,7 +8970,7 @@ ${hardCascadeLibrary}`;
       const finiteLens = executeAndRead(bright, finiteDepth);
       const dimmedLens = executeAndRead(dimmed, clearDepth);
       const dimmedPixel = dimmedLens[0];
-      expect(pipeline._sunLensVisible).toBe(true);
+      expect(pipeline._bloomPass._sunLensVisible).toBe(true);
       const sourceUv = new Cartesian2(
         (sourceX + 1.0) / width,
         (sourceY + 1.0) / height,
@@ -8967,7 +9014,7 @@ ${hardCascadeLibrary}`;
 
       // Linear eye depth clears at zero; a surface one meter away still occludes the Sun.
       const compositeUniforms =
-        pipeline._bloomResources.compositeCommand.uniformMap;
+        pipeline._bloomPass._targets.compositeCommand.uniformMap;
       const originalLinearDepth = compositeUniforms.u_linearSceneDepth;
       compositeUniforms.u_linearSceneDepth = () => true;
       try {
@@ -8979,8 +9026,9 @@ ${hardCascadeLibrary}`;
 
       effects.showLensFlare = false;
       effects.showBloom = true;
-      const horizontalCommand = pipeline._bloomResources.horizontalBlurCommand;
-      const verticalCommand = pipeline._bloomResources.verticalBlurCommand;
+      const horizontalCommand =
+        pipeline._bloomPass._targets.horizontalBlurCommand;
+      const verticalCommand = pipeline._bloomPass._targets.verticalBlurCommand;
       const originalHorizontalExecute = horizontalCommand.execute;
       const originalVerticalExecute = verticalCommand.execute;
       const horizontalExecute = spyOn(
@@ -8995,9 +9043,9 @@ ${hardCascadeLibrary}`;
       expect(horizontalExecute).toHaveBeenCalledTimes(3);
       expect(verticalExecute).toHaveBeenCalledTimes(3);
       const thresholdTexture =
-        pipeline._bloomResources.thresholdFramebuffer.getColorTexture(0);
+        pipeline._bloomPass._targets.thresholdFramebuffer.getColorTexture(0);
       const blurTexture =
-        pipeline._bloomResources.blurFramebuffer.getColorTexture(0);
+        pipeline._bloomPass._targets.blurFramebuffer.getColorTexture(0);
       expect(thresholdTexture.sampler.minificationFilter).toBe(
         TextureMinificationFilter.LINEAR,
       );
@@ -9653,15 +9701,15 @@ ${hardCascadeLibrary}`;
             u_sceneGISShowCloudShadows: () => false,
             u_sceneGISShowCrepuscularRays: () => false,
             u_sceneGISCloudShadowAtlas: () =>
-              effects._pipeline._globeShadowResources.outputFramebuffer.getColorTexture(
+              effects._pipeline._cloudShadowPass._atlas.outputFramebuffer.getColorTexture(
                 0,
               ),
             u_sceneGISCloudShadowMatrices: () =>
-              effects._pipeline._shadowMatrices,
+              effects._pipeline._cloudShadowPass._matrices,
             u_sceneGISCloudShadowIntervals: () =>
-              effects._pipeline._shadowIntervals,
+              effects._pipeline._cloudShadowPass._intervals,
             u_sceneGISCloudShadowCascadeCount: () =>
-              effects._pipeline._shadowCascadeCount,
+              effects._pipeline._cloudShadowPass._cascadeCount,
             u_sceneGISShadowSurfacePosition: () => surfacePosition,
             u_sceneGISShadowEast: () => east,
             u_sceneGISShadowNorth: () => north,
@@ -11822,7 +11870,7 @@ ${hardCascadeLibrary}`;
       resources.cloudResolveCommand,
       "execute",
     ).and.callFake(function () {
-      resolveHistoryValidity.push(effects._pipeline._cloudHistoryValid);
+      resolveHistoryValidity.push(effects._pipeline._cloudPass._historyValid);
       return originalResolveExecute.apply(this, arguments);
     });
 
@@ -11842,7 +11890,7 @@ ${hardCascadeLibrary}`;
     expect(aerialExecute).toHaveBeenCalledTimes(1);
     expect(resources.cloudHistoryFramebuffer0).toBeDefined();
     expect(resources.cloudHistoryFramebuffer1).toBeDefined();
-    expect(effects._pipeline._cloudHistoryValid).toBe(true);
+    expect(effects._pipeline._cloudPass._historyValid).toBe(true);
     expect(resources.cloudCommand.shaderProgram).toBe(
       scene.frameState.useLogDepth
         ? resources.cloudLogDepthProgram
@@ -11940,7 +11988,7 @@ ${hardCascadeLibrary}`;
     scene.canvas.height = 4;
     render();
     expect(resolveHistoryValidity.at(-1)).toBe(false);
-    expect(effects._pipeline._cloudHistoryValid).toBe(true);
+    expect(effects._pipeline._cloudPass._historyValid).toBe(true);
     const lowFramebuffer = resources.cloudFramebuffer;
     expect(lowFramebuffer).not.toBe(mediumFramebuffer);
     expect(lowFramebuffer.getColorTexture(0).width).toBe(
@@ -12013,7 +12061,9 @@ ${hardCascadeLibrary}`;
     expect(globeResources.cloudHistoryFramebuffer1).toBe(histories[1]);
     expect(globeCloud).toHaveBeenCalledTimes(3);
     expect(globeResolve).toHaveBeenCalledTimes(3);
-    expect(globeRenderer._cloudHistoryDiagnostics.historyValid).toBe(false);
+    expect(globeRenderer._cloudPass._historyDiagnostics.historyValid).toBe(
+      false,
+    );
     disconnectControlledCloudMode();
   }, 120000);
 
@@ -12235,7 +12285,7 @@ ${hardCascadeLibrary}`;
         scene.renderForSpecs(time);
       }
       render(0);
-      const shadow = renderer._globeShadowResources;
+      const shadow = renderer._cloudShadowPass._atlas;
       const cloudHistory = resources.cloudHistoryFramebuffer0;
       const cloudTexture = cloudHistory.getColorTexture(0);
       const shadowHistory = shadow.historyFramebuffer0;
@@ -12249,14 +12299,14 @@ ${hardCascadeLibrary}`;
       function expectHistory(cloudTime, valid) {
         shadowHistoryUsed = undefined;
         render(cloudTime);
-        expect(renderer._cloudHistoryDiagnostics.historyValid)
+        expect(renderer._cloudPass._historyDiagnostics.historyValid)
           .withContext(`cloud history at ${cloudTime} s`)
           .toBe(valid);
         expect(shadowHistoryUsed)
           .withContext(`shadow history at ${cloudTime} s`)
           .toBe(valid);
         if (!valid) {
-          expect(renderer._cloudHistoryDiagnostics.resetReason).toBe(
+          expect(renderer._cloudPass._historyDiagnostics.resetReason).toBe(
             "cloud-advection",
           );
         }
@@ -12319,13 +12369,13 @@ ${hardCascadeLibrary}`;
     render(0);
     const energy = pipeline._primaryLightScale.x;
     const history = pipeline._resources.cloudHistoryFramebuffer0;
-    const diagnostics = pipeline._cloudHistoryDiagnostics;
+    const diagnostics = pipeline._cloudPass._historyDiagnostics;
     render(1.0 / 60.0);
     expect(pipeline._primaryLightScale.x).not.toBe(energy);
     expect(diagnostics.historyValid).toBe(true);
     expect(diagnostics.mode).toBe("continuous-same-uv");
     expect(diagnostics.weight).toBe(0.82);
-    expect(pipeline._cloudHistoryReprojection).toBe(false);
+    expect(pipeline._cloudPass._historyReprojection).toBe(false);
 
     render(20);
     expect(diagnostics.historyValid).toBe(false);
@@ -12373,27 +12423,27 @@ ${hardCascadeLibrary}`;
     const command = effects._pipeline._resources.cloudResolveCommand;
     const execute = command.execute;
     spyOn(command, "execute").and.callFake(function () {
-      observed.push(effects._pipeline._cloudHistoryValid);
-      weights.push(effects._pipeline._cloudHistoryWeight);
+      observed.push(effects._pipeline._cloudPass._historyValid);
+      weights.push(effects._pipeline._cloudPass._historyWeight);
       return execute.apply(this, arguments);
     });
 
     scene.renderForSpecs();
     const firstPhase = effects._pipeline._uniformMap.u_cloudStbnSlice();
-    const firstHistoryIndex = effects._pipeline._cloudHistoryReadIndex;
+    const firstHistoryIndex = effects._pipeline._cloudPass._historyReadIndex;
     const firstHistory = effects._pipeline._resources.cloudHistoryFramebuffer0;
     scene.renderForSpecs();
     expect(effects._pipeline._uniformMap.u_cloudStbnSlice()).not.toBe(
       firstPhase,
     );
-    expect(effects._pipeline._cloudHistoryReadIndex).not.toBe(
+    expect(effects._pipeline._cloudPass._historyReadIndex).not.toBe(
       firstHistoryIndex,
     );
     expect(effects._pipeline._resources.cloudHistoryFramebuffer0).toBe(
       firstHistory,
     );
     expect(effects._pipeline._uniformMap.u_cloudHistoryValid()).toBe(true);
-    expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+    expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
       "exact-stationary-temporal",
     );
     effects.cloudTime = 0.5;
@@ -12406,7 +12456,7 @@ ${hardCascadeLibrary}`;
     scene.renderForSpecs();
     scene.camera.moveRight(1.0);
     scene.renderForSpecs();
-    expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+    expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
       "continuous-reprojected",
     );
     effects.cloudRadianceScale = 2.0;
@@ -12414,15 +12464,15 @@ ${hardCascadeLibrary}`;
     scene.camera.frustum.fov *= 0.95;
     scene.renderForSpecs();
     effects.showClouds = false;
-    expect(effects._pipeline._cloudHistoryValid).toBe(false);
-    expect(effects._pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+    expect(effects._pipeline._cloudPass._historyValid).toBe(false);
+    expect(effects._pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
       "show-clouds",
     );
     effects.showClouds = true;
     scene.renderForSpecs();
     effects.enabled = false;
-    expect(effects._pipeline._cloudHistoryValid).toBe(false);
-    expect(effects._pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+    expect(effects._pipeline._cloudPass._historyValid).toBe(false);
+    expect(effects._pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
       "disable",
     );
 
@@ -13782,13 +13832,13 @@ ${hardCascadeLibrary}`;
       scene.renderForSpecs(cutTime);
       scene.camera.moveRight(26001.0);
       scene.renderForSpecs(cutTime);
-      expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
         "camera-cut-spatial-only",
       );
-      expect(effects._pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
         "camera-translation",
       );
-      expect(effects._pipeline._cloudHistoryDiagnostics.weight).toBe(0);
+      expect(effects._pipeline._cloudPass._historyDiagnostics.weight).toBe(0);
       const cutResources = effects._pipeline._resources;
       expect(effects._pipeline._uniformMap.u_cloudTracePhased()).toBe(true);
       const cutCurrent = cutResources.cloudFramebuffer.getColorTexture(0);
@@ -13803,7 +13853,7 @@ ${hardCascadeLibrary}`;
         }
       }
       const cutManager =
-        effects._pipeline._cloudHistoryReadIndex === 0
+        effects._pipeline._cloudPass._historyReadIndex === 0
           ? cutResources.cloudHistoryFramebuffer0
           : cutResources.cloudHistoryFramebuffer1;
       const cut = cutManager.getColorTexture(0);
@@ -14096,14 +14146,14 @@ ${hardCascadeLibrary}`;
     const resolveCommand = effects._pipeline._resources.cloudResolveCommand;
     const execute = resolveCommand.execute;
     spyOn(resolveCommand, "execute").and.callFake(function () {
-      validity.push(effects._pipeline._cloudHistoryValid);
+      validity.push(effects._pipeline._cloudPass._historyValid);
       return execute.apply(this, arguments);
     });
 
     function readResolvedColor() {
       const pipeline = effects._pipeline;
       const framebufferManager =
-        pipeline._cloudHistoryReadIndex === 0
+        pipeline._cloudPass._historyReadIndex === 0
           ? pipeline._resources.cloudHistoryFramebuffer0
           : pipeline._resources.cloudHistoryFramebuffer1;
       const texture = framebufferManager.getColorTexture(0);
@@ -14134,7 +14184,7 @@ ${hardCascadeLibrary}`;
       scene.renderForSpecs();
       const transition = readResolvedColor();
       expect(validity.at(-1)).toBe(false);
-      expect(effects._pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
         "structured-compatibility",
       );
       effects._pipeline.invalidateCloudHistory();
@@ -14145,13 +14195,15 @@ ${hardCascadeLibrary}`;
       scene.renderForSpecs();
       expect(validity.at(-1)).toBe(true);
       expect(readResolvedColor()).toEqual(spatialOnly);
-      expect(effects._pipeline._cloudHistoryDiagnostics.stationary).toBe(true);
-      expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.stationary).toBe(
+        true,
+      );
+      expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
         "exact-stationary-temporal",
       );
-      expect(effects._pipeline._cloudHistoryDiagnostics.compatibility).toBe(
-        "structured-full-attachments",
-      );
+      expect(
+        effects._pipeline._cloudPass._historyDiagnostics.compatibility,
+      ).toBe("structured-full-attachments");
       if (scale === 0.0) {
         for (let offset = 0; offset < transition.length; offset += 4) {
           expect(decodeFloat16(transition[offset])).toBe(0.0);
@@ -14202,7 +14254,7 @@ ${hardCascadeLibrary}`;
     const productResolveLogarithmic = resources.cloudResolveLogDepthProgram;
 
     function historyManager() {
-      return effects._pipeline._cloudHistoryReadIndex === 0
+      return effects._pipeline._cloudPass._historyReadIndex === 0
         ? resources.cloudHistoryFramebuffer0
         : resources.cloudHistoryFramebuffer1;
     }
@@ -14294,19 +14346,22 @@ ${hardCascadeLibrary}`;
     try {
       resetPreviousCamera(false);
       const stationarySlice = effects._pipeline._uniformMap.u_cloudStbnSlice();
-      const stationaryReadIndex = effects._pipeline._cloudHistoryReadIndex;
+      const stationaryReadIndex =
+        effects._pipeline._cloudPass._historyReadIndex;
       scene.renderForSpecs(fixedTime);
       expect(effects._pipeline._uniformMap.u_cloudStbnSlice()).not.toBe(
         stationarySlice,
       );
-      expect(effects._pipeline._cloudHistoryReadIndex).not.toBe(
+      expect(effects._pipeline._cloudPass._historyReadIndex).not.toBe(
         stationaryReadIndex,
       );
-      expect(effects._pipeline._cloudHistoryDiagnostics.stationary).toBe(true);
-      expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.stationary).toBe(
+        true,
+      );
+      expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
         "exact-stationary-temporal",
       );
-      expect(effects._pipeline._cloudHistoryDiagnostics.weight).toBe(0.9);
+      expect(effects._pipeline._cloudPass._historyDiagnostics.weight).toBe(0.9);
 
       const cleanColor = [0.125, 0.25, 0.375, 0.75];
       const noisyColor = [0.5, 0.4375, 0.46875, 0.6875];
@@ -14557,7 +14612,7 @@ ${hardCascadeLibrary}`;
         },
       );
       scene.renderForSpecs(fixedTime);
-      expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
         "continuous-reprojected",
       );
       const clampedHistory = readResolvedPixel();
@@ -14583,7 +14638,7 @@ ${hardCascadeLibrary}`;
       scene.camera.lookRight(0.1);
       effects.cloudTime = 0.26;
       scene.renderForSpecs(fixedTime);
-      expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
         "continuous-reprojected",
       );
       const secondTransition = readResolvedPixel();
@@ -14643,10 +14698,10 @@ ${hardCascadeLibrary}`;
       resetPreviousCamera(false);
       scene.camera.moveRight(30000.0);
       scene.renderForSpecs(fixedTime);
-      expect(effects._pipeline._cloudHistoryDiagnostics.mode).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.mode).toBe(
         "camera-cut-spatial-only",
       );
-      expect(effects._pipeline._cloudHistoryDiagnostics.resetReason).toBe(
+      expect(effects._pipeline._cloudPass._historyDiagnostics.resetReason).toBe(
         "camera-translation",
       );
 
@@ -17334,7 +17389,10 @@ ${hardCascadeLibrary}`;
       );
       const phase = renderer._uniformMap.u_planarCloudMaterialOrigin();
       expect(renderer._uniformMap.u_planarCloudMaterialOrigin()).toBe(phase);
-      Cartesian3.clone(renderer._frame.cameraPosition, renderer._shadowOrigin);
+      Cartesian3.clone(
+        renderer._frame.cameraPosition,
+        renderer._cloudShadowPass._origin,
+      );
       expect(renderer._uniformMap.u_planarShadowMaterialOrigin()).toEqual(
         phase,
       );
@@ -17355,10 +17413,16 @@ ${hardCascadeLibrary}`;
       footprint = 5000;
       expect(probe().every(Number.isFinite)).toBe(true);
 
-      installControlledAtmosphereTextures("planar", {
-        sun: [0.8, 0.7, 0.6],
-        sky: [0.1, 0.12, 0.16],
-      });
+      const current = renderer._resources;
+      // A below-horizon Sun selects LUT texels without a direct beam.
+      // A separate zenith primary probes the direct spectral conversion.
+      const transmission = [0.8, 0.7, 0.6];
+      const diffuse = [0.1, 0.12, 0.16];
+      copyConstantHalfTexture(current.transmittanceTexture, [
+        ...transmission,
+        1,
+      ]);
+      copyConstantHalfTexture(current.irradianceTexture, [...diffuse, 1]);
       const incidentFragment = `precision highp float;
         uniform sampler2D u_transmittanceTexture;
         uniform sampler2D u_irradianceTexture;
@@ -17366,21 +17430,29 @@ ${hardCascadeLibrary}`;
           vec3 sun; vec3 sky;
           sceneGISCloudIncidentIrradiance(u_transmittanceTexture,
             u_irradianceTexture, vec3(0.0, 0.0, 2000.0), vec3(0.0),
-            vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, 1.0), vec3(1.0), sun, sky);
+            vec3(0.0, 0.0, -1.0), vec3(0.0, 0.0, 1.0), vec3(1.0), sun, sky);
           out_FragColor = vec4(gl_FragCoord.x < 1.0 ? sun : sky, 1.0);
         }`;
       const incidents = executeHalfFloatQuad(
         [atmosphereSource, cloudShadowSource, cloudSource, incidentFragment],
-        { width: 2, uniformMap: renderer._uniformMap },
+        {
+          width: 2,
+          uniformMap: {
+            ...renderer._uniformMap,
+            u_nightAmbientIntensity: () => 0,
+          },
+        },
       );
       const solar = [1.474, 1.8504, 1.91198];
       for (let c = 0; c < 3; c++) {
-        expect(incidents[0][c]).toBeCloseTo([0.8, 0.7, 0.6][c] * solar[c], 2);
-        expect(incidents[1][c]).toBeCloseTo([0.1, 0.12, 0.16][c] * solar[c], 2);
+        expect(incidents[0][c]).toBeCloseTo(
+          transmission[c] * solar[c] * sunToScene[c],
+          2,
+        );
+        expect(incidents[1][c]).toBeCloseTo(diffuse[c] * skyToScene[c], 2);
       }
 
       // Current formats and mip budget are asserted on the actual resources.
-      const current = renderer._resources;
       expect(current.cloudShapeTexture.pixelFormat).toBe(PixelFormat.RED);
       expect(current.cloudShapeTexture.sizeInBytes).toBe(2396745);
       expect(current.cloudDetailTexture.sizeInBytes).toBe(37449);
@@ -17598,7 +17670,7 @@ ${hardCascadeLibrary}`;
     const renderer = effects._pipeline;
     expect(
       renderer._uniformMap.u_sceneGISCloudShadowCameraRelativePosition(),
-    ).toBe(renderer._shadowCameraRelative);
+    ).toBe(renderer._cloudShadowPass._cameraRelative);
     const atlas = new Texture({
       context: scene.context,
       width: 2,
@@ -17626,7 +17698,10 @@ ${hardCascadeLibrary}`;
       u_sceneGISShadowCloudTop: () => shadowTop,
       u_sceneGISCloudShadowCameraRelativePosition: () => relativeCamera,
     };
-    const originalUniforms = { ...renderer._uniformMap };
+    // Cloud tracing owns a copy of the uniform map with a stable frustum.
+    const traceUniforms = renderer._resources.cloudCommand.uniformMap;
+    const originalUniforms = { ...traceUniforms };
+    const logDepth = scene.frameState.useLogDepth;
     try {
       copyConstantHalfTexture(atlas, [0.0, 0.002, 80.0, 0.0]);
       const values = executeHalfFloatQuad(
@@ -17660,18 +17735,23 @@ ${hardCascadeLibrary}`;
       scene.canvas.height = 8;
       shadowTop = 10000.0;
       matrix[0] = matrix[5] = matrix[12] = matrix[13] = 0.0;
-      Object.assign(renderer._uniformMap, shadowUniforms);
-      renderer._uniformMap.u_sceneGISShowCloudShadows = () => false;
-      const local = renderControlledCloudSample("planar", 0.0, false, false);
-      renderer._uniformMap.u_sceneGISShowCloudShadows = () => true;
-      const combined = renderControlledCloudSample("planar", 0.0, false, false);
+      Object.assign(traceUniforms, shadowUniforms);
+      traceUniforms.u_sceneGISShowCloudShadows = () => false;
+      const local = renderControlledCloudSample("planar", 0.0, false, logDepth);
+      traceUniforms.u_sceneGISShowCloudShadows = () => true;
+      const combined = renderControlledCloudSample(
+        "planar",
+        0.0,
+        false,
+        logDepth,
+      );
       expect(rgbEnergy(combined.color)).toBeLessThan(
         rgbEnergy(local.color) * 0.95,
       );
       expect(combined.color[3]).toBe(local.color[3]);
       expect(combined.distances).toEqual(local.distances);
     } finally {
-      Object.assign(renderer._uniformMap, originalUniforms);
+      Object.assign(traceUniforms, originalUniforms);
       atlas.destroy();
       disconnectControlledCloudMode();
     }
@@ -19213,6 +19293,32 @@ ${hardCascadeLibrary}`;
       expectFiniteHdrStorage(pixel);
       expect(Math.max(pixel[0], pixel[1], pixel[2])).toBe(65504.0);
     }
+  });
+
+  it("isolates cloud history, shadow matrices and pending programs per renderer", function () {
+    const create = (mode) =>
+      new SceneGISEnvironmentEffectsRenderer({ mode, owner: {} });
+    const planar = create("planar");
+    const globe = create("globe");
+    const release = jasmine.createSpy("release");
+    globe._renderResources._pendingAtmospherePrograms = {
+      backgroundProgram: { destroy: release },
+    };
+    planar.invalidateCloudHistory("planar-only");
+    const planarMap = planar._uniformMap;
+    const globeMap = globe._uniformMap;
+    expect(globe._cloudPass._historyDiagnostics.resetReason).toBe("initial");
+    expect(planarMap.u_cloudBufferDimensions()).not.toBe(
+      globeMap.u_cloudBufferDimensions(),
+    );
+    expect(planarMap.u_sceneGISCloudShadowMatrices()[0]).not.toBe(
+      globeMap.u_sceneGISCloudShadowMatrices()[0],
+    );
+    expect(planarMap.u_bloomDirection()).not.toBe(globeMap.u_bloomDirection());
+    planar.destroy();
+    expect(release).not.toHaveBeenCalled();
+    globe.destroy();
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it("destroys a candidate vertex buffer when VertexArray construction fails", function () {
