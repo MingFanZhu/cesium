@@ -1322,6 +1322,14 @@ bloom/tone mapping 之前重投影与裁剪，关闭、resize、destroy 释放�
 没有物体 motion vectors，动态、透明与标注内容可能柔化或残留拖影。远离几何的背景保持
 当前帧，轮廓仅扩展一像素深度支持以积累子像素覆盖；不得据此宣称全部场景实现无拖影 TAA。
 
+## 统一水面图元（R40）
+
+[ADR-0266](Decisions/ADR-0266-unified-water-surface.md) 统一使用 `SceneGISWaterSurface`。
+绑定 world 时根据实例接收 Globe 的 ECEF 或 Planar 的 XYZ。多边形定义水面，
+可选 centerline 定义沿程水位与流速，此时多边形仅裁剪河道。
+保留无 world 的局部坐标和显式 ellipsoid 模式。几何、拾取和生命周期归同一图元，
+绘制命令与材质绑定分别由私有 WaterRenderer 和 WaterMaterial 处理。
+
 ## 局部水面（R8）
 
 [ADR-0087](Decisions/ADR-0087-local-water-surfaces.md) / SGP-0017 增加显式
@@ -1397,7 +1405,7 @@ eye-to-field 接收点变换和固定图，不依赖屏幕深度推断水底。�
 ## 区域曲面河湖（R25）
 
 [ADR-0179](Decisions/ADR-0179-regional-curved-water.md) 在 WaterSurface 上增加显式
-`geometryMode: "ellipsoid"`，使用 ECEF 轮廓、椭球水位和现有 FFT；默认 `local` 保留。
+`geometryMode: "ellipsoid"`，使用 ECEF 轮廓、椭球水位和可选风浪。无风浪的多边形使用解析法线，按曲率误差选级。
 曲面只用于匹配椭球的 Globe，要求 identity modelMatrix；不自动投影 Planar 坐标，也不查询地形。
 轮廓和孔洞在固定的 geodetic-normal gnomonic chart 中一次三角化，再按需裁剪为四叉树网格。
 顶点通过椭球反算和相对块坐标跟随曲率，常量水位或逐点水位沿三角形插值。
@@ -1414,7 +1422,7 @@ eye-to-field 接收点变换和固定图，不依赖屏幕深度推断水底。�
 
 ## 沿程河流水面（R26）
 
-[ADR-0180](Decisions/ADR-0180-directed-river-surfaces.md) 增加独立 `SceneGISRiverSurface`，
+[ADR-0180](Decisions/ADR-0180-directed-river-surfaces.md) 的 `SceneGISRiverSurface` 保留为兼容子类，
 精确绑定一个存活的 Globe / SceneGISPlanarWorld。Globe 输入 ECEF 和椭球水位，Planar
 输入当前 World 的米制 XYZ；不自动投影或查询地形。中心线顺序定义流向，逐控制点水位、
 全宽和非负流速定义连续河段；几何输入构建时复制，修改几何须替换实例。
@@ -1422,7 +1430,7 @@ eye-to-field 接收点变换和固定图，不依赖屏幕深度推断水底。�
 中心线横断面形成不自交的斜接河道，显式拒绝折返、折叠和接触自身的轮廓。
 可选 PolygonHierarchy 只裁剪河道范围并保留孔洞，不决定水位或扩大宽度包络。
 三角形携带沿程坐标、横向坐标和流速，裁剪与 LOD 细分保留插值；禁止按最近河段猜测归属。
-复用区域水面的选级、接缝、缓存与绘制，公共拾取对象保持 RiverSurface。
+复用区域水面的选级、接缝、缓存与绘制，公共拾取对象保持为加入集合的实例。
 
 河流自持双频带随机 FFT，通过八个固定方向分区的相邻采样表达局部流向，避免连续旋转坐标的扭曲。
 双相位平流与 FFT 自身演化分离；零流速只停止搬运，Scene clock 控制两者。平滑有界高度场

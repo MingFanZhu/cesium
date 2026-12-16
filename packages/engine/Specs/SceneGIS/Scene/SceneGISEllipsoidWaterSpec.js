@@ -78,13 +78,13 @@ describe("SceneGIS/Scene/SceneGISEllipsoidWater", function () {
     scene = water = waves = undefined;
   });
   it("keeps local water default and validates the explicit curved coordinate contract", function () {
-    expect(
-      () =>
-        new SceneGISWaterSurface({
-          geometryMode: "ellipsoid",
-          polygonHierarchy: polygon(),
-        }),
-    ).toThrowDeveloperError();
+    const still = new SceneGISWaterSurface({
+      geometryMode: "ellipsoid",
+      polygonHierarchy: polygon(),
+      waveAmplitude: 0,
+    });
+    expect(still.windWaves).toBeUndefined();
+    still.destroy();
     waves = new SceneGISWindWaves({ resolution: 32 });
     expect(
       () =>
@@ -295,12 +295,12 @@ describe("SceneGIS/Scene/SceneGISEllipsoidWater", function () {
   it("keeps the same mesh key when an equal-resolution neighbor leaves the view", function () {
     const mesh = new Mesh(polygon(), ellipsoid, 30, false, 0.75);
     const view = frame(1000);
-    const [a, b] = mesh.select(view, 0, 2, 4);
+    const [a, b] = mesh.select(view, 1, 2, 4);
     expect(a.size).toBe(b.size);
     const key = a.key;
     view.cullingVolume.computeVisibility = (bounds) =>
       bounds === b.drawBounds ? -1 : 1;
-    const visible = mesh.select(view, 0, 2, 4);
+    const visible = mesh.select(view, 1, 2, 4);
     expect(visible).toContain(a);
     expect(visible).not.toContain(b);
     expect(a.key).toBe(key);
@@ -309,7 +309,7 @@ describe("SceneGIS/Scene/SceneGISEllipsoidWater", function () {
 
   it("reuses interior topology while preserving heights and triangle coverage", function () {
     const mesh = new Mesh(polygon(), ellipsoid, 30, false, 1);
-    const nodes = mesh.select(frame(1000), 0, 2, 128);
+    const nodes = mesh.select(frame(1000), 1, 2, 128);
     const grid = nodes.find(
       (n) =>
         n.shores.length === 0 &&
@@ -421,7 +421,7 @@ describe("SceneGIS/Scene/SceneGISEllipsoidWater", function () {
     expect(scene.pick(hole)?.id).not.toBe("curved-water");
     scene.renderForSpecs(time);
     expect(water.statistics.geometryBuilds).toBe(0);
-    const cache = water._ellipsoidMesh.nodes;
+    const cache = water._gridMesh.nodes;
     const arrays = [...cache].flatMap((n) => n.cache.map((e) => e.vertexArray));
     const texture = waves._state.bands[0].output.getColorTexture(0);
     const seconds = waves._state.seconds;

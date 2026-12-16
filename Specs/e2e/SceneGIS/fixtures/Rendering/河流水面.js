@@ -139,11 +139,13 @@ function rebuild() {
   }
   const start = performance.now();
   river = scene.primitives.add(
-    new C.SceneGISRiverSurface({
+    new C.SceneGISWaterSurface({
       world: scene.world,
-      positions: profile.map((p) => point(p.x, p.y, p.z + settings.level)),
-      widths: profile.map((p) => p.width),
-      speeds: profile.map((p) => p.speed),
+      centerline: {
+        positions: profile.map((p) => point(p.x, p.y, p.z + settings.level)),
+        widths: profile.map((p) => p.width),
+        speeds: profile.map((p) => p.speed),
+      },
       polygonHierarchy: new C.PolygonHierarchy(
         [
           point(-2600, -1000, 0),

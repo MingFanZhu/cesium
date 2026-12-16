@@ -83,7 +83,7 @@ vec4 sceneGISSSRTrace(vec3 position, vec4 ray)
             float travel = length(p - position);
             if (hitSurface > 0.0 && error >= 0.0 && error <= u_thickness && travel > 4.0 * bias)
             {
-                #if defined(SCENEGIS_WIND_WAVES) || defined(SCENEGIS_RIVER_WATER)
+                #if defined(SCENEGIS_WIND_WAVES) || defined(SCENEGIS_CURVED_WATER)
                 // Reflections stay in the incident medium: air above, water below.
                 vec3 hitPosition = sceneGISSSRPosition(uv * size, hitSurface);
                 #ifdef SCENEGIS_CURVED_WATER

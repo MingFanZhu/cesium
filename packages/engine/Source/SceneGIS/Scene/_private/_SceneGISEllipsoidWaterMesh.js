@@ -11,8 +11,6 @@ import Matrix4 from "../../../Core/Matrix4.js";
 import Occluder from "../../../Core/Occluder.js";
 import Transforms from "../../../Core/Transforms.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
-import DrawCommand from "../../../Renderer/DrawCommand.js";
-import Pass from "../../../Renderer/Pass.js";
 import VertexArray from "../../../Renderer/VertexArray.js";
 import WaterMesh, {
   bounds,
@@ -217,6 +215,11 @@ function nodePriority(mesh, node, frame, displacement, error) {
   const pixelSize = Math.max(1e-9, Math.min(pixels.x, pixels.y));
   const step = node.size / cells;
   const curvature = mesh.radius > 0 ? (step * step) / (4 * mesh.radius) : 0;
+  if (displacement === 0 && !mesh.river) {
+    return step <= mesh.spacing
+      ? 1
+      : Math.max(1, curvature / (pixelSize * error));
+  }
   return step <= mesh.spacing
     ? 1
     : Math.max(
@@ -554,14 +557,18 @@ function saveView(mesh, frame, displacement, surface) {
   }
 }
 
-SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
+SceneGISEllipsoidWaterMesh.prototype.update = function (
+  surface,
+  frame,
+  submitTile,
+) {
   if (!frame.passes.render) {
     frame.commandList.push(...(surface._commands ?? []));
     return;
   }
   const displacement =
     (surface.windWaves?._maximumDisplacement ?? 0) +
-    (surface._river?.currentRippleAmplitude ?? 0);
+    (this.river ? surface.currentRippleAmplitude : 0);
   if (sameView(this.view, frame, displacement, surface)) {
     this.statistics.geometryBuilds = 0;
     this.statistics.visitedTiles = 0;
@@ -581,7 +588,6 @@ SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
   surface._commands.length = 0;
   let triangles = 0,
     builds = 0;
-  const base = surface._command;
   for (const node of selected) {
     const key = node.key;
     let entry = node.cache.find((e) => e.key === key);
@@ -607,35 +613,7 @@ SceneGISEllipsoidWaterMesh.prototype.update = function (surface, frame) {
       ++builds;
     }
     entry.lastUsed = frame.frameNumber;
-    node.offset ??= new Cartesian2();
-    const period = (surface.windWaves?.patchLength ?? 256) * 4;
-    node.offset.x = ((node.x % period) + period) % period;
-    node.offset.y = ((node.y % period) + period) % period;
-    node.foamOffset ??= new Cartesian2();
-    node.foamOffset.x = node.x - node.offset.x;
-    node.foamOffset.y = node.y - node.offset.y;
-    node.riverOffset ??= new Cartesian2(node.x, node.y);
-    node.command ??= new DrawCommand({
-      owner: surface,
-      pass: Pass.OPAQUE,
-      pickId: "u_pickColor",
-    });
-    const command = node.command;
-    if (command.shaderProgram !== base.shaderProgram) {
-      command.uniformMap = {
-        ...base.uniformMap,
-        u_waterOffset: () => node.offset,
-        u_waterFoamOffset: () => node.foamOffset,
-        u_riverOffset: () => node.riverOffset,
-      };
-    }
-    command.vertexArray = entry.vertexArray;
-    command.modelMatrix = node.modelMatrix;
-    command.boundingVolume = node.drawBounds;
-    command.shaderProgram = base.shaderProgram;
-    command.renderState = base.renderState;
-    surface._commands.push(command);
-    frame.commandList.push(command);
+    submitTile(surface, frame, node, entry);
     triangles += entry.triangles;
   }
   this.trim(frame.frameNumber, surface.maximumTileCount);

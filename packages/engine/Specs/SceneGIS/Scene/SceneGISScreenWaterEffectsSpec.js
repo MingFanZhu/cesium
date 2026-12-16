@@ -197,7 +197,7 @@ describe("SceneGIS/Scene/SceneGISScreenWaterEffects", function () {
     it(`uses visible receivers for ${mode} caustics above/below water without effect fields`, function () {
       setup(mode);
       render();
-      const surface = water._surface ?? water;
+      const surface = water;
       expect(surface._field).toBeUndefined();
       for (const z of [8, -0.3]) {
         camera(z);

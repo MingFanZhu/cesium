@@ -74,7 +74,11 @@ void main()
     vec3 normal = up;
     #else
     vec2 slope = sceneGISWaterSlope(v_waterPosition, footprint);
+    #ifdef SCENEGIS_CURVED_WATER
+    vec3 normal = normalize(waterFrame * vec3(-slope, 1.0));
+    #else
     vec3 normal = normalize(czm_normal * normalize(vec3(-slope, 1.0)));
+    #endif
     #endif
     #ifdef SCENEGIS_RIVER_WATER
     float current = sceneGISRiverCurrent();

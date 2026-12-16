@@ -12,6 +12,7 @@ import {
   PolygonHierarchy,
   PrimitiveType,
   SceneGISRiverSurface,
+  SceneGISWaterSurface,
   SceneGISWindWaves,
   SceneGISPlanarWorld,
   SceneGISPlanarCoordinateSystem,
@@ -501,6 +502,68 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
     }
   });
   [true, false].forEach(function (planar) {
+    it(`renders world polygons without FFT and picks a unified centerline in ${planar ? "Planar" : "Globe"}`, function () {
+      setup(planar);
+      expect(river instanceof SceneGISWaterSurface).toBeTrue();
+      const { world } = scene;
+      const mask = new PolygonHierarchy([
+        point(-25, -15, 0),
+        point(25, -15, 0),
+        point(25, 15, 0),
+        point(-25, 15, 0),
+      ]);
+      const options = {
+        world,
+        polygonHierarchy: mask,
+        foamIntensity: 0,
+        reflections: false,
+      };
+      const centerline = {
+        positions: [point(-30, 0, 1), point(30, 0, -1)],
+        widths: 20,
+        speeds: 1,
+      };
+      const height = 100;
+      expect(
+        () => new SceneGISWaterSurface({ centerline }),
+      ).toThrowDeveloperError();
+      expect(
+        () => new SceneGISWaterSurface({ ...options, height, centerline }),
+      ).toThrowDeveloperError();
+      scene.primitives.remove(river);
+      const lake = scene.primitives.add(
+        new SceneGISWaterSurface({ ...options, height, waveAmplitude: 0 }),
+      );
+      scene.renderForSpecs(time);
+      expect(lake.world).toBe(world);
+      expect(lake.geometryMode).toBe(planar ? "planar" : "ellipsoid");
+      expect(lake.windWaves).toBeUndefined();
+      expect(lake._currentWaves).toBeUndefined();
+      const screen = SceneTransforms.worldToWindowCoordinates(
+        scene,
+        point(10, 0, 0),
+      );
+      expect(scene.pick(screen).primitive).toBe(lake);
+      const program = lake._command.shaderProgram;
+      lake.waveAmplitude = 0.04;
+      scene.renderForSpecs(time);
+      expect(lake._command.shaderProgram).toBe(program);
+      expect(scene.context._gl.getError()).toBe(0);
+      scene.primitives.remove(lake);
+      const channel = scene.primitives.add(
+        new SceneGISWaterSurface({ ...options, centerline, id: "channel" }),
+      );
+      centerline.positions[0].x += 100000;
+      mask.positions.length = 0;
+      scene.renderForSpecs(time);
+      expect(scene.pick(screen)).toEqual({ primitive: channel, id: "channel" });
+      const outside = SceneTransforms.worldToWindowCoordinates(
+        scene,
+        point(28, 0, 0),
+      );
+      expect(scene.pick(outside)?.primitive).not.toBe(channel);
+      expect(channel.getBoundingSphere().radius).toBeGreaterThan(20);
+    });
     it(`renders, animates, picks and releases river resources in ${planar ? "Planar" : "Globe"}`, async function () {
       setup(planar);
       scene.light = new DirectionalLight({
@@ -519,7 +582,7 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
         1e-9,
       );
       scene.renderForSpecs(time);
-      for (const node of river._mesh.selected) {
+      for (const node of river._gridMesh.selected) {
         expect(
           node.command.boundingVolume.radius - node.bounds.radius,
         ).toEqualEpsilon(river.currentRippleAmplitude, 1e-9);
@@ -574,15 +637,15 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
       scene.renderForSpecs(time);
       expect(scene.pick(screen).id).toBe("edited");
       river.show = false;
-      const fftTime = JulianDate.clone(river._waves._state.time);
+      const fftTime = JulianDate.clone(river._currentWaves._state.time);
       scene.renderForSpecs(time);
-      expect(river._waves._state.time).toEqual(fftTime);
+      expect(river._currentWaves._state.time).toEqual(fftTime);
       expect(scene.pick(screen)?.id).not.toBe("edited");
-      const arrays = [...river._mesh.nodes].flatMap((n) =>
+      const arrays = [...river._gridMesh.nodes].flatMap((n) =>
         n.cache.map((e) => e.vertexArray),
       );
-      const pickColor = river._surface._pickId.color;
-      const currentWaves = river._waves;
+      const pickColor = river._pickId.color;
+      const currentWaves = river._currentWaves;
       const currentTexture =
         currentWaves._state.bands[0].output.getColorTexture(0);
       scene.primitives.remove(river);
@@ -593,23 +656,22 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
       expect(scene.context.getObjectByPickColor(pickColor)).toBeUndefined();
     });
   });
-  it("forwards medium optics and updates the shared water material without rebuilding geometry", function () {
+  it("updates the unified medium optics without rebuilding geometry", function () {
     setup(true);
     scene.renderForSpecs(time);
-    const surface = river._surface;
-    const mesh = river._mesh;
-    const program = surface._command.shaderProgram;
+    const mesh = river._gridMesh;
+    const program = river._command.shaderProgram;
     river.scattering = new Cartesian3(0.1, 0.2, 0.3);
     river.scatteringAnisotropy = 0.5;
     scene.renderForSpecs(time);
-    expect(surface.scattering).toBe(river.scattering);
-    expect(surface.scatteringAnisotropy).toBe(0.5);
-    expect(surface._command.uniformMap.u_mediumOptics()).toBeTrue();
-    expect(surface._command.shaderProgram).toBe(program);
-    expect(river._mesh).toBe(mesh);
+    expect(river._command.uniformMap.u_scattering()).toBe(river.scattering);
+    expect(river._command.uniformMap.u_scatteringAnisotropy()).toBe(0.5);
+    expect(river._command.uniformMap.u_mediumOptics()).toBeTrue();
+    expect(river._command.shaderProgram).toBe(program);
+    expect(river._gridMesh).toBe(mesh);
     river.scattering = undefined;
     scene.renderForSpecs(time);
-    expect(surface._command.uniformMap.u_mediumOptics()).toBeFalse();
+    expect(river._command.uniformMap.u_mediumOptics()).toBeFalse();
   });
 
   it("keeps FFT wind independent from current controls and borrows its textures", function () {
@@ -641,7 +703,7 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
     scene.primitives.add(wrong);
     expect(() => scene.renderForSpecs(time)).toThrowDeveloperError();
     expect(wrong.ready).toBeFalse();
-    expect(wrong._waves._state).toBeUndefined();
+    expect(wrong._currentWaves._state).toBeUndefined();
     scene.primitives.remove(wrong);
     other.destroy();
     river.currentSpeedScale = -1;

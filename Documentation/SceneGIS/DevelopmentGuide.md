@@ -1063,6 +1063,29 @@ Phong 镜面转换为 GGX，anisotropy 的面光镜面项使用 isotropic 拟合
 `SceneGISLightTiles` Specs，以及 `Specs/e2e/SceneGIS/config/rect-area-light.config.mjs`。
 固定版本数据、许可、存储与算法边界见 ADR-0186。
 
+## 选择水面输入
+
+开启 HDR 后使用同一个 `SceneGISWaterSurface`。按已有数据选择输入。
+局部平面使用下文的 XY 轮廓和刚体矩阵，世界坐标使用当前 `scene.world` 与单位矩阵。
+Globe 世界坐标是 ECEF，Planar 是本世界的米制 XYZ。图元绑定创建时的世界实例。
+水池或湖泊传轮廓，河道再看下文的 centerline。需要风浪位移时才传应用持有的 windWaves。
+
+```js
+scene.highDynamicRange = true;
+const lake = scene.primitives.add(
+  new Cesium.SceneGISWaterSurface({
+    world: scene.world,
+    polygonHierarchy: new Cesium.PolygonHierarchy(positions),
+    height: 30,
+    waveAmplitude: 0,
+  }),
+);
+```
+
+这里的 `positions` 是世界坐标岸线，水位固定为 30 米。省略 waveAmplitude 可使用默认解析波纹。
+使用轮廓中的逐点水位时将 height 改为 `perPositionHeight: true`。不自动贴地或转换投影。
+移除所有借用同一风浪对象的水面后，再由应用销毁该对象。
+
 ## 局部水面使用与验证
 
 先设置 `scene.highDynamicRange = true`，再把 `SceneGISWaterSurface` 加入 `scene.primitives`。
@@ -1231,8 +1254,8 @@ waves.destroy();
 
 ## 区域曲面河湖使用与验证
 
-Globe 上的大范围河湖显式启用 `geometryMode: "ellipsoid"`，传入 ECEF 轮廓。
-默认的局部 XY 水面入口保持不变，普通法线水面也保留。曲面要求现有 `SceneGISWindWaves`：
+Globe 上的大范围河湖可绑定 world，或沿用下例的 `geometryMode: "ellipsoid"` 和 ECEF 轮廓。
+下面使用可选的 `SceneGISWindWaves` 驱动真实风浪位移。
 
 ```js
 scene.highDynamicRange = true;
@@ -1335,18 +1358,20 @@ const river = scene.primitives.add(
 
 ## 河流水位、流向与风浪
 
-`SceneGISRiverSurface` 是独立河流图元，复用现有水面绘制。先开启 HDR，再明确绑定 World：
+使用有序 `centerline`。已有的 `SceneGISRiverSurface` 可继续传顶层 positions、widths 和 speeds，拾取仍返回集合内的原实例。
 
 ```js
 const river = scene.primitives.add(
-  new Cesium.SceneGISRiverSurface({
+  new Cesium.SceneGISWaterSurface({
     world: scene.world,
-    // Globe: ECEF positions containing ellipsoid heights, in downstream order.
-    positions: Cesium.Cartesian3.fromDegreesArrayHeights([
-      118.7, 32.1, 25, 118.72, 32.11, 22, 118.75, 32.1, 20,
-    ]),
-    widths: [120, 180, 140],
-    speeds: [0.6, 1.2, 0.8],
+    centerline: {
+      // Globe: ECEF positions containing ellipsoid heights, in downstream order.
+      positions: Cesium.Cartesian3.fromDegreesArrayHeights([
+        118.7, 32.1, 25, 118.72, 32.11, 22, 118.75, 32.1, 20,
+      ]),
+      widths: [120, 180, 140],
+      speeds: [0.6, 1.2, 0.8],
+    },
     currentSpeedScale: 1,
     maximumTileCount: 256,
     underwaterDepth: 6,

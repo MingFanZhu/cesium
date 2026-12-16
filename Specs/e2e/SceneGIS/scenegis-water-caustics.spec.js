@@ -30,7 +30,7 @@ for (const sample of ["lake", "channel", "river-globe", "river-planar"]) {
       const e = window.example,
         s = e.viewer.scene,
         w = e.water ?? e.river,
-        surface = w._surface ?? w;
+        surface = w;
       e.viewer.useDefaultRenderLoop = false;
       const render = () => {
         s.initializeFrame();
@@ -136,7 +136,7 @@ for (const sample of ["lake", "channel", "river-globe", "river-planar"]) {
     const destroyed = await page.evaluate(() => {
       const e = window.example,
         w = e.water ?? e.river,
-        surface = w._surface ?? w;
+        surface = w;
       const textures = [
         surface._underwater.texture,
         surface._domain?.texture,

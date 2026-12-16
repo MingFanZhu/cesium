@@ -192,7 +192,7 @@ class SceneGISUnderwater {
       if (enabled && surface._windWaves) {
         source.defines.push("SCENEGIS_WIND_WAVES");
       }
-      if (enabled && surface._river) {
+      if (enabled && surface._gridMesh?.river) {
         source.defines.push("SCENEGIS_RIVER_WATER", "SCENEGIS_RIVER_VERTEX");
       }
       source.sources.push(

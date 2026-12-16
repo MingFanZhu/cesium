@@ -17,9 +17,7 @@ for (const world of ["planar", "globe"]) {
     await page
       .getByRole("combobox", { name: "观察位置", exact: true })
       .selectOption("水下顺流");
-    await page.waitForFunction(
-      () => window.example.river._surface._underwater?.active,
-    );
+    await page.waitForFunction(() => window.example.river._underwater?.active);
     await page.screenshot({
       path: testInfo.outputPath(`${world}-underwater.png`),
     });
@@ -32,11 +30,11 @@ for (const world of ["planar", "globe"]) {
         s.render(e.viewer.clock.currentTime);
       };
       render();
-      const medium = e.river._surface._underwater,
-        texture = e.river._surface._domain.texture;
-      const seconds = e.river._waves._state.seconds;
+      const medium = e.river._underwater,
+        texture = e.river._domain.texture;
+      const seconds = e.river._currentWaves._state.seconds;
       render();
-      const paused = seconds === e.river._waves._state.seconds;
+      const paused = seconds === e.river._currentWaves._state.seconds;
       e.river.underwaterDepth = 0;
       render();
       const disabled = !medium.active;
@@ -52,9 +50,9 @@ for (const world of ["planar", "globe"]) {
       render();
       const rebuilt =
         e.river.underwaterDepth === 6 &&
-        e.river._surface._underwater.active &&
+        e.river._underwater.active &&
         texture.isDestroyed();
-      const finalTexture = e.river._surface._domain.texture;
+      const finalTexture = e.river._domain.texture;
       e.destroy();
       return {
         paused,
@@ -168,7 +166,7 @@ for (const world of ["planar", "globe"]) {
         ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
       if (ext) {
         const times = [];
-        const simulation = e.river._waves;
+        const simulation = e.river._currentWaves;
         for (let i = 0; i < 8; ++i) {
           await new Promise((r) => requestAnimationFrame(r));
           const q = gl.createQuery();

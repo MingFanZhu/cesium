@@ -342,6 +342,16 @@ SceneGISWindWaves.prototype._prepareSpectrum = function (frameState) {
 };
 
 /** @private */
+SceneGISWindWaves.prototype._displacement = function (band) {
+  return this._state.bands[band].output.getColorTexture(0);
+};
+
+/** @private */
+SceneGISWindWaves.prototype._normal = function (band) {
+  return this._state.bands[band].output.getColorTexture(1);
+};
+
+/** @private */
 SceneGISWindWaves.prototype._update = function (
   frameState,
   timeScale = 1,
