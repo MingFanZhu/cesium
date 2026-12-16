@@ -1353,7 +1353,7 @@ ADR-0196 的泡沫密度纹理由 Scene 共享并销毁，按需从批准的 run
 默认波纹随 Scene time 演化，仅改变法线；散射、泡沫和直接高光借用现有物理光源，不对水下快照重新照明。
 首轮资格为水上观察、局部单层水面和 opaque 水下几何，不扩展为海洋、水下相机或多层透射。
 
-[ADR-0194](Decisions/ADR-0194-water-medium-optics.md) 为 WaterSurface / RiverSurface 增加可选
+[ADR-0194](Decisions/ADR-0194-water-medium-optics.md) 为 WaterSurface 增加可选
 `scattering` 和 `scatteringAnisotropy`。定义 scattering 时使用按米计的吸收、散射与单次散射
 解析积分，undefined 保留 waterColor；不增加资源、绘制通道或回读。折射接受的颜色与深度
 必须来自同一采样位置，已受光的底面只做消光，不再次照明。无底面保持无限深水近似。
@@ -1373,10 +1373,10 @@ opaque 后、透明物体前执行；凹轮廓、孔洞、容积底和 opaque �
 `geometryMode: "ellipsoid"` 水面。相机浸没使用真实椭球高和固定 chart 轮廓，GPU 使用随相机
 重定位的曲率球壳裁剪光程，保留孔洞、有限深度与 opaque 截断；球体上为精确球壳，扁椭球上
 沿用 R25 的局部光学近似。共用原来的单次介质合成与反射输入，不增加 framebuffer、原生缝隙或回读。
-变水位曲面、RiverSurface 容积、曲面 bathymetry/焦散和多层介质仍不在资格内。
+变水位曲面、河道容积、曲面 bathymetry/焦散和多层介质仍不在资格内。
 
 [ADR-0200](Decisions/ADR-0200-profile-underwater.md) 后续支持变水位曲面及 Globe / Planar
-RiverSurface 水下容积。CPU 和 GPU 共用原始准备三角形的固定 BVH，不读取当前 LOD；
+河道水下容积。CPU 和 GPU 共用原始准备三角形的固定 BVH，不读取当前 LOD；
 垂直水深跟随实际插值河面，河道与 mask 取交集。平面光程解析裁剪，曲面用有界多项式求交；
 仍复用既有 opaque 捕获和单次介质合成。Surface 独占共享的 profile texture，使用者借用，
 销毁顺序先释放使用者再释放域；最多 1024 源三角形与 256 源岸线段。曲面焦散另行扩展。
@@ -1430,7 +1430,8 @@ eye-to-field 接收点变换和固定图，不依赖屏幕深度推断水底。�
 
 ## 沿程河流水面（R26）
 
-[ADR-0180](Decisions/ADR-0180-directed-river-surfaces.md) 的 `SceneGISRiverSurface` 保留为兼容子类，
+[ADR-0180](Decisions/ADR-0180-directed-river-surfaces.md) 的有向河流按 [ADR-0268](Decisions/ADR-0268-water-centerline-entry.md)
+统一使用 `SceneGISWaterSurface` 的 `centerline` 构造，
 精确绑定一个存活的 Globe / SceneGISPlanarWorld。Globe 输入 ECEF 和椭球水位，Planar
 输入当前 World 的米制 XYZ；不自动投影或查询地形。中心线顺序定义流向，逐控制点水位、
 全宽和非负流速定义连续河段；几何输入构建时复制，修改几何须替换实例。

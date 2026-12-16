@@ -10,7 +10,7 @@
 | Status                 | `active`                                                    |
 | Planning model         | `extension`                                                 |
 | Active extension plan  | [roadmap](plans/2026-09-18-rendering-quality-extension.md)  |
-| Current phase          | R41 水面按需计算已完成                                      |
+| Current phase          | R42 移除河流兼容入口已完成                                  |
 | Active phase plan      | 无                                                          |
 | Active standalone plan | 无，最近完成[夜景 CPU](plans/2026-11-29-local-light-cpu.md) |
 | Architecture contact   | Current task                                                |
@@ -37,7 +37,7 @@
 
 ## Current handoff
 
-水面统一与性能工作见[总体计划](plans/2026-09-18-rendering-quality-extension.md)。架构与执行由当前任务负责，[R39 区域网格评审](reviews/2026-12-16-r39-water-mesh.md)完成。R39 检查点 `4ec4517e82`，[R40 统一水面评审](reviews/2026-12-16-r40-water-surface.md)完成，检查点 `29202b16df`。[R41 波场共享、颜色层级与性能记录](reviews/2026-12-16-r41-water-work.md)已完成。无待决讨论。
+水面统一与性能工作见[总体计划](plans/2026-09-18-rendering-quality-extension.md)。架构与执行由当前任务负责，[R39 区域网格评审](reviews/2026-12-16-r39-water-mesh.md)完成。R39 检查点 `4ec4517e82`，[R40 统一水面评审](reviews/2026-12-16-r40-water-surface.md)完成，检查点 `29202b16df`。[R41 波场共享、颜色层级与性能记录](reviews/2026-12-16-r41-water-work.md)已完成，检查点 `002fa5a414`。[R42 单一水面入口评审](reviews/2026-12-16-r42-water-entry.md)已完成，迁移见 [ADR-0268](../../Documentation/SceneGIS/Decisions/ADR-0268-water-centerline-entry.md)。无待决讨论。
 
 万灯街区的视角预算、零预算画面对照、五组 CPU 耗时与剩余性能边界集中记录在[街区验收记录](reviews/2026-11-29-city-lights.md)。本地展示和常规回归入口见[开发指南](../../Documentation/SceneGIS/DevelopmentGuide.md#城市街区灯光)。
 

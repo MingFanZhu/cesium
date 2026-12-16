@@ -14,7 +14,6 @@ import {
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
-  SceneGISRiverSurface,
   SceneGISWaterSurface,
   SceneGISWindWaves,
   Transforms,
@@ -113,12 +112,14 @@ describe("SceneGIS/Scene/SceneGISScreenWaterEffects", function () {
     };
     if (river) {
       water = scene.primitives.add(
-        new SceneGISRiverSurface({
+        new SceneGISWaterSurface({
           ...options,
           world: scene.world,
-          positions: [point(-30, 0, 1.5), point(30, 0, -1.5)],
-          widths: 50,
-          speeds: [0.6, 1.5],
+          centerline: {
+            positions: [point(-30, 0, 1.5), point(30, 0, -1.5)],
+            widths: 50,
+            speeds: [0.6, 1.5],
+          },
           currentRippleAmplitude: 0.35,
         }),
       );

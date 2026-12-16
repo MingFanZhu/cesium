@@ -145,7 +145,6 @@ function SceneGISWindWaves(options = {}) {
   }
   validate(this);
   this._state = undefined;
-  // RiverSurface supplies normalized visual bands without changing the public wind spectrum.
   this._spectrum = options._spectrum ?? spectrum;
   this._significantWaveHeight = 0;
   this._maximumDisplacement = 0;

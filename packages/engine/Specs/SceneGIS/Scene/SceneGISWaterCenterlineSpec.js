@@ -11,7 +11,6 @@ import {
   OrthographicFrustum,
   PolygonHierarchy,
   PrimitiveType,
-  SceneGISRiverSurface,
   SceneGISWaterSurface,
   SceneGISWindWaves,
   SceneGISPlanarWorld,
@@ -34,7 +33,7 @@ import createContext from "../../../../../Specs/createContext.js";
 import createFrameState from "../../../../../Specs/createFrameState.js";
 import createScene from "../../../../../Specs/createScene.js";
 
-describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
+describe("SceneGIS/Scene/SceneGISWaterCenterline", function () {
   let scene, river, waves, matrix;
   const time = JulianDate.fromIso8601("2026-06-21T04:00:00Z");
   function point(x, y, z) {
@@ -109,7 +108,6 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
         () => new RiverGeometry({ ...options, ...change }),
       ).toThrowDeveloperError();
     }
-    expect(() => new SceneGISRiverSurface(options)).toThrowDeveloperError();
   });
 
   it("clips concavity and holes without taking water heights from the mask", function () {
@@ -333,11 +331,13 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
       });
     }
     river = scene.primitives.add(
-      new SceneGISRiverSurface({
+      new SceneGISWaterSurface({
         world: scene.world,
-        positions: [point(-30, 0, 1), point(0, 0, 0), point(30, 0, -1)],
-        widths: [20, 24, 20],
-        speeds: [0.5, 1, 2],
+        centerline: {
+          positions: [point(-30, 0, 1), point(0, 0, 0), point(30, 0, -1)],
+          widths: [20, 24, 20],
+          speeds: [0.5, 1, 2],
+        },
         polygonHierarchy: mask,
         windWaves: waves,
         id: "river",
@@ -550,7 +550,6 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
   [true, false].forEach(function (planar) {
     it(`renders world polygons without FFT and picks a unified centerline in ${planar ? "Planar" : "Globe"}`, function () {
       setup(planar);
-      expect(river instanceof SceneGISWaterSurface).toBeTrue();
       const { world } = scene;
       const mask = new PolygonHierarchy([
         point(-25, -15, 0),
@@ -608,6 +607,8 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
         point(28, 0, 0),
       );
       expect(scene.pick(outside)?.primitive).not.toBe(channel);
+      expect(channel.world).toBe(world);
+      expect(channel.statistics.selectedTiles).toBeGreaterThan(0);
       expect(channel.getBoundingSphere().radius).toBeGreaterThan(20);
     });
     it(`renders, animates, picks and releases river resources in ${planar ? "Planar" : "Globe"}`, async function () {
@@ -805,10 +806,12 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
   it("rejects a different World identity before allocation and validates runtime controls", function () {
     setup(true);
     const other = new Globe();
-    const wrong = new SceneGISRiverSurface({
+    const wrong = new SceneGISWaterSurface({
       world: other,
-      positions: Cartesian3.fromDegreesArrayHeights([0, 35, 1, 0.01, 35, 1]),
-      widths: 20,
+      centerline: {
+        positions: Cartesian3.fromDegreesArrayHeights([0, 35, 1, 0.01, 35, 1]),
+        widths: 20,
+      },
     });
     scene.primitives.add(wrong);
     expect(() => scene.renderForSpecs(time)).toThrowDeveloperError();

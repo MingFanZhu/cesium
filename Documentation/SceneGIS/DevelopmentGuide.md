@@ -1115,7 +1115,7 @@ Scene 销毁释放；启用 SSR 时借用已有捕获，避免重复 replay。Sh
 
 ### 水体吸收与散射
 
-`SceneGISWaterSurface` 和 `SceneGISRiverSurface` 可通过 `scattering` 启用系数式水体光学：
+所有 `SceneGISWaterSurface` 都可通过 `scattering` 启用系数式水体光学。
 
 ```js
 water.absorption = new Cesium.Cartesian3(0.18, 0.055, 0.028);
@@ -1175,7 +1175,7 @@ const water = scene.primitives.add(
 ```
 
 - `underwaterDepth`：平均水面下的有限容积深度，默认 0 关闭。它定义有效介质范围，
-  不是实测水底高程。支持 local、ellipsoid 和双 World 变水位 RiverSurface。
+  不是实测水底高程。支持 local、ellipsoid 和双 World 变水位河道。
   相机归属由原始水域轮廓、孔洞和插值水位决定，岸线使用 BVH，不再限制为 256 段。
   maximumUnderwaterBoundaryBytes 构造项默认 8 MiB，允许正整数字节到 64 MiB，包含纹理 padding；超出报错，不自动简化。
   underwaterBoundaryByteLength 只读返回已分配岸线纹理字节，首次实际水下绘制前为 0。变水位源三角形另有 1024 个预算。
@@ -1303,7 +1303,7 @@ GPU 光程采用随相机重定位的曲率球壳，球形 Globe 上精确，扁
 外环、岛屿和嵌套孔洞共用静态岸线 BVH；射线求交与内外判断只检查候选边。
 岸线预算按 maximumUnderwaterBoundaryBytes 控制，原始数据不简化，不截断查询；最坏情况仍可能线性退化。
 变水位容积独立保留 1024 个准备后三角形预算，不由岸线优化隐式扩大。
-SceneGISRiverSurface 提供同名预算和字节统计属性。大轮廓示例为 Specs/e2e/SceneGIS/fixtures/Rendering/岸线索引.html?world=globe 或 planar。
+大轮廓示例为 Specs/e2e/SceneGIS/fixtures/Rendering/岸线索引.html?world=globe 或 planar。
 水下归属不从屏幕图像猜测；当前可见 opaque 深度可截断光程。接口与资格见 ADR-0199、ADR-0200。
 
 曲面水面和河流直接设置 `causticsIntensity`、`foamWidth`、`foamIntensity`，无需提供水底格网。
@@ -1323,11 +1323,9 @@ const lake = scene.primitives.add(
   }),
 );
 const river = scene.primitives.add(
-  new Cesium.SceneGISRiverSurface({
+  new Cesium.SceneGISWaterSurface({
     world: scene.world,
-    positions,
-    widths,
-    speeds,
+    centerline: { positions, widths, speeds },
     underwaterDepth: 6,
     foamWidth: 0.4,
     foamIntensity: 0.3,
@@ -1360,7 +1358,7 @@ const river = scene.primitives.add(
 
 ## 河流水位、流向与风浪
 
-使用有序 `centerline`。已有的 `SceneGISRiverSurface` 可继续传顶层 positions、widths 和 speeds，拾取仍返回集合内的原实例。
+使用 `SceneGISWaterSurface`。将有序的 positions、widths 和 speeds 放在 `centerline` 内，world、岸线掩码和渲染参数放在顶层。迁移说明见 [ADR-0268](Decisions/ADR-0268-water-centerline-entry.md)。
 
 ```js
 const river = scene.primitives.add(
@@ -1415,8 +1413,8 @@ Globe 使用区域 chart，宽度按控制点局部度量换算，沿程距离�
 
 人工入口 `Specs/e2e/SceneGIS/fixtures/Rendering/河流水面.html?world=globe` / `world=planar`，使用本地示意河道和河床，
 提供水位、流速、独立风浪、控制点标注和近/远/低角度视角，以及“水下顺流”“水下仰视”和水下模式开关。
-水位或风浪重建保留该开关。自动化入口：
-`SceneGISRiverSurface` Specs、`Specs/e2e/SceneGIS/config/river-water.config.mjs`。
+水位或风浪重建保留该开关。自动化验证使用 `SceneGISWaterCenterline` Specs 和
+`Specs/e2e/SceneGIS/config/river-water.config.mjs`。
 接口边界与性能证据见 ADR-0180 和 R26 review；视觉效果仍需项目负责人验收。
 
 ## 可编程 GPU 粒子使用与验证

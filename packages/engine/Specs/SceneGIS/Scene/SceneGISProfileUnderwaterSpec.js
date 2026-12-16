@@ -17,7 +17,7 @@ import {
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
-  SceneGISRiverSurface,
+  SceneGISWaterSurface,
   ShaderSource,
   Texture,
   Transforms,
@@ -410,10 +410,12 @@ describe("SceneGIS/Scene/SceneGISProfileUnderwater", function () {
           r.holes.map(convert),
         );
       river = scene.primitives.add(
-        new SceneGISRiverSurface({
+        new SceneGISWaterSurface({
           world: scene.world,
-          positions: [point(-20, 0, 1), point(20, 0, -1)],
-          widths: 24,
+          centerline: {
+            positions: [point(-20, 0, 1), point(20, 0, -1)],
+            widths: 24,
+          },
           polygonHierarchy: convert(source),
           currentRippleAmplitude: 0,
           maximumUnderwaterBoundaryBytes: 1048576,

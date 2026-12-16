@@ -2,6 +2,7 @@
 
 - 2026-12-16，accepted。补充 [ADR-0179](ADR-0179-regional-curved-water.md)、[ADR-0180](ADR-0180-directed-river-surfaces.md) 与 [ADR-0265](ADR-0265-regional-water-topology.md)。
 - 复用 SGP-0017，未修改上游文件。
+- 兼容子类和旧入口保留决定已由 [ADR-0268](ADR-0268-water-centerline-entry.md) 取代，其他几何输入与分层约定继续生效。
 
 ## 决定
 
@@ -20,4 +21,4 @@ Globe 的 ECEF 或 Planar 的米制坐标，使用单位矩阵。多边形定义
 公共图元协调几何、时间、水下与生命周期，私有 WaterRenderer 管理绘制命令和图元资源，
 WaterMaterial 统一组装程序与绑定纹理。保持 Scene 的共享捕获、单水层限制和河道水流的独立相位。
 没有新的 pass 或上游 hook。[阶段评审](../../../AgentDocs/rendering-quality/reviews/2026-12-16-r40-water-surface.md)
-核对双世界、类型、拾取和释放。外部工程不需要同步切换入口。
+核对双世界、类型、拾取和释放。

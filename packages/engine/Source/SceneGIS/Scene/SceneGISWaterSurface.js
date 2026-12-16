@@ -244,6 +244,7 @@ function validate(surface) {
 /**
  * 湖泊、河流或水池的统一水面图元。加入 Scene.primitives，移除时释放自有网格、程序和对水流模拟的引用。轮廓、孔洞和中心线在构造时复制。
  * 提供 world 时按该实例的世界坐标输入。Globe 使用 ECEF 与椭球高，Planar 使用米制 XYZ。中心线决定水位与流向，额外的多边形仅裁剪范围。世界坐标模式使用单位 modelMatrix。
+ * 河道宽度和流速可沿中心线变化。水流波浪按局部流向采样，流速为零时仍会演化。相同 Scene、起始时刻和波长的河道共享水流模拟，最后一个使用者释放时销毁。独立的 windWaves 由调用方持有。
  * 不提供 world 时沿用局部平面或显式 ellipsoid 模式。椭球区域须位于同一开放切向半球内，轮廓边为区域图表直线。
  * 要求 SCENE3D、HDR 和 WebGL2 浮点目标，不改变原生 Water 材质。使用场景不透明深度/颜色。通过 underwaterDepth 显式开启局部几何、逐点高度椭球几何和有向河流剖面的水下观察；不支持重叠水层或水下透明对象。反射未命中时，物理天空启用则使用天空，否则使用 reflectionColor。散射色调与白沫在物理光照启用时随其受光。
  * 动画遵循 Scene 时间，不启动渲染循环。requestRenderMode 下修改属性后须请求一帧，规则与其他应用管理的图元相同。集合拥有图元，Scene 拥有共享捕获目标和白沫纹理。白沫细节从随包 Assets/SceneGIS/Water/Foam 异步加载；加载中水面几何仍可见，失败通过 Scene 渲染错误报告。
@@ -296,6 +297,18 @@ function validate(surface) {
  *     new Cesium.Cartesian3(20, 20, 0), new Cesium.Cartesian3(-20, 20, 0),
  *   ]),
  *   modelMatrix: Cesium.Matrix4.fromTranslation(new Cesium.Cartesian3(0, 0, 2)),
+ * }));
+ * @example <caption>在 Globe 上用中心线定义河道水位、全宽和流速</caption>
+ * viewer.scene.highDynamicRange = true;
+ * const river = viewer.scene.primitives.add(new Cesium.SceneGISWaterSurface({
+ *   world: viewer.scene.world,
+ *   centerline: {
+ *     positions: Cesium.Cartesian3.fromDegreesArrayHeights([
+ *       118.70, 32.10, 25, 118.72, 32.11, 22, 118.75, 32.10, 20,
+ *     ]),
+ *     widths: [120, 180, 140],
+ *     speeds: [0.6, 1.2, 0.8],
+ *   },
  * }));
  */
 function SceneGISWaterSurface(options = {}) {
