@@ -4,6 +4,8 @@
 
 ## Status
 
+- 2026-12-16 已完成[平面云内地平线接缝](plans/2026-12-16-planar-in-cloud-horizon.md)。[评审](reviews/2026-12-16-planar-in-cloud-horizon.md)已通过。
+
 - 2026-12-16 已完成[环境目录、命名与状态归属](plans/2026-12-16-environment-ownership.md)。[评审](reviews/2026-12-16-environment-ownership.md)已通过。
 
 - 2026-12-16 已完成[平面云雾远景接缝](plans/2026-12-16-planar-cloud-horizon.md)。[评审](reviews/2026-12-16-planar-cloud-horizon.md)已通过。
@@ -139,10 +141,10 @@
 - Resolved discussion:
   [Planar spatial model and UE reference](discussions/2026-09-11-planar-atmosphere-space-model.md)
   — global metric Planar use confirms fixed-Z geometry and direct-Z height across custom CRS.
-- Current review: [环境目录、命名与状态归属](reviews/2026-12-16-environment-ownership.md)
+- Current review: [平面云内地平线接缝](reviews/2026-12-16-planar-in-cloud-horizon.md)
 - P14 review: [P14 Nanjing data](reviews/2026-09-12-p14-planar-nanjing-data.md)
 - Current phase plan: None
-- Latest completed phase plan: [环境目录、命名与状态归属](plans/2026-12-16-environment-ownership.md)
+- Latest completed phase plan: [平面云内地平线接缝](plans/2026-12-16-planar-in-cloud-horizon.md)
 - Original P14 plan: [P14 Nanjing data](plans/2026-09-12-phase-p14-planar-nanjing-data.md)
 - A15 diagnosis:
   [Globe cloud edge temporal stability](discussions/2026-09-11-globe-cloud-edge-temporal-stability.md)
@@ -703,6 +705,8 @@ reference frame，不互相伪造坐标语义。
 - 页面 E2E：`Specs/e2e/SceneGIS/scenegis-environment-examples.spec.js`
 
 ## Current handoff
+
+- 2026-12-16 [平面云内地平线接缝](plans/2026-12-16-planar-in-cloud-horizon.md)完成，平面云雾按物理区间加权，原视角已保留，本地平面体积云页可附加 `?view=cloud` 交由负责人对照。
 
 - 2026-12-16 [环境目录、命名与状态归属](plans/2026-12-16-environment-ownership.md)完成，架构评审通过，平面云雾画面仍由负责人复核。
 

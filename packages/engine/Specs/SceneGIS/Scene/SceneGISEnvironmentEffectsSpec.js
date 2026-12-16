@@ -3911,6 +3911,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
         ).fill(encodeFloat16(0.5)),
       },
     });
+    let cameraNear = 0;
     let shadowLength = 0;
     let component = 0;
     let height = 1000;
@@ -3919,6 +3920,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
     let directional = 1;
     const uniforms = {
       ...effects._pipeline._uniformMap,
+      u_testNear: () => cameraNear,
       u_testLength: () => shadowLength,
       u_testComponent: () => component,
       u_testHeight: () => height,
@@ -3932,7 +3934,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
     const fragment = `uniform sampler2D u_transmittanceTexture;
       uniform sampler3D u_scatteringTexture;
       uniform sampler2D u_irradianceTexture;
-      uniform float u_testLength; uniform int u_testComponent;
+      uniform float u_testNear; uniform float u_testLength; uniform int u_testComponent;
       uniform float u_testHeight; uniform vec3 u_testDirection;
       uniform float u_testAmbient; uniform float u_testDirectional;
       void main() {
@@ -3940,7 +3942,7 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
         vec3 direction = u_testDirection;
         if (u_testComponent == 0) {
           out_FragColor = sceneGISPlanarCloudHaze(u_transmittanceTexture, u_irradianceTexture,
-            origin, direction, vec3(0,0,1), 10000.0, u_testLength, 0.4);
+            origin, direction, vec3(0,0,1), 10000.0, u_testLength, 0.4, u_testNear, 0.0, 0.0);
         } else if (u_testComponent == 1) {
           out_FragColor = vec4(sceneGISApplyExponentialHeightFog(u_transmittanceTexture, u_irradianceTexture,
             vec3(0), origin, direction, direction, 10000.0, u_testLength,
@@ -3977,6 +3979,17 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
       for (let c = 0; c < 3; c++) {
         expect(shadowed[c]).toBeLessThan(lit[c]);
       }
+      // A prefix hidden behind the near plane cannot shadow the visible path.
+      cameraNear = 2500;
+      const clipped = render();
+      shadowLength = 0;
+      expect(render()).toEqual(clipped);
+      expect(clipped[3]).toEqualEpsilon(
+        1 - Math.exp(-3e-5 * Math.exp(-1) * 7500),
+        0.0001,
+      );
+      cameraNear = 0;
+      shadowLength = 2500;
       copyConstantHalfTexture(resources.transmittanceTexture, [0, 0, 0, 1]);
       const ambientShadow = render();
       shadowLength = 0;
@@ -8354,7 +8367,8 @@ ${hardCascadeLibrary}`;
           0.0001, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 8.0);
       } else {
         out_FragColor = sceneGISPlanarCloudHaze(u_sceneGISTransmittanceTexture,
-          u_sceneGISIrradianceTexture, position, primary, sun, 1000.0, u_testLength, 0.4);
+          u_sceneGISIrradianceTexture, position, primary, sun, 1000.0, u_testLength, 0.4,
+          0.0, 0.0, 0.0);
         return;
       }
       out_FragColor = vec4(result, 1);
@@ -13948,6 +13962,8 @@ ${hardCascadeLibrary}`;
     const dummy = texture(1, 1, () => clearColor);
     const uniforms = {
       ...effects._pipeline._uniformMap,
+      // The synthetic depth texture uses log depth even with deferred rendering.
+      u_linearSceneDepth: () => false,
       u_depthTexture: () => depth,
       u_cloudLowColorTexture: () => lowColor,
       u_cloudLowDistanceTexture: () => lowDistance,
@@ -20096,11 +20112,11 @@ ${hardCascadeLibrary}`;
       const emptyCloud = texture([0, 0, 0, 1]);
       const noHit = texture([0, 0, 1, 0]);
       const nearDepth = texture([1000, 0, 0, 1], PixelDatatype.FLOAT);
-      const haze = (depth, coverage) =>
+      const haze = (depth, coverage, cloud) =>
         executeHalfFloatQuad([...library, aerialFragmentSource], {
           uniformMap: {
             ...uniforms,
-            u_altitude: () => 600,
+            u_altitude: () => (cloud ? 2000 : 600),
             u_showHeightFog: () => false,
             u_showClouds: () => true,
             u_sceneGISShowCrepuscularRays: () => false,
@@ -20109,8 +20125,8 @@ ${hardCascadeLibrary}`;
             u_backgroundRadianceScale: () => 0,
             u_colorTexture: () => white,
             u_depthTexture: () => depth,
-            u_cloudDistanceTexture: () => noHit,
-            u_cloudColorTexture: () => emptyCloud,
+            u_cloudDistanceTexture: () => cloud?.distances ?? noHit,
+            u_cloudColorTexture: () => cloud?.color ?? emptyCloud,
           },
         })[0];
       const sky = haze(clearDepth, 0.45);
@@ -20125,6 +20141,24 @@ ${hardCascadeLibrary}`;
       expect(foreground[0]).toBeLessThan(1.0);
       expect(foreground[3]).toBe(0.375);
       expect(haze(finiteDepth, 0)).toEqual([1, 1, 1, 0.375]);
+
+      // The same nearly opaque cloud spans both sides of the skyline.
+      // Only the bounded haze interval may contribute behind its front.
+      const transmission = 1 / 128;
+      const opacity = 1 - transmission;
+      const front = 1 / 512;
+      const cloud = {
+        distances: texture([2 * front, front, 1, 1]),
+        color: texture([opacity, opacity, opacity, transmission]),
+      };
+      const cloudSky = haze(clearDepth, 0.35, cloud);
+      const cloudGround = haze(finiteDepth, 0.35, cloud);
+      const path = opacity * front * 1e6 + transmission * 200000;
+      expect(cloudSky[0]).toEqualEpsilon(
+        Math.exp(-2.25e-5 * Math.exp(-2) * path),
+        0.001,
+      );
+      expect(cloudGround).toEqualEpsilon(cloudSky, 0.001);
 
       // The light sample must approach the same height from either side of
       // the horizon. A geometric midpoint jumps toward the 60 km slab top.

@@ -4,7 +4,8 @@ const float SCENEGIS_PLANAR_HAZE_MIN_COVERAGE = 0.2;
 vec4 sceneGISPlanarCloudHaze(
     sampler2D transmittanceTexture, sampler2D irradianceTexture,
     vec3 rayOrigin, vec3 rayDirection, vec3 sunDirection,
-    float maximumDistance, float shadowLength, float cloudCoverage)
+    float maximumDistance, float shadowLength, float cloudCoverage,
+    float cameraNear, float cloudFrontDistance, float cloudOpacity)
 {
     float start;
     float end;
@@ -12,12 +13,22 @@ vec4 sceneGISPlanarCloudHaze(
             rayOrigin, rayDirection, maximumDistance, start, end)) {
         return vec4(0.0);
     }
+    // The shadow prefix starts at slab entry, even if the near plane clips it.
+    float shadowEnd = start + max(shadowLength, 0.0);
+    start = max(start, cameraNear);
+    if (end <= start) {
+        return vec4(0.0);
+    }
+    // Weight only the bounded path. Mixing the sky distance into a nearly
+    // opaque cloud would otherwise reveal the silhouette of distant terrain.
+    end = mix(end, clamp(cloudFrontDistance, start, end),
+        clamp(cloudOpacity, 0.0, 1.0));
     float density = 3.0e-5 * sceneGISGlobeCloudRemap(
         cloudCoverage, SCENEGIS_PLANAR_HAZE_MIN_COVERAGE, 0.4);
     float opticalDepth = sceneGISHeightFogPlanarOpticalDepth(
         rayOrigin, rayDirection, start, end, density, 1.0e-3, 0.0);
     float shadowOpticalDepth = sceneGISHeightFogPlanarOpticalDepth(
-        rayOrigin, rayDirection, start, min(start + max(shadowLength, 0.0), end),
+        rayOrigin, rayDirection, start, clamp(shadowEnd, start, end),
         density, 1.0e-3, 0.0);
     float opacity = 1.0 - exp(-opticalDepth);
     float directionalOpacity = 1.0 - exp(-max(opticalDepth - shadowOpticalDepth, 0.0));

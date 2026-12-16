@@ -473,15 +473,12 @@ void main()
     #endif
     if (u_showClouds && applyCloudHaze) {
         float hazeCameraNear = max(czm_currentFrustum.x, 0.0);
-        vec3 hazeRayOrigin = rayOrigin + viewDirection * hazeCameraNear;
         #ifdef SCENEGIS_GLOBE
+        vec3 hazeRayOrigin = rayOrigin + viewDirection * hazeCameraNear;
         float hazeMaximumDistance = sceneGISGlobeCloudHazeRayDistance(
             hazeRayOrigin,
             viewDirection,
             max(distanceToPoint - hazeCameraNear, 0.0));
-        #else
-        float hazeMaximumDistance = max(distanceToPoint - hazeCameraNear, 0.0);
-        #endif
         if (hazeCloudOpacity > 0.0) {
             hazeMaximumDistance = sceneGISGlobeCloudHazeClampToCloudFront(
                 hazeMaximumDistance,
@@ -489,7 +486,6 @@ void main()
                 hazeCameraNear,
                 hazeCloudOpacity);
         }
-        #ifdef SCENEGIS_GLOBE
         vec4 cloudHaze = sceneGISGlobeCloudHaze(
             u_transmittanceTexture,
             u_irradianceTexture,
@@ -506,17 +502,11 @@ void main()
             sceneLinearRadiance * (1.0 - cloudHaze.a) +
             cloudHaze.rgb * globeAtmosphereRadianceScale;
         #else
-        float shadowStart;
-        float shadowEnd;
-        float hazeShadowLength = shadowLength;
-        if (shadowLength > 0.0 && sceneGISPlanarCloudShadowSegment(rayOrigin, viewDirection,
-                distanceToPoint, shadowStart, shadowEnd)) {
-            hazeShadowLength = max(shadowLength - max(hazeCameraNear - shadowStart, 0.0), 0.0);
-        }
         vec4 cloudHaze = sceneGISPlanarCloudHaze(
             u_transmittanceTexture, u_irradianceTexture,
-            hazeRayOrigin, viewDirection, sunDirection,
-            hazeMaximumDistance, hazeShadowLength, u_cloudCoverage);
+            rayOrigin, viewDirection, sunDirection,
+            distanceToPoint, shadowLength, u_cloudCoverage,
+            hazeCameraNear, hazeCloudFrontDistance, hazeCloudOpacity);
         #ifdef SCENEGIS_FORWARD_RECEIVER
         sceneGISForwardTransmission *= 1.0 - cloudHaze.a;
         #endif
