@@ -1,4 +1,6 @@
 // Fixed-Z participating-medium consumers of the packed cloud shadow prefix.
+const float SCENEGIS_PLANAR_HAZE_MIN_COVERAGE = 0.2;
+
 vec4 sceneGISPlanarCloudHaze(
     sampler2D transmittanceTexture, sampler2D irradianceTexture,
     vec3 rayOrigin, vec3 rayDirection, vec3 sunDirection,
@@ -10,7 +12,8 @@ vec4 sceneGISPlanarCloudHaze(
             rayOrigin, rayDirection, maximumDistance, start, end)) {
         return vec4(0.0);
     }
-    float density = 3.0e-5 * sceneGISGlobeCloudRemap(cloudCoverage, 0.2, 0.4);
+    float density = 3.0e-5 * sceneGISGlobeCloudRemap(
+        cloudCoverage, SCENEGIS_PLANAR_HAZE_MIN_COVERAGE, 0.4);
     float opticalDepth = sceneGISHeightFogPlanarOpticalDepth(
         rayOrigin, rayDirection, start, end, density, 1.0e-3, 0.0);
     float shadowOpticalDepth = sceneGISHeightFogPlanarOpticalDepth(

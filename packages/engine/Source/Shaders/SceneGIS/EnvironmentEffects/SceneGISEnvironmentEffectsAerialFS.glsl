@@ -381,7 +381,6 @@ void main()
     }
     float hazeCloudFrontDistance = 0.0;
     float hazeCloudOpacity = 0.0;
-    bool hazeHasVisibleCloud = false;
     if (u_showClouds) {
         vec4 cloudColor;
         float cloudMeanDistance;
@@ -398,7 +397,6 @@ void main()
             float cloudOpacity = 1.0 - cloudColor.a;
             hazeCloudFrontDistance = cloudFrontDistance;
             hazeCloudOpacity = cloudOpacity;
-            hazeHasVisibleCloud = true;
             vec3 cloudOptical = cloudColor.rgb;
             if (u_showAerialPerspective) {
                 vec3 cloudTransmittance;
@@ -466,7 +464,14 @@ void main()
                 sceneLinearRadiance * cloudColor.a + cloudOptical;
         }
     }
-    if (u_showClouds && (isClearDepth || hazeHasVisibleCloud)) {
+    #ifdef SCENEGIS_GLOBE
+    bool applyCloudHaze = isClearDepth || hazeCloudOpacity > 0.0;
+    #else
+    // A fixed-Z ray below the deck still traverses haze. Finite depth clips
+    // the path at the receiver, without removing the medium at the skyline.
+    bool applyCloudHaze = u_cloudCoverage > SCENEGIS_PLANAR_HAZE_MIN_COVERAGE;
+    #endif
+    if (u_showClouds && applyCloudHaze) {
         float hazeCameraNear = max(czm_currentFrustum.x, 0.0);
         vec3 hazeRayOrigin = rayOrigin + viewDirection * hazeCameraNear;
         #ifdef SCENEGIS_GLOBE
@@ -504,7 +509,7 @@ void main()
         float shadowStart;
         float shadowEnd;
         float hazeShadowLength = shadowLength;
-        if (sceneGISPlanarCloudShadowSegment(rayOrigin, viewDirection,
+        if (shadowLength > 0.0 && sceneGISPlanarCloudShadowSegment(rayOrigin, viewDirection,
                 distanceToPoint, shadowStart, shadowEnd)) {
             hazeShadowLength = max(shadowLength - max(hazeCameraNear - shadowStart, 0.0), 0.0);
         }
@@ -512,6 +517,9 @@ void main()
             u_transmittanceTexture, u_irradianceTexture,
             hazeRayOrigin, viewDirection, sunDirection,
             hazeMaximumDistance, hazeShadowLength, u_cloudCoverage);
+        #ifdef SCENEGIS_FORWARD_RECEIVER
+        sceneGISForwardTransmission *= 1.0 - cloudHaze.a;
+        #endif
         sceneLinearRadiance = sceneLinearRadiance * (1.0 - cloudHaze.a) +
             cloudHaze.rgb * (u_backgroundRadianceScale * u_aerialRadianceScale);
         #endif

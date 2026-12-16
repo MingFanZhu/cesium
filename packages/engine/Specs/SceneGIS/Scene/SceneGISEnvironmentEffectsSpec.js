@@ -19884,7 +19884,7 @@ ${hardCascadeLibrary}`;
     expect(withModel[1]).toBeGreaterThan(0);
   }, 120000);
 
-  it("fogs Planar horizon coverage once after background and annotation composition on the actual GPU", async function () {
+  it("keeps Planar horizon fog and cloud haze continuous across finite and clear depth on the actual GPU", async function () {
     connectPlanar();
     if (!SceneGISEnvironmentEffects.isSupported(scene)) {
       return;
@@ -19983,6 +19983,43 @@ ${hardCascadeLibrary}`;
           expect(fogged[3]).toBe(0.375);
         }
       }
+
+      // No cloud body intersects this horizontal ray. A distant receiver and
+      // clear sky share the full haze path, but nearby geometry clips it.
+      const white = texture([1, 1, 1, 0.375]);
+      const emptyCloud = texture([0, 0, 0, 1]);
+      const noHit = texture([0, 0, 1, 0]);
+      const nearDepth = texture([1000, 0, 0, 1], PixelDatatype.FLOAT);
+      const haze = (depth, coverage) =>
+        executeHalfFloatQuad([...library, aerialFragmentSource], {
+          uniformMap: {
+            ...uniforms,
+            u_altitude: () => 600,
+            u_showHeightFog: () => false,
+            u_showClouds: () => true,
+            u_sceneGISShowCrepuscularRays: () => false,
+            u_sceneGISShadowCloudTop: () => 3000,
+            u_cloudCoverage: () => coverage,
+            u_backgroundRadianceScale: () => 0,
+            u_colorTexture: () => white,
+            u_depthTexture: () => depth,
+            u_cloudDistanceTexture: () => noHit,
+            u_cloudColorTexture: () => emptyCloud,
+          },
+        })[0];
+      const sky = haze(clearDepth, 0.45);
+      const ground = haze(finiteDepth, 0.45);
+      const foreground = haze(nearDepth, 0.45);
+      expect(sky[0]).toEqualEpsilon(
+        Math.exp(-3.0e-5 * Math.exp(-0.6) * 200000),
+        0.001,
+      );
+      expect(ground).toEqualEpsilon(sky, 0.001);
+      expect(foreground[0]).toBeGreaterThan(0.98);
+      expect(foreground[0]).toBeLessThan(1.0);
+      expect(foreground[3]).toBe(0.375);
+      expect(haze(finiteDepth, 0)).toEqual([1, 1, 1, 0.375]);
+
       // The light sample must approach the same height from either side of
       // the horizon. A geometric midpoint jumps toward the 60 km slab top.
       const horizonFog = executeHalfFloatQuad(
