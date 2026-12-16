@@ -81,8 +81,10 @@ void main()
     #endif
     #endif
     #ifdef SCENEGIS_RIVER_WATER
-    float current = sceneGISRiverCurrent();
-    normal = sceneGISRiverNormal(normal, up, current * v_shoreFade);
+    if (u_currentRippleAmplitude > 0.0) {
+        float current = sceneGISRiverCurrent();
+        normal = sceneGISRiverNormal(normal, up, current * v_shoreFade);
+    }
     #endif
     vec2 size = vec2(textureSize(u_depth, 0));
     vec2 uv = gl_FragCoord.xy / size;

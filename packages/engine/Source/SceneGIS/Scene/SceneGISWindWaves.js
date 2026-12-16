@@ -1,22 +1,12 @@
-import BoundingRectangle from "../../Core/BoundingRectangle.js";
 import Cartesian2 from "../../Core/Cartesian2.js";
 import destroyObject from "../../Core/destroyObject.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import JulianDate from "../../Core/JulianDate.js";
-import PixelFormat from "../../Core/PixelFormat.js";
 import RuntimeError from "../../Core/RuntimeError.js";
 import Framebuffer from "../../Renderer/Framebuffer.js";
 import PixelDatatype from "../../Renderer/PixelDatatype.js";
-import RenderState from "../../Renderer/RenderState.js";
-import Sampler from "../../Renderer/Sampler.js";
-import Texture from "../../Renderer/Texture.js";
-import TextureWrap from "../../Renderer/TextureWrap.js";
-import TextureMinificationFilter from "../../Renderer/TextureMinificationFilter.js";
-import TextureMagnificationFilter from "../../Renderer/TextureMagnificationFilter.js";
 import spectrum from "./_private/_SceneGISWindSpectrum.js";
-import evolution from "../../Shaders/SceneGIS/Water/SceneGISWindEvolution.js";
-import fft from "../../Shaders/SceneGIS/Water/SceneGISWindFFT.js";
-import finalize from "../../Shaders/SceneGIS/Water/SceneGISWindFinalize.js";
+import WaveFFT from "./_private/_SceneGISWaveFFT.js";
 
 const fields = [
   "windSpeed",
@@ -38,12 +28,6 @@ const ranges = [
   [0, 1],
   [0, 4],
 ];
-const repeat = new Sampler({
-  wrapS: TextureWrap.REPEAT,
-  wrapT: TextureWrap.REPEAT,
-  minificationFilter: TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
-  magnificationFilter: TextureMagnificationFilter.LINEAR,
-});
 function validate(waves) {
   if (
     !Number.isFinite(waves.foamHalfLife) ||
@@ -68,26 +52,6 @@ function validate(waves) {
       "windDirection must be a finite nonzero Cartesian2.",
     );
   }
-}
-function texture(context, size, datatype = PixelDatatype.FLOAT) {
-  return new Texture({
-    context,
-    flipY: false,
-    width: size,
-    height: size,
-    pixelFormat: PixelFormat.RGBA,
-    pixelDatatype: datatype,
-    sampler: Sampler.NEAREST,
-  });
-}
-function target(context, size, datatype) {
-  return new Framebuffer({
-    context,
-    colorTextures: [
-      texture(context, size, datatype),
-      texture(context, size, datatype),
-    ],
-  });
 }
 
 /**
@@ -268,37 +232,20 @@ SceneGISWindWaves.prototype._prepareSpectrum = function (frameState) {
       context,
       epoch: JulianDate.clone(frameState.time),
       bands: [],
-      buffers: [target(context, n), target(context, n)],
       seconds: 0,
       foamShift: new Cartesian2(),
-      axis: 0,
-      halfSpan: 1,
     };
-    const uniformMap = {
+    state.fft = new WaveFFT(this, context, n, {
       u_initial: () => state.band.initial,
       u_seconds: () => state.seconds,
       u_choppiness: () => this.choppiness,
-      u_a: () => state.input.getColorTexture(0),
-      u_b: () => state.input.getColorTexture(1),
-      u_axis: () => state.axis,
-      u_halfSpan: () => state.halfSpan,
       u_spacing: () => state.band.length / n,
       u_whitecapIntensity: () =>
         state.band.length >= this.patchLength ? this.whitecapIntensity : 0,
       u_foamHistory: () => state.band.history,
       u_foamDecay: () => state.foamDecay,
       u_foamShift: () => state.foamShift,
-    };
-    const renderState = RenderState.fromCache({
-      viewport: new BoundingRectangle(0, 0, n, n),
     });
-    state.commands = [evolution, fft, finalize].map((source) =>
-      context.createViewportQuadCommand(source, {
-        owner: this,
-        uniformMap,
-        renderState,
-      }),
-    );
   }
   const changed =
     !state.config ||
@@ -313,11 +260,17 @@ SceneGISWindWaves.prototype._prepareSpectrum = function (frameState) {
     for (let i = 0; i < generated.bands.length; ++i) {
       const data = generated.bands[i];
       if (!state.bands[i]) {
-        const output = target(context, n, PixelDatatype.HALF_FLOAT);
-        const history = texture(context, n, PixelDatatype.HALF_FLOAT);
+        const output = new Framebuffer({
+          context,
+          colorTextures: [
+            WaveFFT.texture(context, n, PixelDatatype.HALF_FLOAT),
+            WaveFFT.texture(context, n, PixelDatatype.HALF_FLOAT),
+          ],
+        });
+        const history = WaveFFT.texture(context, n, PixelDatatype.HALF_FLOAT);
         state.bands[i] = {
           length: data.length,
-          initial: texture(context, n),
+          initial: WaveFFT.texture(context, n),
           output,
           primary: output,
           history,
@@ -354,41 +307,41 @@ SceneGISWindWaves.prototype._normal = function (band) {
 /** @private */
 SceneGISWindWaves.prototype._update = function (
   frameState,
-  timeScale = 1,
   historyOnly = false,
   state = this._prepareSpectrum(frameState),
 ) {
-  const context = state.context;
-  const n = this.resolution;
-  state.seconds =
-    JulianDate.secondsDifference(frameState.time, state.epoch) * timeScale;
+  state.seconds = JulianDate.secondsDifference(frameState.time, state.epoch);
   if (!JulianDate.equals(state.time, frameState.time)) {
     state.draws = 0;
   }
   for (const band of state.bands) {
     const initialized = band.seconds !== undefined;
-    // The fine band has no whitecaps. Only foam-producing bands need a
-    // continuous history when no surface or underwater view can sample them.
+    if (initialized && this._maximumDisplacement === 0) {
+      continue;
+    }
+    // Only persistent whitecaps require simulation when nobody samples the field.
     if (
       initialized &&
       historyOnly &&
-      (this.whitecapIntensity === 0 || band.length < this.patchLength)
+      (this.whitecapIntensity === 0 ||
+        band.length < this.patchLength ||
+        this.foamHalfLife === 0)
     ) {
+      if (this.foamHalfLife === 0 && band.halfLife !== 0) {
+        band.resetFoam = true;
+      }
       continue;
     }
     if (
+      !band.resetFoam &&
       band.seconds === state.seconds &&
-      band.timeScale === timeScale &&
       band.halfLife === this.foamHalfLife
     ) {
       continue;
     }
     const delta = state.seconds - band.seconds;
     const reset =
-      !initialized ||
-      band.timeScale !== timeScale ||
-      delta < 0 ||
-      this.foamHalfLife === 0;
+      !initialized || band.resetFoam || delta < 0 || this.foamHalfLife === 0;
     state.foamDecay = reset ? 0 : Math.pow(2, -delta / this.foamHalfLife);
     Cartesian2.normalize(this.windDirection, state.foamShift);
     Cartesian2.multiplyByScalar(
@@ -399,29 +352,9 @@ SceneGISWindWaves.prototype._update = function (
     state.band = band;
     band.history = band.output.getColorTexture(1);
     band.output = band.output === band.primary ? band.alternate : band.primary;
-    let index = 0;
-    const draw = (command, framebuffer) => {
-      command.framebuffer = framebuffer;
-      command.execute(context);
-      ++state.draws;
-    };
-    draw(state.commands[0], state.buffers[index]);
-    for (state.axis = 0; state.axis < 2; ++state.axis) {
-      for (state.halfSpan = 1; state.halfSpan < n; state.halfSpan *= 2) {
-        state.input = state.buffers[index];
-        index = 1 - index;
-        draw(state.commands[1], state.buffers[index]);
-      }
-    }
-    state.input = state.buffers[index];
-    draw(state.commands[2], band.output);
-    for (let i = 0; i < 2; ++i) {
-      const t = band.output.getColorTexture(i);
-      t.generateMipmap();
-      t.sampler = repeat;
-    }
+    state.draws += state.fft.execute(band.output);
+    band.resetFoam = false;
     band.seconds = state.seconds;
-    band.timeScale = timeScale;
     band.halfLife = this.foamHalfLife;
   }
   state.time = JulianDate.clone(frameState.time, state.time);
@@ -445,12 +378,7 @@ SceneGISWindWaves.prototype.destroy = function () {
       band.extraNormal.destroy();
       band.primary.destroy();
     }
-    for (const b of s.buffers) {
-      b.destroy();
-    }
-    for (const c of s.commands) {
-      c.shaderProgram.destroy();
-    }
+    s.fft.destroy();
   }
   return destroyObject(this);
 };

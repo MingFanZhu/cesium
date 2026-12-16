@@ -7,6 +7,7 @@ import vertex from "../../../Shaders/SceneGIS/Water/SceneGISWaterVS.js";
 import fragment from "../../../Shaders/SceneGIS/Water/SceneGISWaterFS.js";
 import optics from "../../../Shaders/SceneGIS/Water/SceneGISWaterOptics.js";
 import foamMaterial from "../../../Shaders/SceneGIS/Water/SceneGISWaterFoam.js";
+import WaterFrame from "./_SceneGISWaterFrame.js";
 import WaterFoam from "./_SceneGISWaterFoam.js";
 import waterEffects from "../../../Shaders/SceneGIS/Water/SceneGISWaterEffects.js";
 import waterWaves from "../../../Shaders/SceneGIS/Water/SceneGISWaterWaves.js";
@@ -70,8 +71,12 @@ function uniforms(surface, state, context) {
     u_currentSpeedScale: () => surface.currentSpeedScale,
     u_currentRippleLength: () => surface.currentRippleLength,
     u_currentRippleAmplitude: () => surface.currentRippleAmplitude,
-    u_riverDisplacement0: () => surface._currentWaves._displacement(0),
-    u_riverDisplacement1: () => surface._currentWaves._displacement(1),
+    u_riverDisplacement0: () =>
+      surface._currentWaves?.output.getColorTexture(0) ??
+      context.defaultTexture,
+    u_riverDisplacement1: () =>
+      surface._currentWaves?.output.getColorTexture(1) ??
+      context.defaultTexture,
     u_displacement0: () => surface._windWaves._displacement(0),
     u_displacement1: () => surface._windWaves._displacement(1),
     u_displacement2: () => surface._windWaves._displacement(2),
@@ -92,7 +97,7 @@ function uniforms(surface, state, context) {
     u_reflections: () => surface.reflections,
     u_maximumDistance: () => surface.maximumReflectionDistance,
     u_thickness: () => surface.reflectionThickness,
-    u_maximumRoughness: () => 0.6,
+    u_maximumRoughness: () => WaterFrame.maximumRoughness,
     u_stepCount: () => surface.reflectionSteps,
     u_rayNear: () => state.near,
   };

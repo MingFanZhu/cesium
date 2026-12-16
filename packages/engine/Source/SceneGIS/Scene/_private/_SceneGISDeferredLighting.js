@@ -1930,7 +1930,10 @@ class _SceneGISDeferredLighting {
         );
         passState.framebuffer = this._waterColor.framebuffer;
         this._copyWater.execute(scene.context, passState);
-        WaterFrame.prepareDeferredColor(this._waterColor.getColorTexture());
+        WaterFrame.prepareDeferredColor(
+          this._waterColor.getColorTexture(),
+          water.needsMipmaps,
+        );
         this._waterReady = true;
       }
       this._ready = true;

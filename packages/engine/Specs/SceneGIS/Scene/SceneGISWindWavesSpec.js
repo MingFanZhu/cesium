@@ -141,7 +141,9 @@ describe("SceneGIS/Scene/SceneGISWindWaves", function () {
     waves = new SceneGISWindWaves({
       resolution: 32,
       patchLength: 16,
-      amplitudeScale: 0,
+      // Keep the spectrum active but the horizontal Jacobian at one,
+      // so that only the injected whitecaps can contribute to history.
+      choppiness: 0,
       windSpeed: 10,
       foamHalfLife: 2,
     });
@@ -153,11 +155,9 @@ describe("SceneGIS/Scene/SceneGISWindWaves", function () {
         history[(y * 32 + x) * 4 + 3] = 0x3c00;
       }
     }
-    band.output
-      .getColorTexture(1)
-      .copyFrom({
-        source: { width: 32, height: 32, arrayBufferView: history },
-      });
+    band.output.getColorTexture(1).copyFrom({
+      source: { width: 32, height: 32, arrayBufferView: history },
+    });
     function foam(x) {
       const framebuffer = new Framebuffer({
         context,
@@ -184,11 +184,9 @@ describe("SceneGIS/Scene/SceneGISWindWaves", function () {
     expect(foam(8)).toEqualEpsilon(0.25, 0.002);
     update(1);
     expect(foam(8)).toBe(0);
-    band.output
-      .getColorTexture(1)
-      .copyFrom({
-        source: { width: 32, height: 32, arrayBufferView: history },
-      });
+    band.output.getColorTexture(1).copyFrom({
+      source: { width: 32, height: 32, arrayBufferView: history },
+    });
     waves.foamHalfLife = 0;
     update(1);
     expect(foam(8)).toBe(0);

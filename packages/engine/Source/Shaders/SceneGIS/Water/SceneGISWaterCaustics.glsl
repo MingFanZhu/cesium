@@ -6,9 +6,14 @@ void sceneGISWaterCausticWave(vec2 windPhase, vec2 riverPhase, vec3 flow, float 
     #ifdef SCENEGIS_WIND_WAVES
     windPhase = mod(windPhase, u_wavePeriod * 4.0);
     #endif
+    #if defined(SCENEGIS_RIVER_WATER) && !defined(SCENEGIS_WIND_WAVES)
+    displacement = vec3(0.0);
+    normal = vec3(0.0, 0.0, 1.0);
+    #else
     vec3 position;
     sceneGISWaterWave(windPhase, spacing, position, normal);
     displacement = position - vec3(windPhase, 0.0);
+    #endif
     #ifdef SCENEGIS_RIVER_WATER
     float h = max(spacing, u_currentRippleLength / 128.0);
     float height = sceneGISRiverHeight(riverPhase, flow.xy, flow.z, spacing);
@@ -17,9 +22,6 @@ void sceneGISWaterCausticWave(vec2 windPhase, vec2 riverPhase, vec3 flow, float 
         sceneGISRiverHeight(riverPhase - vec2(h, 0.0), flow.xy, flow.z, spacing),
         sceneGISRiverHeight(riverPhase + vec2(0.0, h), flow.xy, flow.z, spacing) -
         sceneGISRiverHeight(riverPhase - vec2(0.0, h), flow.xy, flow.z, spacing)) / (2.0 * h);
-    #ifndef SCENEGIS_WIND_WAVES
-    normal = vec3(0.0, 0.0, 1.0);
-    #endif
     normal = normalize(vec3(normal.xy / max(normal.z, 0.1) - gradient, 1.0));
     displacement.z += height;
     #endif
@@ -50,6 +52,9 @@ float sceneGISWaterCaustics(vec3 receiver, vec3 meanOrigin, vec3 meanNormal, mat
     vec2 windPhase, vec2 riverPhase, vec3 flow, float waveFade, bool validReceiver)
 {
     if (u_causticsIntensity == 0.0) { return 1.0; }
+    #if defined(SCENEGIS_RIVER_WATER) && !defined(SCENEGIS_WIND_WAVES)
+    if (u_currentRippleAmplitude == 0.0) { return 1.0; }
+    #endif
     vec3 light = normalize(czm_lightDirectionEC);
     vec3 meanRay = refract(-light, meanNormal, 1.0 / 1.333);
     float normalDepth = dot(meanOrigin - receiver, meanNormal);
@@ -66,7 +71,7 @@ float sceneGISWaterCaustics(vec3 receiver, vec3 meanOrigin, vec3 meanNormal, mat
     vec3 receiverNormal = receiverCross / max(receiverArea, 1e-18);
     if (dot(receiverNormal, meanNormal) < 0.0) { receiverNormal = -receiverNormal; }
     // All screen derivatives are evaluated before per-pixel validity rejection.
-    if (!validReceiver || depth <= 0.0 || receiverArea <= 1e-18) { return 1.0; }
+    if (!validReceiver || depth <= 0.0 || receiverArea <= 1e-18 || dot(meanNormal, light) <= 0.0) { return 1.0; }
     float h = max(spacing, 0.05);
     #ifdef SCENEGIS_WIND_WAVES
     h = max(h, u_wavePeriod * 0.125 / u_waveResolution);

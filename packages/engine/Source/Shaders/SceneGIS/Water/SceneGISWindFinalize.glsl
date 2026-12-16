@@ -1,4 +1,13 @@
 uniform sampler2D u_a;
+#ifdef SCENEGIS_RIVER_FFT
+layout(location=0) out float out_Agitation;
+layout(location=1) out float out_Ripples;
+void main() {
+    vec4 heights = texelFetch(u_a, ivec2(gl_FragCoord.xy), 0);
+    out_Agitation = heights.x;
+    out_Ripples = heights.z;
+}
+#else
 uniform sampler2D u_b;
 uniform float u_spacing;
 uniform float u_whitecapIntensity;
@@ -25,3 +34,4 @@ void main() {
         fract(v_textureCoordinates - u_foamShift / period), 0.0).a * u_foamDecay : 0.0;
     out_Normal=vec4(n,max(generated,retained));
 }
+#endif

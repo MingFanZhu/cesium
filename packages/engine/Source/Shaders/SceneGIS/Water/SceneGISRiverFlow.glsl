@@ -16,16 +16,16 @@ float sceneGISRiverSample(sampler2D field, vec2 p, vec2 direction, float period,
     vec2 uv = sceneGISRiverRotate(p, direction) / period + 0.5 / 128.0;
     #ifdef SCENEGIS_RIVER_VERTEX
     float lod = max(0.0, log2(spacing * 128.0 / period));
-    return textureLod(field, uv, lod).z;
+    return textureLod(field, uv, lod).r;
     #else
     if (spacing > 0.0) {
-        return textureLod(field, uv, max(0.0, log2(spacing * 128.0 / period))).z;
+        return textureLod(field, uv, max(0.0, log2(spacing * 128.0 / period))).r;
     }
     // Differentiate advected metric coordinates, not the discrete sector index.
     // The two sectors agree at a boundary even when their unused UVs jump.
     vec2 dx = sceneGISRiverRotate(dFdx(p), direction) / period;
     vec2 dy = sceneGISRiverRotate(dFdy(p), direction) / period;
-    return textureGrad(field, uv, dx, dy).z;
+    return textureGrad(field, uv, dx, dy).r;
     #endif
 }
 
@@ -51,6 +51,7 @@ float sceneGISRiverField(vec2 p, vec2 first, vec2 second, float blend, float spa
 
 float sceneGISRiverHeight(vec2 position, vec2 flow, float speed, float spacing)
 {
+    if (u_currentRippleAmplitude == 0.0) { return 0.0; }
     vec2 direction = normalize(flow);
     float sector = atan(direction.y, direction.x) * (4.0 / czm_pi);
     float angle = floor(sector) * (czm_pi * 0.25);
@@ -62,6 +63,7 @@ float sceneGISRiverHeight(vec2 position, vec2 flow, float speed, float spacing)
     float weight = 0.5 + 0.5 * cos(czm_twoPi * phase);
     vec2 travel = direction * (speed * u_currentSpeedScale * 32.0);
     float a = sceneGISRiverField(position - phase * travel, first, second, blend, spacing);
+    if (u_currentSpeedScale == 0.0) { return u_currentRippleAmplitude * a; }
     float b = sceneGISRiverField(position - other * travel, first, second, blend, spacing);
     return u_currentRippleAmplitude * mix(a, b, weight);
 }

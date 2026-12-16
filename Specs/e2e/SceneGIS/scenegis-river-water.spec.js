@@ -32,9 +32,9 @@ for (const world of ["planar", "globe"]) {
       render();
       const medium = e.river._underwater,
         texture = e.river._domain.texture;
-      const seconds = e.river._currentWaves._state.seconds;
+      const seconds = e.river._currentWaves.seconds;
       render();
-      const paused = seconds === e.river._currentWaves._state.seconds;
+      const paused = seconds === e.river._currentWaves.seconds;
       e.river.underwaterDepth = 0;
       render();
       const disabled = !medium.active;
@@ -176,10 +176,7 @@ for (const world of ["planar", "globe"]) {
             new C.JulianDate(),
           );
           gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-          simulation._update(
-            { context: s.context, time },
-            Math.sqrt(12 / e.river.currentRippleLength),
-          );
+          simulation.update(time);
           gl.endQuery(ext.TIME_ELAPSED_EXT);
           while (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) {
             await new Promise((r) => requestAnimationFrame(r));
@@ -191,23 +188,17 @@ for (const world of ["planar", "globe"]) {
         }
         times.sort((a, b) => a - b);
         fft.medianMilliseconds = times[Math.floor(times.length / 2)];
-        fft.draws = simulation._state.draws;
-        const targets = [
-          ...simulation._state.buffers,
-          ...simulation._state.bands.map((b) => b.output),
+        fft.draws = simulation.draws;
+        const textures = [
+          ...simulation.initial,
+          ...simulation.fft.buffers.map((buffer) => buffer.getColorTexture(0)),
+          simulation.output.getColorTexture(0),
+          simulation.output.getColorTexture(1),
         ];
-        fft.textureBytes =
-          targets.reduce(
-            (sum, t) =>
-              sum +
-              t.getColorTexture(0).sizeInBytes +
-              t.getColorTexture(1).sizeInBytes,
-            0,
-          ) +
-          simulation._state.bands.reduce(
-            (sum, b) => sum + b.initial.sizeInBytes,
-            0,
-          );
+        fft.textureBytes = textures.reduce(
+          (sum, texture) => sum + texture.sizeInBytes,
+          0,
+        );
         for (const condition of [
           "current-flat",
           "current-waves",

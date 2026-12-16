@@ -9,16 +9,25 @@ import ShaderSource from "../../../Renderer/ShaderSource.js";
 import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";
 import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFilter.js";
 
+const baseSampler = new Sampler();
 const sampler = new Sampler({
   minificationFilter: TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
   magnificationFilter: TextureMagnificationFilter.LINEAR,
 });
+
+function needsColorMipmaps(surface) {
+  return (
+    surface.reflections &&
+    surface.roughness < SceneGISWaterFrame.maximumRoughness
+  );
+}
 
 /**
  * Scene-owned opaque inputs and per-frustum water scheduling.
  * @private
  */
 const SceneGISWaterFrame = {
+  maximumRoughness: 0.6,
   isWater(command) {
     return command.owner?._sceneGISWater === true;
   },
@@ -39,6 +48,7 @@ const SceneGISWaterFrame = {
     state.surfaces.length = 0;
     state.visible = false;
     state.needsBackground = false;
+    state.needsMipmaps = false;
     state.ready = false;
     state.captureDraws = 0;
     if (state.borrowed) {
@@ -52,29 +62,32 @@ const SceneGISWaterFrame = {
   },
   updateVisibility(scene) {
     const water = SceneGISWaterFrame.get(scene.frameState);
-    water.visible = water.surfaces.some(
-      (surface) => surface._underwater?.active,
-    );
-    water.needsBackground = false;
-    if (water.surfaces.length === 0) {
+    water.visible = water.needsBackground = water.needsMipmaps = false;
+    let background = false;
+    let reflections = false;
+    for (const surface of water.surfaces) {
+      water.visible ||= !!surface._underwater?.active;
+      background ||= surface._sceneGISWaterBackground === true;
+      reflections ||= needsColorMipmaps(surface);
+    }
+    if (
+      !water.surfaces.length ||
+      (water.visible && !background && !reflections)
+    ) {
       return;
     }
-    const hasBackgroundSurface = water.surfaces.some(
-      (surface) => surface._sceneGISWaterBackground,
-    );
-    if (water.visible && !hasBackgroundSurface) {
-      return;
-    }
+    // Only a visible reflected surface can read nonzero opaque color levels.
     for (const range of scene._view.frustumCommandsList) {
       for (let i = 0; i < range.indices[Pass.OPAQUE]; i++) {
         const owner = range.commands[Pass.OPAQUE][i].owner;
         if (owner?._sceneGISWater) {
           water.visible = true;
-          if (!hasBackgroundSurface) {
-            return;
-          }
-          if (owner._sceneGISWaterBackground) {
-            water.needsBackground = true;
+          water.needsBackground ||= owner._sceneGISWaterBackground === true;
+          water.needsMipmaps ||= needsColorMipmaps(owner);
+          if (
+            (!background || water.needsBackground) &&
+            (!reflections || water.needsMipmaps)
+          ) {
             return;
           }
         }
@@ -204,9 +217,14 @@ const SceneGISWaterFrame = {
       !scene.frameState._sceneGISWater?.drawing
     );
   },
-  prepareDeferredColor(texture) {
-    texture.generateMipmap();
-    texture.sampler = sampler;
+  prepareDeferredColor(texture, needsMipmaps) {
+    if (needsMipmaps) {
+      texture.generateMipmap();
+    }
+    const filter = needsMipmaps ? sampler : baseSampler;
+    if (texture.sampler !== filter) {
+      texture.sampler = filter;
+    }
   },
   capture(scene) {
     const s = scene.frameState._sceneGISWater;

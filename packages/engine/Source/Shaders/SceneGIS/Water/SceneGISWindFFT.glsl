@@ -4,7 +4,9 @@ uniform int u_axis;
 uniform int u_halfSpan;
 in vec2 v_textureCoordinates;
 layout(location=0) out vec4 out_A;
+#ifndef SCENEGIS_RIVER_FFT
 layout(location=1) out vec4 out_B;
+#endif
 int reverseIndex(int index,int size) {
     int result=0;
     for(int bit=1;bit<size;bit*=2) { result=result*2+index%2; index/=2; }
@@ -25,5 +27,7 @@ void main() {
     float angle=czm_twoPi*float(k)/float(span);
     vec2 w=vec2(cos(angle),sin(angle))*(i%span<u_halfSpan?1.0:-1.0);
     out_A=texelFetch(u_a,a,0)+rotateComplex(texelFetch(u_a,b,0),w);
+    #ifndef SCENEGIS_RIVER_FFT
     out_B=texelFetch(u_b,a,0)+rotateComplex(texelFetch(u_b,b,0),w);
+    #endif
 }

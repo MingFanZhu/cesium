@@ -22,6 +22,7 @@ import {
   ShaderSource,
   Transforms,
   VertexArray,
+  _SceneGISRiverWaves as RiverWaves,
 } from "../../../index.js";
 import RiverGeometry from "../../../Source/SceneGIS/Scene/_private/_SceneGISRiverGeometry.js";
 import riverSpectrum from "../../../Source/SceneGIS/Scene/_private/_SceneGISRiverSpectrum.js";
@@ -352,16 +353,61 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
     scene.camera.frustum.near = 0.1;
     scene.camera.frustum.far = 500;
   }
-  it("transports FFT vertex heights downstream, rotates sectors continuously and filters unresolved waves", function () {
-    const context = createContext();
-    const frame = createFrameState(context);
-    frame.time = JulianDate.clone(time);
-    const currentWaves = new SceneGISWindWaves({
+  it("matches both scalar heights of the full FFT at every texel", function () {
+    const context = createContext({}, 128, 128);
+    const reference = new SceneGISWindWaves({
       resolution: 128,
       choppiness: 0,
       _spectrum: riverSpectrum,
     });
-    currentWaves._update(frame);
+    const packed = new RiverWaves(context, time, 12);
+    const compare = context.createViewportQuadCommand(
+      `
+      uniform sampler2D u_first;
+      uniform sampler2D u_second;
+      uniform sampler2D u_oldFirst;
+      uniform sampler2D u_oldSecond;
+      void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy);
+        vec2 oldHeight = vec2(texelFetch(u_oldFirst,p,0).z,texelFetch(u_oldSecond,p,0).z);
+        vec2 height = vec2(texelFetch(u_first,p,0).r,texelFetch(u_second,p,0).r);
+        out_FragColor = vec4(any(notEqual(height,oldHeight)) ? 1.0 : 0.0,0.0,0.0,1.0);
+      }`,
+      {
+        uniformMap: {
+          u_first: () => packed.output.getColorTexture(0),
+          u_second: () => packed.output.getColorTexture(1),
+          u_oldFirst: () => reference._displacement(0),
+          u_oldSecond: () => reference._displacement(1),
+        },
+      },
+    );
+    try {
+      reference._update({ context, time });
+      const later = JulianDate.addSeconds(time, 1.25, new JulianDate());
+      reference._update({ context, time: later });
+      packed.update(later);
+      expect(packed.draws).toBe(16);
+      compare.execute(context);
+      const pixels = context.readPixels();
+      expect(
+        pixels.every((value, index) => index % 4 !== 0 || value === 0),
+      ).toBeTrue();
+      expect(context._gl.getError()).toBe(0);
+    } finally {
+      compare.shaderProgram.destroy();
+      packed.destroy();
+      reference.destroy();
+      context.destroyForSpecs();
+    }
+  });
+
+  it("transports FFT vertex heights downstream, rotates sectors continuously and filters unresolved waves", function () {
+    const context = createContext();
+    const frame = createFrameState(context);
+    frame.time = JulianDate.clone(time);
+    const currentWaves = new RiverWaves(context, time, 12);
+    currentWaves.update(time);
     frame.camera.position = new Cartesian3(0, 0, 100);
     frame.camera.direction = new Cartesian3(0, 0, -1);
     frame.camera.up = Cartesian3.clone(Cartesian3.UNIT_Y);
@@ -427,10 +473,8 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
           uniformMap: {
             u_waterOffset: () => ({ x: 0, y: 0 }),
             u_riverOffset: () => ({ x: 0, y: 0 }),
-            u_riverDisplacement0: () =>
-              currentWaves._state.bands[0].output.getColorTexture(0),
-            u_riverDisplacement1: () =>
-              currentWaves._state.bands[1].output.getColorTexture(0),
+            u_riverDisplacement0: () => currentWaves.output.getColorTexture(0),
+            u_riverDisplacement1: () => currentWaves.output.getColorTexture(1),
             u_riverTime: () => seconds,
             u_currentRippleAmplitude: () => amplitude,
             u_currentRippleLength: () => 12,
@@ -477,14 +521,16 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
       seconds = 13;
       expect(height(3)).toBe(frozen);
       frame.time = JulianDate.addSeconds(time, 2, new JulianDate());
-      currentWaves._update(frame);
+      currentWaves.update(frame.time);
       expect(height(3)).not.toBe(frozen); // Intrinsic waves evolve even without transport.
       const evolved = height(3);
-      currentWaves._update(frame, 0.5);
+      currentWaves.length = 48;
+      currentWaves.update(frame.time);
+      currentWaves.length = 12;
       const slowed = height(3);
       expect(slowed).not.toBe(evolved);
       frame.time = JulianDate.addSeconds(time, 1, new JulianDate());
-      currentWaves._update(frame);
+      currentWaves.update(frame.time);
       expect(height(3)).toBe(slowed); // Same dispersion phase after a warm wavelength edit.
       amplitude = 0;
       expect(height(3)).toEqualEpsilon(128, 1);
@@ -637,17 +683,16 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
       scene.renderForSpecs(time);
       expect(scene.pick(screen).id).toBe("edited");
       river.show = false;
-      const fftTime = JulianDate.clone(river._currentWaves._state.time);
+      const fftTime = river._currentWaves.seconds;
       scene.renderForSpecs(time);
-      expect(river._currentWaves._state.time).toEqual(fftTime);
+      expect(river._currentWaves.seconds).toEqual(fftTime);
       expect(scene.pick(screen)?.id).not.toBe("edited");
       const arrays = [...river._gridMesh.nodes].flatMap((n) =>
         n.cache.map((e) => e.vertexArray),
       );
       const pickColor = river._pickId.color;
       const currentWaves = river._currentWaves;
-      const currentTexture =
-        currentWaves._state.bands[0].output.getColorTexture(0);
+      const currentTexture = currentWaves.output.getColorTexture(0);
       scene.primitives.remove(river);
       expect(
         currentWaves.isDestroyed() && currentTexture.isDestroyed(),
@@ -656,6 +701,71 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
       expect(scene.context.getObjectByPickColor(pickColor)).toBeUndefined();
     });
   });
+  it("shares coeval fields, splits on retuning and releases the last user", function () {
+    setup(true);
+    const add = (y) =>
+      scene.primitives.add(
+        new SceneGISWaterSurface({
+          world: scene.world,
+          centerline: {
+            positions: [point(-20, y, 0), point(20, y, 0)],
+            widths: 5,
+            speeds: 3,
+          },
+          currentRippleAmplitude: 0.25,
+          currentSpeedScale: 0,
+        }),
+      );
+    const other = add(20);
+    scene.renderForSpecs(time);
+    const field = river._currentWaves;
+    expect(other._currentWaves).toBe(field);
+    const execute = spyOn(field.fft, "execute").and.callThrough();
+    const later = JulianDate.addSeconds(time, 2, new JulianDate());
+    const younger = add(-20);
+    scene.renderForSpecs(later);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(younger._currentWaves).not.toBe(field);
+    expect(younger._currentWaves.seconds).toBe(0);
+    other.currentRippleLength = 48;
+    scene.renderForSpecs(later);
+    const separate = other._currentWaves;
+    expect(separate.seconds).toBe(1);
+    expect(field.seconds).toBe(2);
+    expect(execute).toHaveBeenCalledTimes(1);
+    other.currentRippleLength = 12;
+    scene.renderForSpecs(later);
+    expect(separate.isDestroyed()).toBeTrue();
+    expect(other._currentWaves).toBe(field);
+    scene.primitives.remove(river);
+    expect(field.isDestroyed()).toBeFalse();
+    scene.primitives.remove(other);
+    expect(field.isDestroyed()).toBeTrue();
+    scene.primitives.remove(younger);
+    expect(scene.frameState._sceneGISWater.riverWaves.size).toBe(0);
+  });
+
+  it("skips zero-amplitude currents and resumes at the original phase", function () {
+    setup(true);
+    river.currentRippleAmplitude = 0;
+    scene.renderForSpecs(time);
+    expect(river._currentWaves).toBeUndefined();
+    expect(scene.frameState._sceneGISWater.riverWaves).toBeUndefined();
+    river.currentRippleAmplitude = 0.2;
+    const later = JulianDate.addSeconds(time, 2, new JulianDate());
+    scene.renderForSpecs(later);
+    const field = river._currentWaves;
+    expect(field.seconds).toBe(2);
+    const pixels = scene.context.readPixels();
+    river.currentRippleAmplitude = 0;
+    scene.renderForSpecs(time);
+    expect(field.isDestroyed()).toBeTrue();
+    river.currentRippleAmplitude = 0.2;
+    scene.renderForSpecs(later);
+    expect(scene.context.readPixels()).toEqual(pixels);
+    expect(scene.context._gl.getError()).toBe(0);
+  });
+
   it("updates the unified medium optics without rebuilding geometry", function () {
     setup(true);
     scene.renderForSpecs(time);
@@ -703,7 +813,7 @@ describe("SceneGIS/Scene/SceneGISRiverSurface", function () {
     scene.primitives.add(wrong);
     expect(() => scene.renderForSpecs(time)).toThrowDeveloperError();
     expect(wrong.ready).toBeFalse();
-    expect(wrong._currentWaves._state).toBeUndefined();
+    expect(wrong._currentWaves).toBeUndefined();
     scene.primitives.remove(wrong);
     other.destroy();
     river.currentSpeedScale = -1;

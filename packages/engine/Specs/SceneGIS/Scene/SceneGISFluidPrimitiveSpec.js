@@ -619,12 +619,13 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       const mipmap = spyOn(capture, "generateMipmap").and.callThrough();
       render(1);
       expect(copy).toHaveBeenCalledTimes(1);
-      expect(mipmap).toHaveBeenCalledTimes(1);
+      expect(mipmap).not.toHaveBeenCalled();
       expect(water.colorTexture).toBe(capture);
 
+      fluid.reflections = true;
       render(2);
       expect(copy).toHaveBeenCalledTimes(2);
-      expect(mipmap).toHaveBeenCalledTimes(2);
+      expect(mipmap).toHaveBeenCalledTimes(1);
       expect(water.colorTexture).toBe(capture);
       expect(scene.context._gl.getError()).toBe(0);
 

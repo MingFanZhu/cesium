@@ -25,6 +25,7 @@ import {
   CustomShader,
   Model,
   Texture,
+  TextureMinificationFilter,
   PixelFormat,
   PixelDatatype,
   _SceneGISWaterFrame as WaterFrame,
@@ -510,6 +511,88 @@ describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
     render(JulianDate.addSeconds(time, 3, new JulianDate()));
     expect(state.draws).toBe(fullDraws);
     expect(state.seconds).toBe(3);
+  });
+
+  it("skips instantaneous offscreen foam and stops resynthesizing a calm field", function () {
+    borrowedWaves = new SceneGISWindWaves({
+      resolution: 32,
+      whitecapIntensity: 1,
+    });
+    setup(true, false, false, borrowedWaves);
+    const look = (x) =>
+      scene.camera.setView({
+        destination: point(x, 0, 12),
+        orientation: { direction: vector(0, 0, -1), up: vector(0, 1, 0) },
+      });
+    const at = (seconds) =>
+      render(JulianDate.addSeconds(time, seconds, new JulianDate()));
+    look(0);
+    at(0);
+    const state = borrowedWaves._state;
+    const execute = spyOn(state.fft, "execute").and.callThrough();
+    look(512);
+    borrowedWaves.foamHalfLife = 0;
+    at(1);
+    expect(execute).not.toHaveBeenCalled();
+    look(0);
+    borrowedWaves.foamHalfLife = 2;
+    at(2);
+    expect(execute).toHaveBeenCalledTimes(3);
+    expect(state.foamDecay).toBe(0);
+    borrowedWaves.windSpeed = 0;
+    at(3);
+    execute.calls.reset();
+    at(4);
+    expect(execute).not.toHaveBeenCalled();
+    borrowedWaves.windSpeed = 8;
+    at(4);
+    expect(execute).toHaveBeenCalledTimes(3);
+    borrowedWaves.amplitudeScale = 0;
+    at(5);
+    execute.calls.reset();
+    at(6);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("creates opaque color mipmaps only for visible reflection consumers", function () {
+    setup();
+    render();
+    const color = scene._sceneGISDeferred._waterColor.getColorTexture();
+    const mipmaps = spyOn(color, "generateMipmap").and.callThrough();
+    const other = scene.primitives.add(
+      new SceneGISWaterSurface({
+        modelMatrix: Matrix4.multiplyByTranslation(
+          transform,
+          new Cartesian3(0, 16, 0),
+          new Matrix4(),
+        ),
+        polygonHierarchy: ring(2),
+        reflections: true,
+      }),
+    );
+    render();
+    expect(mipmaps).toHaveBeenCalledTimes(1);
+    expect(color.sampler.minificationFilter).toBe(
+      TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
+    );
+    other.roughness = WaterFrame.maximumRoughness;
+    render();
+    expect(mipmaps).toHaveBeenCalledTimes(1);
+    expect(color.sampler.minificationFilter).toBe(
+      TextureMinificationFilter.LINEAR,
+    );
+    other.roughness = 0.1;
+    other.modelMatrix = Matrix4.multiplyByTranslation(
+      transform,
+      new Cartesian3(500, 16, 0),
+      new Matrix4(),
+    );
+    render();
+    expect(mipmaps).toHaveBeenCalledTimes(1);
+    water.reflections = true;
+    render();
+    expect(mipmaps).toHaveBeenCalledTimes(2);
+    expect(scene.context._gl.getError()).toBe(0);
   });
 
   it("reflects an opaque object and shares SSR inputs without capturing water", async function () {

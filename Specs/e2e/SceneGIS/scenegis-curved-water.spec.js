@@ -345,7 +345,7 @@ for (const sample of ["lake", "river"]) {
       fft.bands = e.waves._state.bands.length;
       fft.textureBytes =
         [
-          ...e.waves._state.buffers,
+          ...e.waves._state.fft.buffers,
           ...e.waves._state.bands.map((b) => b.output),
         ].reduce(
           (sum, t) =>

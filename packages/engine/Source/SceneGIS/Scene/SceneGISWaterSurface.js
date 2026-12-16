@@ -19,7 +19,7 @@ import WindWaves from "./SceneGISWindWaves.js";
 import EllipsoidWaterMesh from "./_private/_SceneGISEllipsoidWaterMesh.js";
 import SceneGISPlanarWorld from "./SceneGISPlanarWorld.js";
 import RiverGeometry from "./_private/_SceneGISRiverGeometry.js";
-import riverSpectrum from "./_private/_SceneGISRiverSpectrum.js";
+import RiverWaves from "./_private/_SceneGISRiverWaves.js";
 import WaterRenderer from "./_private/_SceneGISWaterRenderer.js";
 
 function cloneHierarchy(hierarchy) {
@@ -132,12 +132,6 @@ function prepareGeometry(surface, options) {
       },
       ellipsoid,
     );
-    surface._currentWaves = new WindWaves({
-      resolution: 128,
-      choppiness: 0,
-      whitecapIntensity: 0,
-      _spectrum: riverSpectrum,
-    });
   }
   const mesh = new EllipsoidWaterMesh(
     options.polygonHierarchy,
@@ -248,7 +242,7 @@ function validate(surface) {
 }
 
 /**
- * 湖泊、河流或水池的统一水面图元。加入 Scene.primitives，移除时释放自有网格、程序和水流模拟。轮廓、孔洞和中心线在构造时复制。
+ * 湖泊、河流或水池的统一水面图元。加入 Scene.primitives，移除时释放自有网格、程序和对水流模拟的引用。轮廓、孔洞和中心线在构造时复制。
  * 提供 world 时按该实例的世界坐标输入。Globe 使用 ECEF 与椭球高，Planar 使用米制 XYZ。中心线决定水位与流向，额外的多边形仅裁剪范围。世界坐标模式使用单位 modelMatrix。
  * 不提供 world 时沿用局部平面或显式 ellipsoid 模式。椭球区域须位于同一开放切向半球内，轮廓边为区域图表直线。
  * 要求 SCENE3D、HDR 和 WebGL2 浮点目标，不改变原生 Water 材质。使用场景不透明深度/颜色。通过 underwaterDepth 显式开启局部几何、逐点高度椭球几何和有向河流剖面的水下观察；不支持重叠水层或水下透明对象。反射未命中时，物理天空启用则使用天空，否则使用 reflectionColor。散射色调与白沫在物理光照启用时随其受光。
@@ -636,9 +630,6 @@ SceneGISWaterSurface.prototype.update = function (frameState) {
   // Selection needs the current spectrum's conservative displacement bounds.
   const wind =
     frameState.passes.render && this._windWaves?._prepareSpectrum(frameState);
-  const current =
-    frameState.passes.render &&
-    this._currentWaves?._prepareSpectrum(frameState);
   if (frameState.passes.render) {
     this._epoch ??= JulianDate.clone(frameState.time);
     this._time = JulianDate.secondsDifference(frameState.time, this._epoch);
@@ -657,17 +648,13 @@ SceneGISWaterSurface.prototype.update = function (frameState) {
     state.surfaces.push(this);
   }
   const visible = WaterRenderer.submit(this, frameState);
-  const historyOnly = !visible && !this._underwater?.active;
+  const sampled =
+    visible || (this._underwater?.active && this.causticsIntensity > 0);
   if (wind) {
-    this._windWaves._update(frameState, 1, historyOnly, wind);
+    this._windWaves._update(frameState, !sampled, wind);
   }
-  if (current) {
-    this._currentWaves._update(
-      frameState,
-      Math.sqrt(12 / this.currentRippleLength),
-      historyOnly,
-      current,
-    );
+  if (frameState.passes.render && this._gridMesh?.river) {
+    RiverWaves.updateForSurface(this, state, frameState, sampled);
   }
 };
 
@@ -686,7 +673,7 @@ SceneGISWaterSurface.prototype.destroy = function () {
   this._underwater?.destroy();
   this._domain?.destroy();
   WaterRenderer.destroy(this);
-  this._currentWaves?.destroy();
+  this._currentWaves?.release();
   return destroyObject(this);
 };
 /**

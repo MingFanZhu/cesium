@@ -93,7 +93,7 @@ function SceneGISFluidSurface(primitive, frameState) {
     u_reflections: () => primitive.reflections,
     u_maximumDistance: () => 30,
     u_thickness: () => 0.1,
-    u_maximumRoughness: () => 0.6,
+    u_maximumRoughness: () => WaterFrame.maximumRoughness,
     u_stepCount: () => 24,
     u_rayNear: () => state.near,
   };
