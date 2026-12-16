@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   _SceneGISGBuffer as GBuffer,
   Cartesian2,
@@ -76,7 +77,7 @@ describe("SceneGIS/Scene/SceneGISDeferredStyling", function () {
     });
     target.update(scene.context, scene.canvas.width, scene.canvas.height);
     const command = scene.context.createViewportQuadCommand(
-      "uniform sampler2D u_texture; void main(){out_FragColor=texelFetch(u_texture,ivec2(gl_FragCoord.xy),0);}",
+      textureReadbackSource(texture, "gl_FragCoord.xy"),
       {
         framebuffer: target.framebuffer,
         uniformMap: { u_texture: () => texture },
@@ -238,7 +239,7 @@ describe("SceneGIS/Scene/SceneGISDeferredStyling", function () {
     render();
     expect(resized.isDestroyed()).toBe(true);
     expect(renderer._groups[0].representative).toBe(ordinary);
-    expect(renderer._modelGroups.size).toBe(1);
+    expect(renderer._modelGroups._representatives.size).toBe(1);
     expect(renderer._style).toBeUndefined();
     await tiles();
     render();
@@ -263,8 +264,8 @@ describe("SceneGIS/Scene/SceneGISDeferredStyling", function () {
     probe.enabled = true;
     expect(render).not.toThrow();
     expect(probe.ready).toBe(true);
-    expect(probe._debug.uniforms.u_diffuse()).toBe(
-      renderer._raw.getColorTexture(),
+    expect(probe._debug.uniforms.u_sceneGISDeferredBaseMaterial()).toBe(
+      renderer._raw.texture,
     );
     const style = renderer._style.getColorTexture();
     probe.destroy();

@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   _SceneGISGBuffer as GBuffer,
   BoxGeometry,
@@ -16,6 +17,7 @@ import {
   PerInstanceColorAppearance,
   PixelDatatype,
   Primitive,
+  SceneGISScreenSpaceReflections,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
@@ -98,7 +100,7 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
     });
     target.update(scene.context, 1, 1);
     const command = scene.context.createViewportQuadCommand(
-      "uniform sampler2D u_texture; uniform vec2 u_pixel; void main(){out_FragColor=texelFetch(u_texture,ivec2(u_pixel),0);}",
+      textureReadbackSource(texture, "u_pixel", "uniform vec2 u_pixel;"),
       {
         framebuffer: target.framebuffer,
         uniformMap: {
@@ -154,7 +156,13 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
     render();
     expect(geometryDraws()).toBe(count);
     expect(probe.ready).toBe(true);
-    expect(uniform("u_diffuse")).toBe(target);
+    const array = uniform("u_sceneGISDeferredBaseMaterial");
+    expect(array).toBe(renderer._raw.texture);
+    expect(array.getLayerAttachment(0)).toBe(target);
+    expect(array.getLayerAttachment(2)._sceneGISArrayLayer).toBe(2);
+    expect(
+      scene.context.cache.sceneGISGBufferEmptyMaterialArray,
+    ).toBeUndefined();
     expect(uniform("u_depth")).toBe(renderer._linearDepth);
     expect(renderer.byteLength).toBe(bytes);
     expect(
@@ -200,8 +208,11 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
       return probe._debug.ready;
     });
     render();
-    expect(sample(uniform("u_specular"), 28)[3]).toBe(0);
-    expect(sample(uniform("u_specular"), 36)[3]).toBeGreaterThan(0);
+    const specular = uniform(
+      "u_sceneGISDeferredBaseMaterial",
+    ).getLayerAttachment(2);
+    expect(sample(specular, 28)[3]).toBe(0);
+    expect(sample(specular, 36)[3]).toBeGreaterThan(0);
     expect(
       Array.from(
         scene.context.readPixels({ x: 28, y: 32, width: 1, height: 1 }),
@@ -215,8 +226,21 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
     scene.primitives.removeAll();
     render();
     expect(probe.ready).toBe(false);
-    expect(uniform("u_diffuse")).toBe(scene.context.defaultTexture);
+    expect(specular.isDestroyed()).toBeTrue();
+    const placeholder = uniform("u_sceneGISDeferredBaseMaterial");
+    expect(placeholder).toBe(
+      scene.context.cache.sceneGISGBufferEmptyMaterialArray,
+    );
+    expect(placeholder.sizeInBytes).toBe(8);
     expect(uniform("u_depth")).toBe(scene.context.defaultTexture);
+    const pixels = { x: 32, y: 32, width: 1, height: 1 };
+    const passthrough = scene.context.readPixels(pixels);
+    probe.enabled = false;
+    render();
+    expect(scene.context.readPixels(pixels)).toEqual(passthrough);
+    probe.enabled = true;
+    render();
+    expect(uniform("u_sceneGISDeferredBaseMaterial")).toBe(placeholder);
     expect(scene.context._gl.getError()).toBe(0);
   });
 
@@ -249,7 +273,10 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
         return renderer.ready && probe._debug.ready;
       });
       render();
-      expect(sample(uniform("u_specular"))[3]).toBeLessThan(0);
+      const specular = uniform(
+        "u_sceneGISDeferredBaseMaterial",
+      ).getLayerAttachment(2);
+      expect(sample(specular)[3]).toBeLessThan(0);
       expect(
         Array.from(
           scene.context.readPixels({ x: 32, y: 32, width: 1, height: 1 }),
@@ -263,11 +290,11 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
     await model();
     probe.enabled = true;
     render();
-    const first = uniform("u_diffuse");
+    const first = uniform("u_sceneGISDeferredBaseMaterial");
     scene.canvas.width = 96;
     render();
     expect(first.isDestroyed()).toBe(true);
-    const current = uniform("u_diffuse");
+    const current = uniform("u_sceneGISDeferredBaseMaterial");
     expect(current.width).toBe(96);
     probe.enabled = false;
     expect(current.isDestroyed()).toBe(false);
@@ -283,16 +310,64 @@ describe("SceneGIS/Scene/SceneGISGBuffer", function () {
     render();
     expect(current.isDestroyed()).toBe(true);
     expect(probe.ready).toBe(false);
-    expect(uniform("u_diffuse")).toBe(scene.context.defaultTexture);
+    const placeholder = uniform("u_sceneGISDeferredBaseMaterial");
+    expect(placeholder.layers).toBe(1);
+    probe.destroy();
+    expect(placeholder.isDestroyed()).toBe(false);
+    probe = new GBuffer(scene);
+    probe.enabled = true;
+    expect(uniform("u_sceneGISDeferredBaseMaterial")).toBe(placeholder);
     await model();
     render();
     expect(probe.ready).toBe(true);
     const last = renderer._raw.getColorTexture();
+    expect(uniform("u_sceneGISDeferredBaseMaterial")).toBe(
+      renderer._raw.texture,
+    );
     const oldProbe = probe;
     scene.destroyForSpecs();
     scene = undefined;
     expect(last.isDestroyed()).toBe(true);
     expect(oldProbe.isDestroyed()).toBe(true);
+    expect(placeholder.isDestroyed()).toBe(true);
+  });
+
+  it("withdraws published SSR depth before release while retaining the single-frustum geometry view", async function () {
+    setup();
+    await model();
+    probe.debugView = 8;
+    probe.enabled = true;
+    const ssr = new SceneGISScreenSpaceReflections({ scene, enabled: true });
+    render();
+
+    const framebuffer = renderer._framebuffer;
+    const depth = ssr._state.depth.getColorTexture();
+    expect(renderer._multiFrustum).toBe(false);
+    expect(renderer._attachedDepth).toBeUndefined();
+    expect(probe.ready).toBe(true);
+    expect(uniform("u_depth")).toBe(depth);
+    const destroyDepth = depth.destroy;
+    const release = spyOn(depth, "destroy").and.callFake(function () {
+      expect(framebuffer.isDestroyed()).toBe(false);
+      expect(renderer._framebuffer).toBe(framebuffer);
+      expect(probe.ready).toBe(false);
+      expect(uniform("u_ready")).toBe(false);
+      expect(uniform("u_depth")).toBe(scene.context.defaultTexture);
+      return destroyDepth.call(this);
+    });
+    ssr.destroy();
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(depth.isDestroyed()).toBe(true);
+    expect(renderer._linearDepth).toBeUndefined();
+    expect(renderer._framebuffer).toBe(framebuffer);
+
+    render();
+    expect(probe.ready).toBe(true);
+    const current = uniform("u_depth");
+    expect(current).toBe(renderer._depth.getColorTexture());
+    expect(current.isDestroyed()).toBe(false);
+    expect(renderer._framebuffer).toBe(framebuffer);
+    expect(scene.context._gl.getError()).toBe(0);
   });
 
   it("borrows the Scene renderer and requires one inspector per scene", function () {

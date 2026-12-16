@@ -2,11 +2,9 @@ import Color from "../../../Core/Color.js";
 import combine from "../../../Core/combine.js";
 import destroyObject from "../../../Core/destroyObject.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
 import PrimitiveType from "../../../Core/PrimitiveType.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
-import ContextLimits from "../../../Renderer/ContextLimits.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
@@ -16,7 +14,6 @@ import RenderState from "../../../Renderer/RenderState.js";
 import ShaderBuilder from "../../../Renderer/ShaderBuilder.js";
 import ShaderDestination from "../../../Renderer/ShaderDestination.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
-import ColorBlendMode from "../../../Scene/ColorBlendMode.js";
 import ImageBasedLightingPipelineStage from "../../../Scene/Model/ImageBasedLightingPipelineStage.js";
 import LightingPipelineStage from "../../../Scene/Model/LightingPipelineStage.js";
 import ModelColorPipelineStage from "../../../Scene/Model/ModelColorPipelineStage.js";
@@ -25,8 +22,7 @@ import SpecularEnvironmentCubeMap from "../../../Scene/SpecularEnvironmentCubeMa
 import StencilConstants from "../../../Scene/StencilConstants.js";
 import StencilFunction from "../../../Scene/StencilFunction.js";
 import StencilOperation from "../../../Scene/StencilOperation.js";
-import capture from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredCapture.js";
-import classification from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredClassification.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import inputs from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredInputs.js";
 import lighting from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredLighting.js";
 import phongLighting from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredPhongLighting.js";
@@ -44,10 +40,16 @@ import brunetonCommon from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGI
 import brunetonRuntime from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonRuntime.js";
 import brunetonAtmosphere from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
 import cloudShadows from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudShadows.js";
-import indirect from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAOMain.js";
 import depth from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAODepth.js";
 import common from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAOCommon.js";
 import DeferredLayout from "./_SceneGISDeferredLayout.js";
+import DeferredFixedGroups from "./_SceneGISDeferredFixedGroups.js";
+import DeferredModelGroups, {
+  releaseModelGroup,
+} from "./_SceneGISDeferredModelGroups.js";
+import GeometryLayout from "./_SceneGISDeferredGeometryLayout.js";
+import MaterialProgram from "./_SceneGISDeferredMaterialProgram.js";
+import shaderInfo from "./_SceneGISDeferredShaderInfo.js";
 import VectorOverlays from "./_SceneGISDeferredVectorOverlays.js";
 import PlanarVectorOverlays from "./_SceneGISPlanarVectorOverlays.js";
 import Annotations from "./_SceneGISDeferredAnnotations.js";
@@ -57,6 +59,10 @@ import MaterialExtensions from "./_SceneGISDeferredMaterialExtensions.js";
 import DepthFunction from "../../../Scene/DepthFunction.js";
 import DeferredInverse from "./_SceneGISDeferredInverse.js";
 import LightingMrt from "./_SceneGISLightingMrt.js";
+import LightingPointColor from "./_SceneGISLightingPointColor.js";
+import LightPasses from "./_SceneGISDeferredLightPasses.js";
+import LightingPreparation from "./_SceneGISLightingPreparation.js";
+import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
 import AmbientOcclusion from "./_SceneGISAmbientOcclusion.js";
 import LocalLights from "./_SceneGISLocalLights.js";
 import SurfaceWeather from "./_SceneGISSurfaceWeather.js";
@@ -65,21 +71,9 @@ import WaterFrame from "./_SceneGISWaterFrame.js";
 import PointEDL from "./_SceneGISDeferredPointEDL.js";
 import MaterialArray from "../../Renderer/_SceneGISMaterialArray.js";
 import DeferredDebug from "./_SceneGISDeferredDebug.js";
-import ModelEnvironmentLighting from "./_SceneGISModelEnvironmentLighting.js";
+import ReflectionProbes from "./_SceneGISReflectionProbes.js";
 
-const opaquePasses = [
-  Pass.GLOBE,
-  Pass.CESIUM_3D_TILE,
-  Pass.OPAQUE,
-  Pass.SCENEGIS_VECTOR,
-];
-const classificationPasses = [
-  Pass.TERRAIN_CLASSIFICATION,
-  Pass.CESIUM_3D_TILE_CLASSIFICATION,
-];
-const lightingDefine =
-  /^(PRIMITIVE_TYPE_POINTS$|HAS_POINT_CLOUD_COLOR_STYLE$|HAS_PRIMITIVE_OUTLINE$|USE_CLEARCOAT$|USE_ANISOTROPY$|USE_SPECULAR$|LIGHTING_|HAS_MODEL_COLOR$|HAS_SELECTED_FEATURE_ID$|HAS_NORMALS$|USE_IBL_LIGHTING$|USE_CUSTOM_LIGHT_COLOR$|DIFFUSE_IBL$|SPECULAR_IBL$|CUSTOM_SPHERICAL_HARMONICS$|CUSTOM_SPECULAR_IBL$|SCENEGIS_MODEL_|SCENEGIS_SKY_REFLECTIONS$|SCENEGIS_LOCAL_PROBES$|SCENEGIS_GLOBE$)/;
-const pendingGlobeBranches = ["TRANSLUCENT"];
+const { opaquePasses, classificationPasses, eligible } = DeferredLayout;
 
 function executeVoxel(renderer, command, passState) {
   const context = renderer._scene.context;
@@ -123,90 +117,6 @@ function executeVoxel(renderer, command, passState) {
   DeferredDebug.receiver(renderer._scene, derived).execute(context, passState);
 }
 
-const eligible = DeferredLayout.eligible;
-
-function shaderInfo(renderer, command) {
-  const shader = command.shaderProgram;
-  let info = renderer._shaders.get(shader);
-  if (!info) {
-    const fs = shader.fragmentShaderSource;
-    const pointPosition =
-      fs.defines.includes("PRIMITIVE_TYPE_POINTS") &&
-      fs.defines.includes("LIGHTING_PBR") &&
-      fs.defines.includes("HAS_NORMALS");
-    const extensionDefines = fs.defines.filter(
-      (name) =>
-        [
-          "USE_SPECULAR",
-          "USE_CLEARCOAT",
-          "USE_ANISOTROPY",
-          "HAS_PRIMITIVE_OUTLINE",
-        ].includes(name) ||
-        (pointPosition && name === "PRIMITIVE_TYPE_POINTS"),
-    );
-    info = {
-      model: fs.sources.some((source) =>
-        source.includes("SCENEGIS_GBUFFER_MODEL"),
-      ),
-      phong: fs.sources.some((source) =>
-        source.includes("#define SCENEGIS_DEFERRED_PHONG_MATERIAL"),
-      ),
-      sunPhong: fs.defines.includes("ONLY_SUN_LIGHTING"),
-      point: fs.sources.some((source) =>
-        source.includes("#define SCENEGIS_DEFERRED_POINT_MATERIAL"),
-      ),
-      featureStyle: fs.defines.includes("HAS_SELECTED_FEATURE_ID"),
-      extensionDefines,
-      extensions: extensionDefines.length > 0,
-      unlitOverlay: fs.defines.some(
-        (name) =>
-          name === "HAS_CLIPPING_PLANES" ||
-          name === "HAS_SILHOUETTE" ||
-          name === "HAS_EDGE_VISIBILITY",
-      ),
-      planar: fs.sources.some((source) =>
-        source.includes("#define SCENEGIS_DEFERRED_PLANAR_MATERIAL"),
-      ),
-      vector: fs.sources.some((source) =>
-        source.includes("#define SCENEGIS_DEFERRED_VECTOR_MATERIAL"),
-      ),
-      vectorDefines: fs.defines.filter((define) =>
-        /^(SCENEGIS_VECTOR_ENVIRONMENT$|SCENEGIS_VECTOR_SHADOWS$|SCENEGIS_VECTOR_SHADOW_CASCADES$|USE_SHADOW_DEPTH_TEXTURE$|USE_SOFT_SHADOWS$|SCENEGIS_GLOBE$|COMBINED_SCATTERING_TEXTURES$|TRANSMITTANCE_TEXTURE_|SCATTERING_TEXTURE_|IRRADIANCE_TEXTURE_)/.test(
-          define,
-        ),
-      ),
-      planarDefines: ["SCENEGIS_ADVANCED_LIGHTING"].filter((name) =>
-        fs.sources.some((source) => source.includes(`#define ${name}`)),
-      ),
-      globe: fs.sources.some((source) =>
-        source.includes("#define SCENEGIS_DEFERRED_GLOBE_MATERIAL"),
-      ),
-      globeDefines: fs.defines.filter((define) =>
-        /^(HIGHLIGHT_FILL_TILE$|UNDERGROUND_COLOR$|SCENEGIS_GLOBE$|SCENEGIS_GLOBE_SURFACE_LIGHTING$|COMBINED_SCATTERING_TEXTURES$|TRANSMITTANCE_TEXTURE_|SCATTERING_TEXTURE_|IRRADIANCE_TEXTURE_)/.test(
-          define,
-        ),
-      ),
-      globeWater:
-        fs.defines.includes("HAS_WATER_MASK") &&
-        (fs.defines.includes("SHOW_REFLECTIVE_OCEAN") ||
-          fs.defines.includes("APPLY_MATERIAL")),
-      globeOceanFabric:
-        fs.defines.includes("SHOW_REFLECTIVE_OCEAN") &&
-        fs.defines.includes("APPLY_MATERIAL"),
-      globeVector: fs.defines.includes("HAS_VECTOR_LAYER"),
-      pendingGlobeBranch: pendingGlobeBranches.find((name) =>
-        fs.defines.includes(name),
-      ),
-      key: fs.defines
-        .filter((define) => lightingDefine.test(define))
-        .sort()
-        .join(";"),
-    };
-    renderer._shaders.set(shader, info);
-  }
-  return info;
-}
-
 function sharedState(scene) {
   return [
     scene._sceneGISScreenSpaceReflections?._state,
@@ -215,127 +125,44 @@ function sharedState(scene) {
   ].find((state) => state?.mainActive);
 }
 
-function groupKey(info, edl) {
-  return `${info.point ? "point;" : ""}${info.key}${edl ? ";EDL" : ""}`;
+function probeLighting(scene, group) {
+  const { command, probeLayout } = group;
+  if (!probeLayout?.count) {
+    return command;
+  }
+
+  const variant = (group.probeVariant ??=
+    ReflectionProbes.createDeferredVariant(
+      scene,
+      command.shaderProgram,
+      probeLayout,
+    ));
+  const derived = DrawCommand.shallowClone(command, variant.command);
+  if (variant.sourceUniforms !== command.uniformMap) {
+    variant.sourceUniforms = command.uniformMap;
+    variant.uniformMap = combine(variant.uniforms, command.uniformMap);
+  }
+  derived.shaderProgram = variant.program;
+  derived.uniformMap = variant.uniformMap;
+  return derived;
 }
 
-function lightingResourceId(renderer, resource) {
-  if (!resource) {
-    return 0;
-  }
-  let id = renderer._lightingResourceIds.get(resource);
-  if (id === undefined) {
-    id = ++renderer._nextLightingResourceId;
-    renderer._lightingResourceIds.set(resource, id);
-  }
-  return id;
+function detachGeometryFramebuffer(renderer) {
+  renderer._framebuffer = renderer._framebuffer?.destroy();
+  renderer._attachedDepth = undefined;
 }
 
-function appendIblBindings(renderer, frameState, model, supported, values) {
-  const ibl = model.imageBasedLighting;
-  const environment = model.environmentMapManager;
-  const sky = model._sceneGISSkyReflections;
-  const atlas = ModelEnvironmentLighting.specularIblAtlas(model, frameState);
-  const harmonics = ModelEnvironmentLighting.diffuseIblCoefficients(
-    ibl,
-    environment,
-    frameState,
-  );
-  const cubeMap = ibl.specularEnvironmentCubeMap;
-  const diffuse =
-    supported && (harmonics?.[0] || ibl.useDefaultSphericalHarmonics);
-  const customSpecular = supported && (atlas || cubeMap?.ready);
-  const specular = customSpecular || (supported && ibl.useDefaultSpecularMaps);
-  const physicalDiffuse =
-    model._sceneGISEnvironmentLighting &&
-    ibl.enabled &&
-    !ibl.sphericalHarmonicCoefficients &&
-    !frameState.sphericalHarmonicCoefficients;
-  const factor = ibl.imageBasedLightingFactor;
-  const intensity = sky ? 1 : environment.intensity || 1;
-  if (diffuse || physicalDiffuse) {
-    values.push("diffuse", factor.x * intensity);
-    if (!physicalDiffuse && harmonics?.[0]) {
-      for (const { x, y, z } of harmonics) {
-        values.push(x, y, z);
-      }
-    }
+function releaseOwnedDepth(renderer) {
+  const depth = renderer._depth;
+  if (depth) {
+    renderer._detachLinearDepth(depth.getColorTexture());
+    depth.destroy();
+    renderer._depth = undefined;
   }
-  if (specular) {
-    values.push("specular", factor.y * intensity);
-    if (!sky && customSpecular) {
-      const texture = atlas ?? cubeMap.texture;
-      const source = atlas ? environment : cubeMap;
-      values.push(
-        lightingResourceId(renderer, texture),
-        source.maximumMipmapLevel,
-      );
-    }
-  }
-  // Native IBL may sample in the model's frame. Physical sky sampling is world-fixed.
-  if ((diffuse && !physicalDiffuse) || (specular && !sky)) {
-    values.push("frame");
-    const matrix = model._iblReferenceFrameMatrix;
-    for (let i = 0; i < 9; ++i) {
-      values.push(matrix[i]);
-    }
-  }
-  // Shader assembly captures the atlas and sky objects, while the numeric uniforms stay live.
-  // A resource becoming ready can change this variant before a native draw command rebuilds.
-  return [
-    supported && !!harmonics?.[0],
-    !!diffuse,
-    !!physicalDiffuse,
-    !!specular,
-    !!customSpecular,
-    lightingResourceId(renderer, supported ? atlas : undefined),
-    lightingResourceId(renderer, sky),
-  ].join(",");
-}
-
-function modelLightingBindings(
-  renderer,
-  frameState,
-  model,
-  key,
-  edl,
-  supported,
-) {
-  const values = [lightingResourceId(renderer, edl)];
-  let program = "";
-  if (model) {
-    if (key.includes("HAS_MODEL_COLOR")) {
-      const { red, green, blue, alpha } = model.color;
-      const blend = ColorBlendMode.getColorBlend(
-        model.colorBlendMode,
-        model.colorBlendAmount,
-      );
-      values.push(red, green, blue, alpha, blend);
-    }
-    if (key.includes("HAS_PRIMITIVE_OUTLINE")) {
-      const { red, green, blue, alpha } = model.outlineColor;
-      values.push(red, green, blue, alpha);
-    }
-    if (key.includes("LIGHTING_PBR") && key.includes("HAS_NORMALS")) {
-      const light = model.lightColor;
-      if (light) {
-        values.push("light", light.x, light.y, light.z);
-      }
-      if (key.includes("USE_IBL_LIGHTING")) {
-        program = appendIblBindings(
-          renderer,
-          frameState,
-          model,
-          supported,
-          values,
-        );
-      }
-    }
-  }
-  return { signature: `${program};${values.join(",")}`, program };
 }
 
 function release(renderer) {
+  renderer._lightingPreparation?.release();
   DeferredDebug.release(renderer);
   PointEDL.release(renderer);
   renderer._planarVectors?.destroy();
@@ -348,8 +175,8 @@ function release(renderer) {
   WaterFrame.releaseFinalDepth(renderer._scene);
   renderer._inverse?.destroy();
   renderer._inverse = undefined;
-  renderer._framebuffer?.destroy();
-  renderer._framebuffer = undefined;
+  detachGeometryFramebuffer(renderer);
+  renderer._source = undefined;
   renderer._globeBlend?.destroy();
   renderer._globeBlend = undefined;
   renderer._classificationView?.destroy();
@@ -362,15 +189,14 @@ function release(renderer) {
   renderer._extensionView = undefined;
   renderer._extensions?.destroy();
   renderer._extensions = undefined;
-  renderer._allocatedExtensionKey = undefined;
+  renderer._allocatedGeometry = undefined;
   renderer._raw?.destroy();
   renderer._raw = undefined;
   renderer._style?.destroy();
   renderer._style = undefined;
   renderer._ocean?.destroy();
   renderer._ocean = undefined;
-  renderer._depth?.destroy();
-  renderer._depth = undefined;
+  releaseOwnedDepth(renderer);
   renderer._linearDepth = undefined;
   renderer._copyDepth?.shaderProgram.destroy();
   renderer._copyDepth = undefined;
@@ -378,84 +204,56 @@ function release(renderer) {
   renderer._restoreDepth = undefined;
   renderer._pickDepthCopy?.shaderProgram.destroy();
   renderer._pickDepthCopy = undefined;
-  renderer._attachedDepth = undefined;
   renderer._waterColor?.destroy();
   renderer._waterColor = undefined;
   renderer._copyWater?.shaderProgram.destroy();
   renderer._copyWater = undefined;
   renderer._waterReady = false;
-  for (const groups of renderer._modelGroups.values()) {
-    for (const group of groups.values()) {
-      group.command.shaderProgram.destroy();
-    }
-  }
-  renderer._modelGroups.clear();
-  renderer._modelLightingVariants.clear();
+  renderer._modelGroups.release();
   renderer._globeBatches.clear();
   renderer._groups.length = 0;
   renderer._commands = new WeakMap();
   renderer._classificationCommands = new WeakMap();
-  renderer._classificationLights = new WeakMap();
-  renderer._passthrough?.command.shaderProgram.destroy();
-  renderer._passthrough = undefined;
-  renderer._phong?.command.shaderProgram.destroy();
-  renderer._phong = undefined;
-  renderer._sunPhong?.command.shaderProgram.destroy();
-  renderer._sunPhong = undefined;
-  renderer._point?.command.shaderProgram.destroy();
-  renderer._point = undefined;
-  renderer._planar?.command.shaderProgram.destroy();
-  renderer._planar = undefined;
-  renderer._vector?.command.shaderProgram.destroy();
-  renderer._vector = undefined;
-  renderer._globe?.command.shaderProgram.destroy();
-  renderer._globe = undefined;
+  renderer._lightPasses.release();
+  renderer._fixedGroups.release();
   renderer._active = renderer._ready = false;
   renderer.byteLength = 0;
 }
 
-function allocate(renderer, manager) {
-  const { context, frameState } = renderer._scene;
-  const width = context.drawingBufferWidth;
-  const height = context.drawingBufferHeight;
-  renderer._raw ??= new FramebufferManager({
-    colorAttachmentsLength: 4,
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-  });
-  const source = manager.framebuffer;
-  const extensionChanged =
-    renderer._allocatedExtensionKey !== renderer._extensionLayout.key ||
-    renderer._allocatedExtensionCombined !== renderer._extensionCombined;
-  const styleChanged = renderer._hasStyleTarget !== !!renderer._style;
-  const oceanChanged = renderer._hasOcean !== !!renderer._ocean;
+function updateGeometryStorage(renderer, context, source, width, height) {
+  renderer._raw ??= new MaterialArray(GeometryLayout.baseCount);
+  const geometry = renderer._geometry;
+  const { style, ocean, classification } = geometry.main;
+  const styleChanged = (style !== undefined) !== !!renderer._style;
+  const oceanChanged = (ocean !== undefined) !== !!renderer._ocean;
   const classificationChanged =
-    renderer._hasClassification !== !!renderer._classification;
+    (classification !== undefined) !== !!renderer._classification;
   const vector = renderer._vectorOverlays;
-  vector?.raw.update(context, width, height);
-  const vectorTexture = vector?.raw.getColorTexture();
+  let vectorTexture = vector?.raw.getColorTexture();
   const vectorChanged =
+    vector?.raw.isDirty(width, height) ||
     renderer._allocatedVectorTarget !== vectorTexture ||
     renderer._allocatedVectorCombined !== vector?.combined;
-  if (
-    renderer._raw.isDirty(width, height, 1) ||
+  const rebuild =
     renderer._source !== source ||
-    renderer._allocatedMultiFrustum !== renderer._multiFrustum ||
-    extensionChanged ||
+    renderer._raw.isDirty(width, height) ||
+    renderer._allocatedGeometry !== geometry ||
     styleChanged ||
     classificationChanged ||
     oceanChanged ||
-    vectorChanged
-  ) {
-    renderer._framebuffer?.destroy();
-    renderer._attachedDepth = undefined;
+    vectorChanged;
+  if (rebuild) {
+    renderer._source = undefined;
+    detachGeometryFramebuffer(renderer);
     renderer._globeBlend?.destroy();
     renderer._globeBlend = undefined;
     renderer._classificationView?.destroy();
     renderer._classificationView = undefined;
+    renderer._extensionView = renderer._extensionView?.destroy();
+    vector?.raw.update(context, width, height);
+    vectorTexture = vector?.raw.getColorTexture();
     renderer._raw.update(context, width, height);
-    renderer._extensionView?.destroy();
-    renderer._extensionView = undefined;
-    const extensionCount = renderer._extensionLayout.count;
+    const extensionCount = geometry.extensionLayout.count;
     if (renderer._extensions?._colorAttachmentsLength !== extensionCount) {
       renderer._extensions?.destroy();
       renderer._extensions = undefined;
@@ -465,43 +263,37 @@ function allocate(renderer, manager) {
       renderer._extensions.update(context, width, height);
       renderer._extensionView = new Framebuffer({
         context,
-        colorTextures: Array.from({ length: extensionCount }, (_, i) =>
-          renderer._extensions.getColorTexture(i),
-        ),
+        colorTextures: GeometryLayout.colorAttachments(geometry.replay, {
+          extensions: renderer._extensions,
+        }),
         depthStencilTexture: source.depthStencilTexture,
         destroyAttachments: false,
       });
     }
-    renderer._allocatedExtensionKey = renderer._extensionLayout.key;
-    renderer._allocatedExtensionCombined = renderer._extensionCombined;
-    const colors = [0, 1, 2, 3].map((i) => renderer._raw.getColorTexture(i));
-    if (renderer._hasStyleTarget) {
+    if (style !== undefined) {
       renderer._style ??= new FramebufferManager({
         pixelDatatype: PixelDatatype.HALF_FLOAT,
       });
       renderer._style.update(context, width, height);
-      colors.push(renderer._style.getColorTexture());
     } else {
       renderer._style?.destroy();
       renderer._style = undefined;
     }
-    if (renderer._hasOcean) {
+    if (ocean !== undefined) {
       renderer._ocean ??= new FramebufferManager({
         pixelDatatype: PixelDatatype.HALF_FLOAT,
       });
       renderer._ocean.update(context, width, height);
-      colors.push(renderer._ocean.getColorTexture());
     } else {
       renderer._ocean?.destroy();
       renderer._ocean = undefined;
     }
-    if (renderer._hasClassification) {
+    if (classification !== undefined) {
       renderer._classification ??= new FramebufferManager({
         pixelDatatype: PixelDatatype.HALF_FLOAT,
       });
       renderer._classification.update(context, width, height);
       const overlay = renderer._classification.getColorTexture();
-      colors.push(overlay);
       renderer._classificationView = new Framebuffer({
         context,
         colorTextures: vectorTexture ? [overlay, vectorTexture] : [overlay],
@@ -512,45 +304,74 @@ function allocate(renderer, manager) {
       renderer._classification?.destroy();
       renderer._classification = undefined;
     }
-    if (renderer._extensionCombined) {
-      for (let i = 0; i < renderer._extensionLayout.count; ++i) {
-        colors.push(renderer._extensions.getColorTexture(i));
-      }
-    }
-    if (vector?.combined) {
-      colors.push(vectorTexture);
-    }
-    renderer._framebuffer = new Framebuffer({
-      context,
-      colorTextures: colors,
-      depthStencilTexture: source.depthStencilTexture,
-      destroyAttachments: false,
-    });
-    renderer._source = source;
-    renderer._allocatedMultiFrustum = renderer._multiFrustum;
-    renderer._allocatedVectorTarget = vectorTexture;
-    renderer._allocatedVectorCombined = vector?.combined;
   }
-  if (renderer._globe && !renderer._globeBlend) {
+  const globe = renderer._fixedGroups.get("globe");
+  if (globe && !renderer._globeBlend) {
     renderer._globeBlend = new Framebuffer({
       context,
       colorTextures: [renderer._raw.getColorTexture(0)],
       depthStencilTexture: source.depthStencilTexture,
       destroyAttachments: false,
     });
-  } else if (!renderer._globe) {
+  } else if (!globe) {
     renderer._globeBlend?.destroy();
     renderer._globeBlend = undefined;
   }
+  if (rebuild) {
+    renderer._allocatedGeometry = geometry;
+    renderer._allocatedVectorTarget = vectorTexture;
+    renderer._allocatedVectorCombined = vector?.combined;
+    renderer._source = source;
+  }
+}
+
+function bindGeometryFramebuffer(renderer, depthStencilTexture, linearDepth) {
+  if (renderer._framebuffer && renderer._attachedDepth === linearDepth) {
+    return;
+  }
+
+  detachGeometryFramebuffer(renderer);
+  try {
+    const colors = GeometryLayout.colorAttachments(renderer._geometry.main, {
+      raw: renderer._raw,
+      extensions: renderer._extensions,
+      style: renderer._style?.getColorTexture(),
+      ocean: renderer._ocean?.getColorTexture(),
+      classification: renderer._classification?.getColorTexture(),
+      depth: linearDepth,
+      vector: renderer._vectorOverlays?.raw.getColorTexture(),
+    });
+    renderer._framebuffer = new Framebuffer({
+      context: renderer._scene.context,
+      colorTextures: colors,
+      depthStencilTexture,
+      destroyAttachments: false,
+    });
+  } catch (error) {
+    renderer._active = renderer._ready = false;
+    throw error;
+  }
+  renderer._attachedDepth = linearDepth;
+}
+
+function allocate(renderer, manager) {
+  const { context, frameState } = renderer._scene;
+  const width = context.drawingBufferWidth;
+  const height = context.drawingBufferHeight;
+  const source = manager.framebuffer;
+  updateGeometryStorage(renderer, context, source, width, height);
+  if (!renderer._multiFrustum) {
+    bindGeometryFramebuffer(renderer, source.depthStencilTexture);
+  }
   renderer.byteLength =
+    renderer._raw.texture.sizeInBytes +
+    (renderer._extensions?.texture.sizeInBytes ?? 0) +
     width *
       height *
-      (32 +
-        renderer._extensionLayout.count * 8 +
-        (renderer._hasStyleTarget ? 8 : 0) +
+      ((renderer._hasStyleTarget ? 8 : 0) +
         (renderer._hasOcean ? 8 : 0) +
         (renderer._hasClassification ? 8 : 0) +
-        (vector ? 8 : 0)) +
+        (renderer._vectorOverlays ? 8 : 0)) +
     (renderer._planarVectors?.byteLength ?? 0);
   const logDepth = frameState.useLogDepth;
   if (!renderer._copyDepth || renderer._logDepth !== logDepth) {
@@ -561,12 +382,12 @@ function allocate(renderer, manager) {
           "SCENEGIS_DEFERRED_SURFACE_DEPTH",
           ...(logDepth ? ["LOG_DEPTH_READ_ONLY"] : []),
         ],
-        sources: [depth],
+        sources: [baseMaterial, depth],
       }),
       {
         uniformMap: {
           u_depth: () => renderer._source.depthStencilTexture,
-          u_sceneGISDeferredMaterial: () => renderer._raw.getColorTexture(2),
+          u_sceneGISDeferredBaseMaterial: () => renderer._raw.texture,
           u_sceneGISDeferredSkipGlobe: () => renderer._preservedGlobeDepth,
         },
       },
@@ -584,7 +405,7 @@ function createGroup(renderer, model, key, family, edl) {
   builder.addDefine("HDR", undefined, fragment);
   builder.addDefine("SCENEGIS_DEFERRED_LIGHTING", undefined, fragment);
   builder.addDefine("SCENEGIS_GEOMETRY_SHADOW", undefined, fragment);
-  builder.addFragmentLines([inputs, common]);
+  builder.addFragmentLines([baseMaterial, inputs, common]);
   let materialUniforms;
   if (model) {
     for (const define of [
@@ -618,6 +439,7 @@ function createGroup(renderer, model, key, family, edl) {
     const resources = {
       model,
       shaderBuilder: builder,
+      _sceneGISDeferredLighting: true,
       uniformMap: {},
       renderStateOptions: {},
       alphaOptions: {},
@@ -718,17 +540,14 @@ function createGroup(renderer, model, key, family, edl) {
   }
   const group = {
     id: -1,
-    seen: false,
     sourceUniforms: undefined,
     extensionKey: renderer._extensionLayout.key,
     edl,
+    splitLighting: !!model && (!!edl || key.includes("USE_CLEARCOAT")),
   };
   const source = () => renderer._lightingInputs ?? renderer;
   group.uniforms = {
-    u_sceneGISDeferredDiffuse: () => source()._raw.getColorTexture(0),
-    u_sceneGISDeferredNormal: () => source()._raw.getColorTexture(1),
-    u_sceneGISDeferredSpecular: () => source()._raw.getColorTexture(2),
-    u_sceneGISDeferredEmission: () => source()._raw.getColorTexture(3),
+    u_sceneGISDeferredBaseMaterial: () => source()._raw.texture,
     u_sceneGISDeferredStyle: () => source()._style.getColorTexture(),
     u_sceneGISDeferredOcean: () => renderer._ocean.getColorTexture(),
     u_linearDepth: () => source()._linearDepth,
@@ -752,39 +571,26 @@ function createGroup(renderer, model, key, family, edl) {
     renderState: RenderState.fromCache({ depthMask: false }),
     pass: Pass.OPAQUE,
   });
+  group.pointColor = LightingPointColor.eligible(group.command);
   return group;
 }
 
-function prepareGroups(renderer, ranges) {
-  const frameState = renderer._scene.frameState;
+function prepareGroups(renderer, ranges, extensionLayout) {
+  const scene = renderer._scene;
+  const frameState = scene.frameState;
+  const request = renderer._lightingPreparation;
+  const probeFrame =
+    request?.collection &&
+    scene._view === scene._defaultView &&
+    !frameState.passes.offscreen
+      ? request.beginProbeFrame(frameState)
+      : undefined;
+  renderer._probeLightingFrame = probeFrame;
+  const probeCount = ReflectionProbes.prepareDeferred(frameState);
   const iblSupported = SpecularEnvironmentCubeMap.isSupported(
     frameState.context,
   );
-  const extensionDefines = new Set();
-  let extensionStyleTarget = false;
-  for (const range of ranges) {
-    for (const pass of opaquePasses) {
-      for (let i = 0; i < range.indices[pass]; ++i) {
-        const command = range.commands[pass][i];
-        if (eligible(command)) {
-          const info = shaderInfo(renderer, command);
-          extensionStyleTarget ||= info.globeOceanFabric;
-          if (info.model) {
-            extensionStyleTarget ||= info.featureStyle;
-            info.extensionDefines.forEach((name) => extensionDefines.add(name));
-          }
-        }
-      }
-    }
-  }
-  const extensionKey = `${[...extensionDefines].sort().join(";")}_${extensionStyleTarget}`;
-  if (!renderer._extensionLayouts.has(extensionKey)) {
-    renderer._extensionLayouts.set(
-      extensionKey,
-      MaterialExtensions.layout(extensionDefines, extensionStyleTarget),
-    );
-  }
-  renderer._extensionLayout = renderer._extensionLayouts.get(extensionKey);
+  renderer._extensionLayout = extensionLayout;
   renderer._hasInverseClassification =
     renderer._scene._environmentState.useInvertClassification &&
     ranges.some((range) => range.indices[Pass.CESIUM_3D_TILE] > 0);
@@ -793,23 +599,28 @@ function prepareGroups(renderer, ranges) {
     ranges.some((range) =>
       classificationPasses.some((pass) => range.indices[pass] > 0),
     );
-  for (const groups of renderer._modelGroups.values()) {
-    for (const group of groups.values()) {
-      group.seen = false;
-    }
-  }
-  renderer._modelLightingVariants.clear();
+  const modelGroups = renderer._modelGroups;
+  modelGroups.begin();
+  const modelFrame = {
+    extensionKey: extensionLayout.key,
+    frameState,
+    probeFrame,
+    probeCount,
+    iblSupported,
+    output: renderer._groups,
+  };
   renderer._groups.length = 0;
-  renderer._hasPassthrough = false;
   renderer._globeBatches.clear();
-  renderer._hasFeatureStyle = false;
   renderer._hasOcean = false;
   let hasOceanFabric = false;
+  let hasPassthrough = false;
   let hasPhong = false;
   let hasSunPhong = false;
   let hasPoint = false;
   let planarCommand;
+  let planarDefines;
   let vectorCommand;
+  let vectorDefines;
   let globeCommand;
   const globeDefines = new Set();
   for (const range of ranges) {
@@ -826,11 +637,17 @@ function prepareGroups(renderer, ranges) {
           continue;
         }
         if (info.vector) {
-          vectorCommand ??= command;
+          if (!vectorCommand) {
+            vectorCommand = command;
+            vectorDefines = info.vectorDefines;
+          }
           continue;
         }
         if (info.planar) {
-          planarCommand ??= command;
+          if (!planarCommand) {
+            planarCommand = command;
+            planarDefines = info.planarDefines;
+          }
           continue;
         }
         if (info.globe) {
@@ -859,167 +676,36 @@ function prepareGroups(renderer, ranges) {
           continue;
         }
         if (!info.model && !edl) {
-          renderer._hasPassthrough = true;
+          hasPassthrough = true;
           continue;
         }
-        renderer._hasPassthrough ||= info.unlitOverlay && !edl;
-        const model = command.owner;
-        const key = groupKey(info, edl);
-        let variant = renderer._modelLightingVariants.get(key);
-        if (!variant) {
-          variant = { models: new Map(), bindings: new Map() };
-          renderer._modelLightingVariants.set(key, variant);
-          renderer._hasFeatureStyle ||= key.includes("HAS_SELECTED_FEATURE_ID");
-        }
-        if (variant.models.has(model)) {
-          continue;
-        }
-        const { signature, program } = modelLightingBindings(
-          renderer,
-          frameState,
-          info.model ? model : undefined,
-          key,
+        hasPassthrough ||= info.unlitOverlay && !edl;
+        modelGroups.select(
+          command.owner,
+          info,
           edl,
-          iblSupported,
+          command.uniformMap,
+          modelFrame,
         );
-        let group = variant.bindings.get(signature);
-        if (group) {
-          variant.models.set(model, group);
-          continue;
-        }
-
-        // The equivalence key is frame-local. Keep shader caching independent of
-        // camera matrices and changing numeric uniforms.
-        let groups = renderer._modelGroups.get(model);
-        if (!groups) {
-          groups = new Map();
-          renderer._modelGroups.set(model, groups);
-        }
-        group = groups.get(key);
-        if (
-          group &&
-          (group.extensionKey !== renderer._extensionLayout.key ||
-            group.bindingProgram !== program ||
-            group.edl !== edl ||
-            group.sourceUniforms !== command.uniformMap)
-        ) {
-          group.command.shaderProgram.destroy();
-          group = undefined;
-        }
-        if (!group) {
-          group = createGroup(
-            renderer,
-            info.model ? model : undefined,
-            key,
-            info.point ? "point" : undefined,
-            edl,
-          );
-          group.representative = model;
-          group.bindingProgram = program;
-          groups.set(key, group);
-        }
-        group.seen = true;
-        group.id = renderer._groups.length + 1;
-        if (group.id > 2048) {
-          throw new DeveloperError(
-            "Deferred lighting exceeds the exact half-float group capacity (2048).",
-          );
-        }
-        if (group.sourceUniforms !== command.uniformMap) {
-          group.sourceUniforms = command.uniformMap;
-          group.command.uniformMap = combine(
-            group.uniforms,
-            command.uniformMap,
-          );
-        }
-        variant.bindings.set(signature, group);
-        variant.models.set(model, group);
-        renderer._groups.push(group);
       }
     }
   }
-  for (const [model, groups] of renderer._modelGroups) {
-    for (const [key, group] of groups) {
-      if (!group.seen) {
-        group.command.shaderProgram.destroy();
-        groups.delete(key);
-      }
-    }
-    if (groups.size === 0) {
-      renderer._modelGroups.delete(model);
-    }
-  }
-  if (renderer._hasPassthrough) {
-    renderer._passthrough ??= createGroup(renderer);
-  }
-  if (hasPhong) {
-    renderer._phong ??= createGroup(renderer, undefined, undefined, "phong");
-    renderer._phong.id = -2;
-    renderer._groups.push(renderer._phong);
-  } else {
-    renderer._phong?.command.shaderProgram.destroy();
-    renderer._phong = undefined;
-  }
-  if (hasPoint) {
-    renderer._point ??= createGroup(renderer, undefined, undefined, "point");
-    renderer._point.id = -7;
-    renderer._groups.push(renderer._point);
-  } else {
-    renderer._point?.command.shaderProgram.destroy();
-    renderer._point = undefined;
-  }
-  if (hasSunPhong) {
-    renderer._sunPhong ??= createGroup(renderer, undefined, "sun", "phong");
-    renderer._sunPhong.id = -4;
-    renderer._groups.push(renderer._sunPhong);
-  } else {
-    renderer._sunPhong?.command.shaderProgram.destroy();
-    renderer._sunPhong = undefined;
-  }
-  if (planarCommand) {
-    const defines = shaderInfo(renderer, planarCommand).planarDefines;
-    const key = defines.join(";");
-    if (renderer._planar?.key !== key) {
-      renderer._planar?.command.shaderProgram.destroy();
-      renderer._planar = createGroup(renderer, undefined, defines, "planar");
-      renderer._planar.key = key;
-      renderer._planar.id = -5;
-    }
-    const group = renderer._planar;
-    if (group.sourceUniforms !== planarCommand.uniformMap) {
-      group.sourceUniforms = planarCommand.uniformMap;
-      group.command.uniformMap = combine(
-        group.uniforms,
-        planarCommand.uniformMap,
-      );
-    }
-    renderer._groups.push(group);
-  } else {
-    renderer._planar?.command.shaderProgram.destroy();
-    renderer._planar = undefined;
-  }
-  if (vectorCommand) {
-    const defines = shaderInfo(renderer, vectorCommand).vectorDefines;
-    const key = defines.join(";");
-    if (renderer._vector?.key !== key) {
-      renderer._vector?.command.shaderProgram.destroy();
-      renderer._vector = createGroup(renderer, undefined, defines, "vector");
-      renderer._vector.key = key;
-      renderer._vector.id = -6;
-    }
-    const group = renderer._vector;
-    if (group.sourceUniforms !== vectorCommand.uniformMap) {
-      group.sourceUniforms = vectorCommand.uniformMap;
-      group.command.uniformMap = combine(
-        group.uniforms,
-        vectorCommand.uniformMap,
-      );
-    }
-    renderer._groups.push(group);
-  } else {
-    renderer._vector?.command.shaderProgram.destroy();
-    renderer._vector = undefined;
-  }
+  modelGroups.finish();
+  const fixed = renderer._fixedGroups;
+  const groups = renderer._groups;
+  fixed.prepare(groups, hasPassthrough, hasPhong, hasPoint, hasSunPhong);
+  fixed.prepareSurface(
+    groups,
+    "planar",
+    planarDefines,
+    planarCommand?.uniformMap,
+  );
+  fixed.prepareSurface(
+    groups,
+    "vector",
+    vectorDefines,
+    vectorCommand?.uniformMap,
+  );
   if (globeCommand) {
     if (renderer._hasOcean) {
       globeDefines.add("SCENEGIS_DEFERRED_GLOBE_WATER");
@@ -1027,76 +713,147 @@ function prepareGroups(renderer, ranges) {
     if (hasOceanFabric) {
       globeDefines.add("SCENEGIS_DEFERRED_GLOBE_FABRIC");
     }
-    const defines = [...globeDefines].sort();
-    const key = defines.join(";");
-    if (renderer._globe?.key !== key) {
-      renderer._globe?.command.shaderProgram.destroy();
-      renderer._globe = createGroup(renderer, undefined, defines, "globe");
-      renderer._globe.key = key;
-    }
-    const group = renderer._globe;
-    if (group.sourceUniforms !== globeCommand.uniformMap) {
-      group.sourceUniforms = globeCommand.uniformMap;
-      group.command.uniformMap = combine(
-        group.uniforms,
-        globeCommand.uniformMap,
-      );
-    }
-    renderer._globe.id = -3;
-    renderer._groups.push(renderer._globe);
-  } else {
-    renderer._globe?.command.shaderProgram.destroy();
-    renderer._globe = undefined;
   }
-  renderer._hasStyleTarget = renderer._hasFeatureStyle || hasOceanFabric;
+  fixed.prepareSurface(
+    groups,
+    "globe",
+    globeCommand ? [...globeDefines].sort() : undefined,
+    globeCommand?.uniformMap,
+  );
+  renderer._hasStyleTarget = modelGroups.hasFeatureStyle || hasOceanFabric;
   renderer.groupCount = renderer._groups.length;
 }
 
-function classificationLighting(renderer, command) {
-  if (!renderer._hasClassification) {
-    return command;
-  }
-  const context = renderer._scene.context;
-  const shader = command.shaderProgram;
-  let cached = renderer._classificationLights.get(command);
+function splitLightingPasses(renderer, group, template, debug, directional) {
+  const layouts = template?.splitLighting;
+  const probes = group.probeLayout;
+  const classification = renderer._hasClassification;
   if (
-    !cached ||
-    cached.shader !== shader ||
-    cached.sourceUniforms !== command.uniformMap
+    !layouts ||
+    !group.splitLighting ||
+    probes?.count !== 2 ||
+    !probes.radiance ||
+    !probes.visibility ||
+    !(debug || classification)
   ) {
-    const name = "sceneGIS_deferred_classification";
-    let program = context.shaderCache.getDerivedShaderProgram(shader, name);
-    if (!program) {
-      const fs = shader.fragmentShaderSource.clone();
-      fs.sources = fs.sources.map((source) =>
-        ShaderSource.replaceMain(source, "sceneGISClassifiedLightingMain"),
-      );
-      fs.sources.push(classification);
-      program = context.shaderCache.createDerivedShaderProgram(shader, name, {
-        vertexShaderSource: shader.vertexShaderSource,
-        fragmentShaderSource: fs,
-        attributeLocations: shader._attributeLocations,
-      });
-    }
-    cached = {
-      shader,
-      program,
-      sourceUniforms: command.uniformMap,
-      command: new DrawCommand(),
-      uniformMap: combine(
-        {
-          u_sceneGISClassification: () =>
-            renderer._classification.getColorTexture(),
-        },
-        command.uniformMap,
-      ),
-    };
-    renderer._classificationLights.set(command, cached);
+    return;
   }
-  const derived = DrawCommand.shallowClone(command, cached.command);
-  derived.shaderProgram = cached.program;
-  derived.uniformMap = cached.uniformMap;
-  return derived;
+  const ao = renderer._scene.postProcessStages.ambientOcclusion;
+  if (!(directional ?? ao._sceneGISAmbientOcclusion.directionalReady)) {
+    return group.edl && debug && classification ? layouts.ordinary : undefined;
+  }
+  if (template.auxiliary || group.edl || (debug && classification)) {
+    return layouts.directional;
+  }
+}
+
+function collectLightingPasses(renderer, shared, debugTint, directional) {
+  const preparation = { debugTint, directional, passes: [] };
+  renderer._lightMain(undefined, shared, preparation);
+  return preparation.passes;
+}
+
+function createProbeGroups(renderer, targets, owned) {
+  return targets.map(({ material, key, family, edl, layout }) => {
+    const group = createGroup(renderer, material, key, family, edl);
+    owned.push({ destroy: () => releaseModelGroup(group) });
+    group.probeLayout = layout;
+    return group;
+  });
+}
+
+function collectProbePasses(renderer, shared, groups) {
+  const selection = { debugTint: !!renderer._debugTint, passes: [] };
+  for (const group of groups) {
+    renderer._drawLight(group, undefined, shared, false, selection);
+  }
+  return selection.passes;
+}
+
+function addLightingPrograms(renderer, shared, programs, directional) {
+  const context = renderer._scene.context;
+  const passes = collectLightingPasses(
+    renderer,
+    shared,
+    !!renderer._debugTint,
+    directional,
+  );
+  for (const pass of passes) {
+    programs.add(LightPasses.program(context, pass));
+  }
+}
+
+function prepareAoLighting(renderer, shared, ao, directionalMode) {
+  const scene = renderer._scene;
+  const mrt = shared?.main;
+  const attempted = directionalMode
+    ? "directionalPreparationAttempted"
+    : "ordinaryPreparationAttempted";
+  if (
+    !mrt?.ao ||
+    mrt[attempted] ||
+    mrt.template.storage.ssil ||
+    renderer._inverse ||
+    scene._view !== scene._defaultView ||
+    scene.frameState.passes.offscreen
+  ) {
+    return;
+  }
+
+  mrt[attempted] = true;
+  const context = scene.context;
+  ShaderPreparation.prepareBatch(context, () => {
+    if (!directionalMode) {
+      // With shared SSR depth, the AO resolve will update these targets.
+      AmbientOcclusion.prepareEstimateCommands(ao, context);
+    }
+    const estimate = ao.estimateCommand.shaderProgram;
+    const filter = ao.filterCommand.shaderProgram;
+    const programs = new Set();
+    if (directionalMode) {
+      programs.add(estimate).add(filter);
+    }
+    addLightingPrograms(renderer, shared, programs, directionalMode);
+    if (!directionalMode) {
+      programs.add(estimate).add(filter);
+    }
+    const mask = mrt.mask?.shaderProgram;
+    const reflections = mrt.template.storage.reflections;
+    if (mask && reflections) {
+      programs.add(mask);
+    }
+    programs.add(mrt.composite.shaderProgram);
+    if (mask && !reflections) {
+      programs.add(mask);
+    }
+    const postProcess = AmbientOcclusion.postProcessProgram(scene);
+    if (postProcess) {
+      programs.add(postProcess);
+    }
+    return programs;
+  });
+}
+
+function prepareStandaloneLighting(renderer) {
+  const scene = renderer._scene;
+  if (
+    renderer._groups.length < 2 ||
+    renderer._multiFrustum ||
+    renderer._inverse ||
+    scene._view !== scene._defaultView ||
+    scene.frameState.passes.offscreen ||
+    scene._sceneGISScreenSpaceReflections?.enabled ||
+    scene.postProcessStages.ambientOcclusion.enabled ||
+    scene._sceneGISScreenSpaceIndirectLighting?.enabled
+  ) {
+    return;
+  }
+
+  ShaderPreparation.prepareBatch(scene.context, () => {
+    const programs = new Set();
+    addLightingPrograms(renderer, undefined, programs);
+    return programs;
+  });
 }
 
 /** Scene-owned native-material deferred lighting. @private */
@@ -1109,20 +866,29 @@ class _SceneGISDeferredLighting {
     }
     this._scene = scene;
     this._active = this._ready = false;
-    this._modelGroups = new Map();
-    this._modelLightingVariants = new Map();
-    this._lightingResourceIds = new WeakMap();
-    this._nextLightingResourceId = 0;
+    this._modelGroups = new DeferredModelGroups((model, key, family, edl) =>
+      createGroup(this, model, key, family, edl),
+    );
+    this._fixedGroups = new DeferredFixedGroups((key, family) =>
+      createGroup(this, undefined, key, family),
+    );
     this._extensionLayouts = new Map();
     this._globeBatches = new Map();
     this._groups = [];
     this._commands = new WeakMap();
     this._classificationCommands = new WeakMap();
-    this._classificationLights = new WeakMap();
+    this._lightPasses = new LightPasses(() =>
+      this._classification.getColorTexture(),
+    );
+    this._pointColorUniforms = {
+      u_sceneGISPointClassified: () => this._hasClassification,
+      u_sceneGISClassification: () =>
+        this._hasClassification
+          ? this._classification.getColorTexture()
+          : this._scene.context.defaultTexture,
+      u_sceneGISDebugTint: () => this._debugTint.target.getColorTexture(),
+    };
     this._shaders = new WeakMap();
-    this._isModelCommand = (command) => shaderInfo(this, command).model;
-    this._isGlobeCommand = (command) =>
-      command.pass === Pass.GLOBE && shaderInfo(this, command).globe;
     this._clear = new ClearCommand({ color: Color.TRANSPARENT });
     this.annotationDrawCount = this.annotationDepthCopyCount = 0;
     this.drawCount =
@@ -1339,8 +1105,14 @@ class _SceneGISDeferredLighting {
     }
   }
 
+  prepareLightingPrograms(options) {
+    return LightingPreparation.request(this, options);
+  }
+
   prepare() {
-    DeferredLayout.validateScene(this._scene);
+    const scene = this._scene;
+    DeferredLayout.validateScene(scene);
+    LightingMrt.releaseResized(scene);
   }
 
   begin(passState) {
@@ -1381,44 +1153,23 @@ class _SceneGISDeferredLighting {
       );
     }
     PointEDL.prepare(this, ranges);
-    prepareGroups(this, ranges);
+    prepareGroups(this, ranges, layout.extensionLayout);
     VectorOverlays.prepare(this, ranges);
-    const targetCount =
-      4 +
-      Number(this._hasStyleTarget) +
-      Number(this._hasOcean) +
-      Number(this._hasClassification) +
-      Number(this._multiFrustum);
-    if (
-      targetCount > ContextLimits.maximumDrawBuffers ||
-      targetCount > ContextLimits.maximumColorAttachments
-    ) {
-      throw new RuntimeError(
-        `Deferred material layout requires ${targetCount} floating-point color attachments.`,
-      );
-    }
-    this._extensionLocation = targetCount;
-    this._extensionCombined =
-      targetCount + this._extensionLayout.count <=
-      Math.min(
-        ContextLimits.maximumDrawBuffers,
-        ContextLimits.maximumColorAttachments,
-      );
+    const required = GeometryLayout.required(
+      this._hasStyleTarget,
+      this._hasOcean,
+      this._hasClassification,
+      this._multiFrustum,
+    );
+    this._geometry = GeometryLayout.select(
+      this._geometry,
+      DeferredLayout.geometryCapacity(),
+      required,
+      this._extensionLayout,
+      !!this._vectorOverlays,
+    );
     if (this._vectorOverlays) {
-      const location =
-        targetCount +
-        (this._extensionCombined ? this._extensionLayout.count : 0);
-      this._vectorOverlays.combined =
-        location <
-        Math.min(
-          ContextLimits.maximumDrawBuffers,
-          ContextLimits.maximumColorAttachments,
-        );
-      this._vectorOverlayLocation = this._vectorOverlays.combined
-        ? location
-        : undefined;
-    } else {
-      this._vectorOverlayLocation = undefined;
+      this._vectorOverlays.combined = this._geometry.main.vector !== undefined;
     }
     allocate(this, layout.manager);
     DeferredDebug.update(this, ranges, passState);
@@ -1473,6 +1224,19 @@ class _SceneGISDeferredLighting {
     this._active = true;
   }
 
+  _detachLinearDepth(depth) {
+    if (!depth) {
+      return;
+    }
+    if (this._attachedDepth === depth) {
+      detachGeometryFramebuffer(this);
+    }
+    if (this._linearDepth === depth) {
+      this._linearDepth = undefined;
+      this._ready = false;
+    }
+  }
+
   beginFrustum(index, passState) {
     this._frustumTag = index + 1;
     this._inverse?.beginFrustum(index, passState);
@@ -1483,8 +1247,7 @@ class _SceneGISDeferredLighting {
     const shared = sharedState(scene);
     let target;
     if (shared) {
-      this._depth?.destroy();
-      this._depth = undefined;
+      releaseOwnedDepth(this);
       target = shared.depth;
     } else {
       this._depth ??= new FramebufferManager({
@@ -1503,32 +1266,13 @@ class _SceneGISDeferredLighting {
       this.byteLength +=
         scene.drawingBufferWidth * scene.drawingBufferHeight * 8;
     }
-    this._linearDepth = target.getColorTexture();
-    if (this._attachedDepth !== this._linearDepth) {
-      this._framebuffer.destroy();
-      const colors = [0, 1, 2, 3].map((i) => this._raw.getColorTexture(i));
-      for (const buffer of [this._style, this._ocean, this._classification]) {
-        if (buffer) {
-          colors.push(buffer.getColorTexture());
-        }
-      }
-      colors.push(this._linearDepth);
-      if (this._extensionCombined) {
-        for (let i = 0; i < this._extensionLayout.count; ++i) {
-          colors.push(this._extensions.getColorTexture(i));
-        }
-      }
-      if (this._vectorOverlays?.combined) {
-        colors.push(this._vectorOverlays.raw.getColorTexture());
-      }
-      this._framebuffer = new Framebuffer({
-        context: scene.context,
-        colorTextures: colors,
-        depthStencilTexture: this._source.depthStencilTexture,
-        destroyAttachments: false,
-      });
-      this._attachedDepth = this._linearDepth;
-    }
+    const linearDepth = target.getColorTexture();
+    bindGeometryFramebuffer(
+      this,
+      this._source.depthStencilTexture,
+      linearDepth,
+    );
+    this._linearDepth = linearDepth;
     target.clear(scene.context, this._clear, passState);
   }
 
@@ -1544,12 +1288,12 @@ class _SceneGISDeferredLighting {
       this._restoreDepth = scene.context.createViewportQuadCommand(
         new ShaderSource({
           defines: scene.frameState.useLogDepth ? ["LOG_DEPTH_READ_ONLY"] : [],
-          sources: [restoreDepth],
+          sources: [baseMaterial, restoreDepth],
         }),
         {
           uniformMap: {
             u_linearDepth: () => this.opaqueDepthTexture,
-            u_material: () => this._raw.getColorTexture(2),
+            u_sceneGISDeferredBaseMaterial: () => this._raw.texture,
             u_frustumTag: () => this._frustumTag,
             u_clearGlobeDepth: () => scene._environmentState.clearGlobeDepth,
           },
@@ -1693,22 +1437,8 @@ class _SceneGISDeferredLighting {
     const edl = this._pointEDLOwners.get(command.owner);
     const group =
       model || edl
-        ? this._modelLightingVariants
-            .get(groupKey(info, edl))
-            .models.get(command.owner)
-        : info.phong
-          ? info.sunPhong
-            ? this._sunPhong
-            : this._phong
-          : info.point
-            ? this._point
-            : info.globe
-              ? this._globe
-              : info.planar
-                ? this._planar
-                : info.vector
-                  ? this._vector
-                  : undefined;
+        ? this._modelGroups.get(command.owner, info, edl)
+        : this._fixedGroups.forCommand(info);
     if (
       scene.frameState.shadowState.lightShadowsEnabled &&
       command.receiveShadows &&
@@ -1732,169 +1462,40 @@ class _SceneGISDeferredLighting {
     const shader = command.shaderProgram;
     const inverseMaterial =
       !!this._inverse && command.pass === Pass.CESIUM_3D_TILE;
-    const vectorLocation = inverseMaterial
-      ? undefined
-      : this._vectorOverlayLocation;
+    const layout = this._geometry;
+    const output = inverseMaterial ? layout.inverse : layout.main;
+    const name = output.programNames[(globeBlend ? 2 : 0) + Number(!!edl)];
     let cached = this._commands.get(command);
     if (
       !cached ||
       cached.shader !== shader ||
-      cached.edl !== !!edl ||
-      cached.inverseMaterial !== inverseMaterial ||
-      cached.extensionKey !== this._extensionLayout.key ||
-      cached.extensionCombined !== this._extensionCombined ||
-      cached.styleTarget !== this._hasStyleTarget ||
-      cached.ocean !== this._hasOcean ||
-      cached.classification !== this._hasClassification ||
-      cached.multiFrustum !== this._multiFrustum ||
-      cached.vectorLocation !== vectorLocation ||
-      cached.globeBlend !== globeBlend ||
+      cached.name !== name ||
       cached.sourceUniforms !== command.uniformMap
     ) {
-      const name = `sceneGIS_deferred_material_${inverseMaterial}_${this._extensionLayout.key}_${this._extensionCombined}_${this._hasStyleTarget ? 5 : 4}${this._hasOcean ? "_ocean" : ""}${this._hasClassification ? "_classification" : ""}${this._multiFrustum ? "_frusta" : ""}${globeBlend ? "_imagery" : ""}_vector_${vectorLocation}_edl_${!!edl}`;
-      let program = scene.context.shaderCache.getDerivedShaderProgram(
+      const { program, extensionProgram } = MaterialProgram.select(
+        scene.context.shaderCache,
         shader,
         name,
+        layout,
+        output,
+        info,
+        globeBlend,
+        !!edl,
       );
-      if (!program) {
-        const fs = shader.fragmentShaderSource.clone();
-        let vs = shader.vertexShaderSource;
-        if (edl) {
-          fs.defines.push("SCENEGIS_DEFERRED_POINT_EDL");
-        }
-        if (vectorLocation !== undefined && !globeBlend) {
-          fs.defines.push(
-            `SCENEGIS_DEFERRED_VECTOR_OVERLAY_LOCATION ${vectorLocation}`,
-          );
-        }
-        if (this._multiFrustum && !inverseMaterial) {
-          fs.defines.push(
-            `SCENEGIS_DEFERRED_DEPTH_LOCATION ${4 + Number(this._hasStyleTarget) + Number(this._hasOcean) + Number(this._hasClassification)}`,
-          );
-        }
-        if (this._hasStyleTarget) {
-          fs.defines.push("SCENEGIS_DEFERRED_STYLE_TARGET");
-        }
-        if (this._hasOcean && !inverseMaterial) {
-          fs.defines.push(
-            `SCENEGIS_DEFERRED_OCEAN_LOCATION ${4 + (this._hasStyleTarget ? 1 : 0)}`,
-          );
-        }
-        if (this._hasClassification && !inverseMaterial) {
-          fs.defines.push(
-            `SCENEGIS_DEFERRED_CLASSIFICATION_LOCATION ${4 + (this._hasStyleTarget ? 1 : 0) + (this._hasOcean ? 1 : 0)}`,
-          );
-        }
-        if (model) {
-          fs.defines.push(
-            "SCENEGIS_DEFERRED_CAPTURE",
-            "CESIUM_REDIRECTED_COLOR_OUTPUT",
-          );
-        } else if (info.phong) {
-          fs.defines.push("SCENEGIS_DEFERRED_PHONG_CAPTURE");
-        } else if (info.point) {
-          fs.defines.push(
-            "SCENEGIS_DEFERRED_POINT_CAPTURE",
-            "SCENEGIS_DIRECT_SHADOW_RECEIVER",
-          );
-          vs = vs.clone();
-          vs.defines.push("SCENEGIS_DEFERRED_POINT_CAPTURE");
-        } else if (info.vector) {
-          fs.defines.push("SCENEGIS_DEFERRED_VECTOR_CAPTURE");
-        } else if (info.planar) {
-          fs.defines.push("SCENEGIS_DEFERRED_PLANAR_CAPTURE");
-          vs = vs.clone();
-          vs.defines.push("SCENEGIS_DEFERRED_PLANAR_CAPTURE");
-        } else if (info.globe) {
-          fs.defines.push("SCENEGIS_DEFERRED_GLOBE_CAPTURE");
-          if (globeBlend) {
-            fs.defines.push("SCENEGIS_DEFERRED_GLOBE_BLEND");
-          }
-        } else {
-          fs.defines.push("SCENEGIS_AO_MAIN", "SCENEGIS_AO_LOCATION 2");
-          fs.sources.unshift(indirect);
-        }
-        fs.sources = fs.sources.map((source) =>
-          ShaderSource.replaceMain(source, "sceneGISDeferredMaterialMain"),
-        );
-        fs.sources.push(capture);
-        if (this._extensionLayout.count) {
-          fs.defines.push("SCENEGIS_DEFERRED_EXTENSIONS");
-          fs.sources.push(
-            MaterialExtensions.captureSource(
-              this._extensionLayout,
-              this._extensionCombined
-                ? inverseMaterial
-                  ? 4 + Number(this._hasStyleTarget)
-                  : this._extensionLocation
-                : undefined,
-            ),
-          );
-        }
-        fs.sources.push(
-          `void main() { sceneGISDeferredMaterialMain(); sceneGISWriteDeferredMaterial(); ${this._extensionCombined && this._extensionLayout.count ? "sceneGISWriteExtensions();" : ""} }`,
-        );
-        program = scene.context.shaderCache.createDerivedShaderProgram(
-          shader,
-          name,
-          {
-            vertexShaderSource: vs,
-            fragmentShaderSource: fs,
-            attributeLocations: shader._attributeLocations,
-          },
-        );
-      }
-      let extensionProgram;
-      if (info.extensions && !this._extensionCombined) {
-        const extensionName = `${name}_extensions`;
-        extensionProgram = scene.context.shaderCache.getDerivedShaderProgram(
-          shader,
-          extensionName,
-        );
-        if (!extensionProgram) {
-          const fs = program.fragmentShaderSource.clone();
-          fs.defines.push("SCENEGIS_DEFERRED_EXTENSION_ONLY");
-          fs.sources[fs.sources.length - 2] = MaterialExtensions.captureSource(
-            this._extensionLayout,
-            0,
-          );
-          fs.sources[fs.sources.length - 1] =
-            "uniform sampler2D u_sceneGISVisibleMaterial; void main() { if (texelFetch(u_sceneGISVisibleMaterial, ivec2(gl_FragCoord.xy), 0).a != u_sceneGISDeferredGroup) { discard; } sceneGISDeferredMaterialMain(); sceneGISWriteExtensions(); }";
-          extensionProgram =
-            scene.context.shaderCache.createDerivedShaderProgram(
-              shader,
-              extensionName,
-              {
-                vertexShaderSource: program.vertexShaderSource,
-                fragmentShaderSource: fs,
-                attributeLocations: shader._attributeLocations,
-              },
-            );
-        }
-      }
       cached = {
-        edl: !!edl,
-        vectorLocation,
-        inverseMaterial,
+        name,
         extensionProgram,
         extensionCommand: new DrawCommand(),
-        extensionKey: this._extensionLayout.key,
-        extensionCombined: this._extensionCombined,
         shader,
-        styleTarget: this._hasStyleTarget,
-        ocean: this._hasOcean,
-        classification: this._hasClassification,
-        multiFrustum: this._multiFrustum,
-        globeBlend,
         sourceUniforms: command.uniformMap,
         uniformMap: combine(
           {
             u_sceneGISDeferredGroup: () => cached.group.id,
-            u_sceneGISVisibleMaterial: () =>
+            u_sceneGISDeferredBaseMaterial: () =>
               (this._inverse && command.pass === Pass.CESIUM_3D_TILE
                 ? this._inverse
                 : this
-              )._raw.getColorTexture(2),
+              )._raw.texture,
             u_sceneGISFinalImageryBatch: () => cached.finalGlobeBatch,
             u_sceneGISDeferredFrustumTag: () => this._frustumTag,
             u_sceneGISPlanarFillDepth: () =>
@@ -1913,7 +1514,7 @@ class _SceneGISDeferredLighting {
       };
       this._commands.set(command, cached);
     }
-    cached.group = group ?? this._passthrough;
+    cached.group = group ?? this._fixedGroups.get("passthrough");
     cached.finalGlobeBatch = finalGlobeBatch;
     const derived = DrawCommand.shallowClone(command, cached.command);
     derived.shaderProgram = cached.program;
@@ -1927,7 +1528,7 @@ class _SceneGISDeferredLighting {
     if (inverse) {
       this._inverse.groups.add(cached.group);
       if (info.unlitOverlay && !edl) {
-        this._inverse.groups.add(this._passthrough);
+        this._inverse.groups.add(this._fixedGroups.get("passthrough"));
       }
     }
     derived.execute(scene.context, passState);
@@ -1987,8 +1588,7 @@ class _SceneGISDeferredLighting {
     let target;
     if (shared) {
       // The lighting-MRT owner retains lifetime responsibility for this target.
-      this._depth?.destroy();
-      this._depth = undefined;
+      releaseOwnedDepth(this);
       target = shared.depth;
     } else {
       this._depth ??= new FramebufferManager({
@@ -2024,36 +1624,216 @@ class _SceneGISDeferredLighting {
     return shared;
   }
 
-  _drawLight(group, passState, shared, inverse = false) {
+  _decorateLight(group, command, inverse, directional) {
     const scene = this._scene;
-    let sharedCommand;
-    let command =
-      group === this._globe || group === this._planar
-        ? SurfaceWeather.receiver(scene, group.command)
-        : group.command;
+    if (
+      group === this._fixedGroups.get("globe") ||
+      group === this._fixedGroups.get("planar")
+    ) {
+      command = SurfaceWeather.receiver(scene, command);
+    }
     command = LocalLights.receiver(scene, command);
     if (inverse) {
-      command = this._inverse.lightCommand(command);
-    } else {
-      command = AmbientOcclusion.receiver(scene, command);
-      if (!group.vectorOverlay) {
-        command = DeferredDebug.lighting(this, command);
-        command = classificationLighting(this, command);
-      }
-      if (shared) {
-        sharedCommand = command;
-        command = LightingMrt.command(scene, shared, command);
-      }
+      return this._inverse.lightCommand(command);
     }
-    command.execute(scene.context, passState);
+    return AmbientOcclusion.receiver(scene, command, directional);
+  }
+
+  _submitLight(command, passState, submitted) {
+    command.execute(this._scene.context, passState);
+    submitted?.add(command.shaderProgram);
     ++this.lightDrawCount;
-    if (shared?.main.split) {
-      LightingMrt.command(scene, shared, sharedCommand, true).execute(
-        scene.context,
-        passState,
-      );
-      ++this.lightDrawCount;
+  }
+
+  _visitLightPass(
+    command,
+    passState,
+    shared,
+    pass,
+    split,
+    passes,
+    debug,
+    classified,
+    submitted,
+  ) {
+    if (passes) {
+      passes.push([command.shaderProgram, pass, debug, classified]);
+      return;
     }
+    const output = LightPasses.output(
+      this._scene,
+      shared,
+      command,
+      pass,
+      split,
+    );
+    this._submitLight(output, passState, submitted);
+  }
+
+  _drawLight(
+    group,
+    passState,
+    shared,
+    inverse = false,
+    preparation,
+    submitted,
+  ) {
+    const scene = this._scene;
+    const source = probeLighting(scene, group);
+    const appearance = !inverse && !group.vectorOverlay;
+    const passes = preparation?.passes;
+    const directional = preparation?.directional;
+    const debugTint = preparation?.debugTint ?? !!this._debugTint;
+    const debug = appearance && debugTint;
+    const classified = appearance && this._hasClassification;
+    const applyAppearance = !passes && (debug || classified);
+    const debugState = debug ? this._debugTint : undefined;
+    let decorated = this._decorateLight(group, source, inverse, directional);
+    if (applyAppearance) {
+      decorated = this._lightPasses.appearance(
+        scene.context,
+        decorated,
+        debugState,
+        classified,
+      );
+    }
+    const template = shared?.main.template;
+    const split = splitLightingPasses(
+      this,
+      group,
+      template,
+      debugTint,
+      directional,
+    );
+    if (split) {
+      this._visitLightPass(
+        decorated,
+        passState,
+        shared,
+        split.diffuse,
+        split,
+        passes,
+        debug,
+        classified,
+        submitted,
+      );
+      this._visitLightPass(
+        decorated,
+        passState,
+        shared,
+        split.specular,
+        split,
+        passes,
+        debug,
+        classified,
+        submitted,
+      );
+      return;
+    }
+    this._visitLightPass(
+      decorated,
+      passState,
+      shared,
+      template?.main,
+      undefined,
+      passes,
+      debug,
+      classified,
+      submitted,
+    );
+    const auxiliaryPass = template?.auxiliary;
+    if (auxiliaryPass) {
+      let auxiliarySource = decorated;
+      // Keep the diffuse-only pass on the stable, probe-free material chain.
+      if (
+        source !== group.command &&
+        !auxiliaryPass.inputs.includes("modelIbl")
+      ) {
+        auxiliarySource = this._decorateLight(
+          group,
+          group.command,
+          false,
+          directional,
+        );
+        if (applyAppearance) {
+          auxiliarySource = this._lightPasses.appearance(
+            scene.context,
+            auxiliarySource,
+            debugState,
+            classified,
+          );
+        }
+      }
+      this._visitLightPass(
+        auxiliarySource,
+        passState,
+        shared,
+        auxiliaryPass,
+        undefined,
+        passes,
+        debug,
+        classified,
+        submitted,
+      );
+    }
+  }
+
+  _lightMain(passState, shared, preparation, submitted) {
+    const passthrough = this._fixedGroups.activePassthrough;
+    if (passthrough) {
+      this._drawLight(
+        passthrough,
+        passState,
+        shared,
+        false,
+        preparation,
+        submitted,
+      );
+    }
+    // Publish one source after all of a group's lighting passes succeed.
+    const pointColor = preparation ? undefined : shared?.main.pointColor;
+    for (const group of this._groups) {
+      this._drawLight(group, passState, shared, false, preparation, submitted);
+      if (pointColor && group.pointColor) {
+        pointColor.sources.push(group.command);
+      }
+    }
+    if (this._vectorOverlays) {
+      this._drawLight(
+        this._vectorOverlays.group,
+        passState,
+        shared,
+        false,
+        preparation,
+        submitted,
+      );
+    }
+  }
+
+  _composeLighting(mrt, passState) {
+    const context = this._scene.context;
+    mrt.composite.execute(context, passState);
+
+    const pointColor = mrt.pointColor;
+    const request = this._lightingPreparation;
+    const submitted = request?.pointColorSubmissions(mrt);
+    const debugTint = !!this._debugTint;
+    for (const source of pointColor.sources) {
+      const entry = pointColor.command(
+        context,
+        this._extensionLayout,
+        source,
+        debugTint,
+        this._pointColorUniforms,
+      );
+      const command = entry.command;
+      command.execute(context, passState);
+      ++this.colorCorrectionDrawCount;
+      pointColor.submitted(entry);
+      submitted?.add(command.shaderProgram);
+    }
+    pointColor.retireUnused();
+    request?.completeProbeFrame(mrt, submitted);
   }
 
   _lightInverse(passState) {
@@ -2082,20 +1862,48 @@ class _SceneGISDeferredLighting {
     const original = passState.framebuffer;
     const pass = scene.context.uniformState.pass;
     try {
+      const needsStandaloneDepth = !this._depth;
       const shared = this._captureDepth(passState);
-      AmbientOcclusion.beforeLighting(scene, passState, this._linearDepth);
+      const ao = AmbientOcclusion.prepareLighting(scene, this._linearDepth);
+      if (ao) {
+        const directionalMode = ao.values.directionalOcclusion;
+        prepareAoLighting(this, shared, ao, directionalMode);
+        if (directionalMode) {
+          AmbientOcclusion.estimateDirectional(ao, passState);
+        }
+      }
       scene.context.uniformState.updatePass(Pass.OPAQUE);
       if (this._inverse && !this._multiFrustum) {
         this._lightInverse(passState);
       }
-      if (this._hasPassthrough) {
-        this._drawLight(this._passthrough, passState, shared);
+      const preparation = this._lightingPreparation;
+      const isMainPreparation =
+        preparation &&
+        scene._view === scene._defaultView &&
+        !scene.frameState.passes.offscreen;
+      const probeFrame =
+        isMainPreparation && this._probeLightingFrame?.request === preparation
+          ? this._probeLightingFrame
+          : undefined;
+      if (needsStandaloneDepth && !shared && this._depth) {
+        prepareStandaloneLighting(this);
       }
-      for (const group of this._groups) {
-        this._drawLight(group, passState, shared);
-      }
-      if (this._vectorOverlays) {
-        this._drawLight(this._vectorOverlays.group, passState, shared);
+      this._lightMain(passState, shared, undefined, probeFrame?.submitted);
+      if (probeFrame) {
+        preparation.advanceProbe(
+          shared,
+          probeFrame,
+          createProbeGroups,
+          collectProbePasses,
+          LightPasses.program,
+        );
+      } else if (isMainPreparation && preparation.occlusion === undefined) {
+        preparation.advance(
+          shared,
+          collectLightingPasses,
+          LightPasses.program,
+          shared?.main.pointColor.sources,
+        );
       }
       const water = scene.frameState._sceneGISWater;
       this._waterBackground = water.needsBackground;
@@ -2122,6 +1930,7 @@ class _SceneGISDeferredLighting {
         );
         passState.framebuffer = this._waterColor.framebuffer;
         this._copyWater.execute(scene.context, passState);
+        WaterFrame.prepareDeferredColor(this._waterColor.getColorTexture());
         this._waterReady = true;
       }
       this._ready = true;

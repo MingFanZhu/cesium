@@ -10,6 +10,7 @@ import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import DepthFunction from "../../../Scene/DepthFunction.js";
 import indirect from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAOMain.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import DeferredLayout from "./_SceneGISDeferredLayout.js";
 
 const opaquePasses = [
@@ -199,13 +200,7 @@ void main() {
   ++renderer.debugTintDrawCount;
 }
 
-function lighting(renderer, command) {
-  const state = renderer._debugTint;
-  if (!state) {
-    return command;
-  }
-  const context = renderer._scene.context;
-  const shader = command.shaderProgram;
+function lightingProgram(context, shader) {
   const name = "sceneGIS_debug_lighting";
   let program = context.shaderCache.getDerivedShaderProgram(shader, name);
   if (!program) {
@@ -234,6 +229,11 @@ void main() {
       attributeLocations: shader._attributeLocations,
     });
   }
+  return program;
+}
+
+function lighting(context, command, state) {
+  const program = lightingProgram(context, command.shaderProgram);
   let cached = state.lights.get(command);
   if (!cached || cached.sourceUniforms !== command.uniformMap) {
     cached = {
@@ -258,7 +258,16 @@ function merge(renderer, inverse, passState) {
     return;
   }
   state.merge ??= renderer._scene.context.createViewportQuadCommand(
-    "uniform sampler2D u_mask; uniform sampler2D u_depth; uniform sampler2D u_specular; void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 mask = texelFetch(u_mask, p, 0); if (mask.r == 0.0 || texelFetch(u_specular, p, 0).a == 0.0) discard; gl_FragDepth = texelFetch(u_depth, p, 0).r; out_FragColor = vec4(mask.gba, 1.0); }",
+    `${baseMaterial}
+    uniform sampler2D u_mask;
+    uniform sampler2D u_depth;
+    void main() {
+      ivec2 p = ivec2(gl_FragCoord.xy);
+      vec4 mask = texelFetch(u_mask, p, 0);
+      if (mask.r == 0.0 || sceneGISReadDeferredSpecular(p).a == 0.0) discard;
+      gl_FragDepth = texelFetch(u_depth, p, 0).r;
+      out_FragColor = vec4(mask.gba, 1.0);
+    }`,
     {
       uniformMap: inverse._uniforms,
       renderState: RenderState.fromCache({
@@ -342,6 +351,7 @@ export default {
   update,
   capture,
   lighting,
+  lightingProgram,
   merge,
   receiver,
   release,

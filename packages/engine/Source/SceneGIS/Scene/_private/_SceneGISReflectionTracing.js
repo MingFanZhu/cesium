@@ -48,10 +48,20 @@ function viewport(width, height) {
   });
 }
 
-function releaseTargets(t) {
-  t.raw?.destroy();
+function releaseHistory(t) {
+  t.valid = false;
+  t.filtered = undefined;
+  // A layout change may have selected another variant before releasing the history.
+  t.variants.forEach(({ temporal }) => {
+    temporal.framebuffer = undefined;
+  });
   t.history.forEach((buffer) => buffer.destroy());
   t.history.length = 0;
+}
+
+function releaseTargets(t) {
+  releaseHistory(t);
+  t.raw?.destroy();
 }
 
 /** Owned hierarchical tracing and reflection history, independent of geometry submission. @private */
@@ -91,8 +101,8 @@ const SceneGISReflectionTracing = {
       const metadata = s.coat ? 2 : 1;
       const shared = {
         u_depth: () => s.depth.getColorTexture(),
-        u_baseRay: () => s.raw.getColorTexture(1),
-        u_coatRay: () => s.raw.getColorTexture(2),
+        u_baseRay: () => s.rays.getColorTexture(0),
+        u_coatRay: () => s.rays.getColorTexture(1),
         u_stride: () => 1 / effect.resolutionScale,
       };
       const levels = {};
@@ -184,9 +194,13 @@ const SceneGISReflectionTracing = {
         buffer.update(context, w, h);
         return viewport(w, h);
       });
-      t.valid = false;
     }
-    if (effect.temporalFiltering && t.history.length === 0) {
+
+    if (!effect.temporalFiltering) {
+      if (t.history.length > 0) {
+        releaseHistory(t);
+      }
+    } else if (t.history.length === 0) {
       t.history = [
         target(context, t.traceWidth, t.traceHeight, s.coat),
         target(context, t.traceWidth, t.traceHeight, s.coat),

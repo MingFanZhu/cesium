@@ -6,6 +6,7 @@ import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import anchorVisibility from "../../../Shaders/SceneGIS/VectorTiles/SceneGISVectorAnchorVisibility.js";
 import vertex from "../../../Shaders/SceneGIS/VectorTiles/SceneGISVectorSymbolVS.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import fragment from "../../../Shaders/SceneGIS/VectorTiles/SceneGISVectorSymbolFS.js";
 
 const staticStride = 14;
@@ -66,7 +67,7 @@ function SceneGISVectorSymbolResources(
         defines: ground
           ? ["SCENEGIS_VECTOR_SYMBOL", "SCENEGIS_VECTOR_TERRAIN_ANCHOR"]
           : ["SCENEGIS_VECTOR_SYMBOL"],
-        sources: [fragment],
+        sources: [baseMaterial, fragment],
       }),
       attributeLocations: Object.fromEntries(
         attributes.map(([name], index) => [name, index]),

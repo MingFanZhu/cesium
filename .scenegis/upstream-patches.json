@@ -2,6 +2,64 @@
   "schemaVersion": 1,
   "patches": [
     {
+      "id": "SGP-0080",
+      "title": "Identify proven texture unit limits in shader link errors",
+      "status": "active",
+      "reason": "Associate a known driver texture unit diagnostic with its shader stage, limit and program id by extending only the original link failure message.",
+      "risk": "low",
+      "files": [
+        {
+          "path": "packages/engine/Source/Renderer/ShaderProgram.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "packages/engine/Specs/SceneGIS/Renderer/SceneGISShaderTextureUnitErrorSpec.js",
+        "packages/engine/Specs/Renderer/ShaderProgramSpec.js",
+        "packages/engine/Specs/SceneGIS/Renderer/SceneGISShaderPreparationSpec.js"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0243-texture-unit-link-errors.md",
+      "removalCondition": "Upstream provides equivalent texture unit diagnostics in the native shader link failure message."
+    },
+    {
+      "id": "SGP-0079",
+      "title": "Isolate native clearcoat direct light for deferred specular completion",
+      "status": "active",
+      "reason": "The SceneGIS deferred specular pass reuses native clearcoat environment lighting and weights after a preceding pass has already evaluated direct sources.",
+      "risk": "medium",
+      "files": [
+        {
+          "path": "packages/engine/Source/Shaders/Model/LightingStageFS.glsl",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISSplitLightingSpec.js"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0241-split-lighting-reuse.md",
+      "removalCondition": "Upstream exposes an independent clearcoat environment-lighting entry point with equivalent layering and SSR integration."
+    },
+    {
+      "id": "SGP-0078",
+      "title": "Observe actual draw programs during explicit texture unit capture",
+      "status": "active",
+      "reason": "Capture the final ShaderProgram and native status of Context.draw for on-demand SceneGIS diagnostics. Restore the original instance entry on stop so ordinary draws have no observation cost.",
+      "risk": "medium",
+      "files": [
+        {
+          "path": "packages/engine/Source/Renderer/Context.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISTextureUnitInspectorSpec.js",
+        "packages/engine/Specs/Renderer/ContextSpec.js",
+        "packages/engine/Specs/Renderer/DrawCommandSpec.js"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0238-texture-unit-inspector.md",
+      "removalCondition": "Native Context exposes equivalent opt-in draw observation with final program selection, original exception propagation and no per-draw work when disabled."
+    },
+    {
       "id": "SGP-0077",
       "title": "Skip the upstream deploy workflow on SceneGIS develop",
       "status": "active",

@@ -453,7 +453,7 @@ describe("SceneGIS/Scene/SceneGISDeferredCommandProducers", function () {
     const renderer = scene._sceneGISDeferred;
     const material = pixel(renderer._raw.framebuffer);
     const red = pixel();
-    expect(renderer._point).toBeDefined();
+    expect(renderer._fixedGroups.get("point")).toBeDefined();
     expect(renderer.drawCount).toBe(1);
     // HALF_FLOAT readPixels returns the stored half bits, including unlit color.
     expect(material[0]).toBeGreaterThan(0);
@@ -469,7 +469,7 @@ describe("SceneGIS/Scene/SceneGISDeferredCommandProducers", function () {
     expect(scene.pick(new Cartesian2(16, 16)).id).toBe("dynamic-point");
     cloud.normalShading = false;
     scene.renderForSpecs();
-    expect(renderer._point).toBeUndefined();
+    expect(renderer._fixedGroups.get("point")).toBeUndefined();
     expect(pixel()[0]).toEqualEpsilon(pixel()[2], 1);
     cloud.normalShading = true;
     cloud.style = new Cesium3DTileStyle({
@@ -487,7 +487,7 @@ describe("SceneGIS/Scene/SceneGISDeferredCommandProducers", function () {
     scene.primitives.remove(cloud);
     scene.renderForSpecs();
     expect(cloud.isDestroyed()).toBe(true);
-    expect(renderer._point).toBeUndefined();
+    expect(renderer._fixedGroups.get("point")).toBeUndefined();
     expect(scene.context._gl.getError()).toBe(0);
     pickId.destroy();
   });

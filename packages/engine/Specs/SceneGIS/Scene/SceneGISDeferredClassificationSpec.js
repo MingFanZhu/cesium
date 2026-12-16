@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   BoxGeometry,
   Cartesian2,
@@ -30,6 +31,7 @@ import {
   SceneGISScreenSpaceIndirectLighting,
   SceneGISScreenSpaceReflections,
   SceneGISTemporalAntialiasing,
+  SceneGISTextureUnitInspector,
   ShowGeometryInstanceAttribute,
   Transforms,
 } from "../../../index.js";
@@ -100,7 +102,7 @@ describe("SceneGIS/Scene/SceneGISDeferredClassification", function () {
     const height = full ? texture.height : 1;
     target.update(scene.context, width, height);
     const command = scene.context.createViewportQuadCommand(
-      `uniform sampler2D u_texture; void main(){ out_FragColor=texelFetch(u_texture, ${full ? "ivec2(gl_FragCoord.xy)" : "ivec2(32,32)"}, 0); }`,
+      textureReadbackSource(texture, full ? "gl_FragCoord.xy" : "ivec2(32,32)"),
       {
         framebuffer: target.framebuffer,
         uniformMap: { u_texture: () => texture },
@@ -513,8 +515,23 @@ describe("SceneGIS/Scene/SceneGISDeferredClassification", function () {
       ids.findIndex((v, i) => i % 4 === 3 && v > 0 && mask[i - 3] > 0) - 3;
     expect(outside).toBeGreaterThanOrEqual(0);
     expect(inside).toBeGreaterThanOrEqual(0);
+    const mainBase = renderer._raw.texture;
+    const inverseBase = renderer._inverse._raw.texture;
+    const inverseDepth = renderer._inverse._raw.getDepthStencilTexture();
     scene.debugShowCommands = true;
+    const inspector = new SceneGISTextureUnitInspector({ scene });
+    inspector.start();
     render();
+    const report = inspector.stop();
+    inspector.destroy();
+    const inverse = report.records.find((record) => record.role === "inverse");
+    expect(inverse.pass).toBe(Pass.OPAQUE);
+    expect(inverse.samplers.map((sampler) => sampler.name)).toContain(
+      "u_sceneGISInverseMask",
+    );
+    expect(renderer._raw.texture).toBe(mainBase);
+    expect(renderer._inverse._raw.texture).toBe(inverseBase);
+    expect(renderer._inverse._raw.getDepthStencilTexture()).toBe(inverseDepth);
     const tinted = read(
       renderer._inverse._activeLayer.color.getColorTexture(),
       true,

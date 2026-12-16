@@ -488,6 +488,77 @@ describe("SceneGIS/Scene/SceneGISVectorGround", function () {
     expect(scene.context._gl.getError()).toBe(0);
   });
 
+  it("groups nonadjacent imagery for a transparent map and replays it for picking", async function () {
+    world.baseColor = Color.BLUE;
+    world.terrainProvider = terrain();
+    world.opacity = 0.5;
+    const overlay = add(
+      [polygon()],
+      [
+        {
+          id: "red",
+          type: "fill",
+          paint: {
+            "fill-color": "red",
+            "fill-opacity": 0.5,
+            "fill-antialias": false,
+          },
+        },
+      ],
+    );
+    await ready(overlay);
+    const baseline = sample(0, 0, 12);
+    const requests = jasmine
+      .createSpy("imagery")
+      .and.callFake((image) => Promise.resolve(image));
+    const limit = ContextLimits.maximumTextureImageUnits;
+    const layers = [];
+    for (let i = 0; i < limit - 1; ++i) {
+      const image = document.createElement("canvas");
+      image.width = i === 1 ? 2 : i === 6 ? 1 : 8;
+      image.height = i === 1 ? 3 : i === 6 ? 2 : 8;
+      const painter = image.getContext("2d");
+      painter.fillStyle = "lime";
+      painter.fillRect(0, 0, image.width, image.height);
+      const layer = world.imageryLayers.addImageryProvider({
+        tilingScheme: world.tilingScheme,
+        minimumLevel: 0,
+        maximumLevel: 0,
+        tileWidth: image.width,
+        tileHeight: image.height,
+        hasAlphaChannel: false,
+        errorEvent: new Event(),
+        requestImage: () => requests(image),
+      });
+      layer.alpha = 0;
+      layers.push(layer);
+    }
+    await pollToPromise(() => {
+      scene.renderForSpecs();
+      return world.tilesLoaded;
+    });
+    expect(requests).toHaveBeenCalledTimes(layers.length);
+    const surface = world._surface;
+    expect(surface._imageryLayout.slots).toEqual([1, 6]);
+    const page = surface._imageryPages._pages[0].texture;
+    expect(page.sizeInBytes).toBe(48);
+    const copy = spyOn(surface._imageryPages._copy, "copy").and.callThrough();
+    expect(sample(0, 0, 12).color).toEqual(baseline.color);
+    layers[6].alpha = 1;
+    const colored = sample(0, 0, 12);
+    expect(colored.color).not.toEqual(baseline.color);
+    expect(scene.pick(colored.point)?.id.featureId).toBe("area");
+    expect(copy).not.toHaveBeenCalled();
+    overlay.show = false;
+    expect(sample(0, 0, 12).color).not.toEqual(colored.color);
+    expect(surface._imageryPages).toBeUndefined();
+    expect(page.isDestroyed()).toBeTrue();
+    overlay.show = true;
+    expect(sample(0, 0, 12).color).toEqual(colored.color);
+    expect(scene.pick(colored.point)?.id.featureId).toBe("area");
+    expect(scene.context._gl.getError()).toBe(0);
+  });
+
   it("bounds transparent map resources and submissions and releases mutually exclusive targets", async function () {
     world.terrainProvider = terrain();
     world.opacity = 0;

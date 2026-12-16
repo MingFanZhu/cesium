@@ -38,9 +38,14 @@ uniform float u_heightFogMaximumOpacity;
 uniform float u_heightFogInscatteringScale;
 uniform float u_heightFogDirectionalInscatteringScale;
 uniform float u_heightFogDirectionalInscatteringExponent;
+#if defined(SCENEGIS_FORWARD_RECEIVER) && ((defined(SCENEGIS_PLANAR_SURFACE) && defined(SCENEGIS_ADVANCED_LIGHTING)) || defined(SCENEGIS_GLOBE_SURFACE_LIGHTING))
+#define u_transmittanceTexture u_sceneGISTransmittanceTexture
+#define u_irradianceTexture u_sceneGISIrradianceTexture
+#else
 uniform sampler2D u_transmittanceTexture;
-uniform sampler3D u_scatteringTexture;
 uniform sampler2D u_irradianceTexture;
+#endif
+uniform sampler3D u_scatteringTexture;
 uniform sampler2D u_cloudColorTexture;
 uniform sampler2D u_cloudDistanceTexture;
 uniform vec2 u_cloudDepthOffset;
@@ -228,6 +233,7 @@ void main()
         dot(worldOriginOffset, u_north),
         u_altitude + dot(worldOriginOffset, u_vertical));
     float shadowLength = 0.0;
+    #ifndef SCENEGIS_NO_CLOUDS
     if (u_showClouds && u_sceneGISShowCrepuscularRays) {
         bool unusedShadowSampleValid;
         sceneGISDecodeCloudShadowLength(
@@ -236,6 +242,7 @@ void main()
             unusedShadowSampleValid,
             shadowLength);
     }
+    #endif
     vec3 viewDirection = normalize(vec3(
         dot(worldDirection, u_east),
         dot(worldDirection, u_north),

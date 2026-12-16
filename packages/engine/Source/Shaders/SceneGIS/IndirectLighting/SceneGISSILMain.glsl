@@ -1,4 +1,6 @@
+#ifndef SCENEGIS_SSIL_ONLY
 layout(location = SCENEGIS_SSIL_SOURCE_LOCATION) out vec4 sceneGISSILSourceOutput;
+#endif
 layout(location = SCENEGIS_SSIL_RESPONSE_LOCATION) out vec4 sceneGISSILResponseOutput;
 vec3 sceneGISSILSource = vec3(0.0);
 vec3 sceneGISSILResponse = vec3(0.0);
@@ -45,6 +47,10 @@ void sceneGISSILLocal(czm_modelMaterial material, vec3 direction, vec3 irradianc
 
 void sceneGISSILWrite()
 {
+    #ifdef SCENEGIS_SSIL_ONLY
+    out_FragColor = vec4(sceneGISSILSource, sceneGISSILNormal.x);
+    #else
     sceneGISSILSourceOutput = vec4(sceneGISSILSource, sceneGISSILNormal.x);
+    #endif
     sceneGISSILResponseOutput = vec4(sceneGISSILResponse, sceneGISSILNormal.y);
 }

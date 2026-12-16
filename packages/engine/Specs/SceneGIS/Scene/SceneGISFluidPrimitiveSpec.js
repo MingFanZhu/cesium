@@ -576,8 +576,8 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
     expect(output[(64 * 128 + 64) * 4]).toEqualEpsilon(2.1, 0.000001);
   });
 
-  [false, true].forEach(function (shared) {
-    it(`transmits clear-depth background with ${shared ? "shared SSR" : "standalone"} capture`, function () {
+  ["standalone", "shared SSR", "shared AO"].forEach(function (mode) {
+    it(`transmits clear-depth background with ${mode} capture`, function () {
       setup(true, {
         absorption: Cartesian3.ZERO,
         reflectionColor: Cartesian3.ZERO,
@@ -589,9 +589,12 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
         destination: point(0, -2.5, 0.2),
         orientation: { direction: direction(0, 1, 0), up: direction(0, 0, 1) },
       });
-      const reflections = shared
-        ? new SceneGISScreenSpaceReflections({ scene, enabled: true })
-        : undefined;
+      const reflections =
+        mode === "shared SSR"
+          ? new SceneGISScreenSpaceReflections({ scene, enabled: true })
+          : undefined;
+      const ao = scene.postProcessStages.ambientOcclusion;
+      ao.enabled = mode === "shared AO";
       render();
       const water = scene.frameState._sceneGISWater;
       const index = (64 * 128 + 64) * 4;
@@ -600,20 +603,33 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       const wet = pixel(point(0, 0, 0.2));
       expect(wet[0]).toBeGreaterThan(100);
       expect(wet[0]).toBeGreaterThan(wet[1] + 40);
-      if (shared) {
+      if (reflections) {
         expect(reflections._state.main).toBeDefined();
       }
-      const capture = scene._sceneGISDeferred._waterColor.getColorTexture();
-      const copy = spyOn(
-        scene._sceneGISDeferred._copyWater,
-        "execute",
-      ).and.callThrough();
-      render();
-      expect(copy.calls.count()).toBe(1);
-      expect(scene._sceneGISDeferred._waterColor.getColorTexture()).toBe(
-        capture,
-      );
+      if (ao.enabled) {
+        expect(ao._sceneGISAmbientOcclusion.mainPass).toBeTrue();
+        expect(ao._sceneGISAmbientOcclusion.ready).toBeTrue();
+      }
+      const deferred = scene._sceneGISDeferred;
+      const capture = deferred._waterColor.getColorTexture();
+      expect(water.borrowed).toBeTrue();
+      expect(water.colorTexture).toBe(capture);
+      expect(water.depthTexture).toBe(deferred._linearDepth);
+      const copy = spyOn(deferred._copyWater, "execute").and.callThrough();
+      const mipmap = spyOn(capture, "generateMipmap").and.callThrough();
+      render(1);
+      expect(copy).toHaveBeenCalledTimes(1);
+      expect(mipmap).toHaveBeenCalledTimes(1);
+      expect(water.colorTexture).toBe(capture);
+
+      render(2);
+      expect(copy).toHaveBeenCalledTimes(2);
+      expect(mipmap).toHaveBeenCalledTimes(2);
+      expect(water.colorTexture).toBe(capture);
       expect(scene.context._gl.getError()).toBe(0);
+
+      scene.primitives.remove(fluid);
+      expect(capture.isDestroyed()).toBeFalse();
       scene.destroyForSpecs();
       scene = undefined;
       expect(capture.isDestroyed()).toBeTrue();

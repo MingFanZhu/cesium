@@ -1,8 +1,4 @@
 uniform sampler2D colorTexture;
-uniform sampler2D u_diffuse;
-uniform sampler2D u_normal;
-uniform sampler2D u_specular;
-uniform sampler2D u_emission;
 uniform sampler2D u_depth;
 uniform float u_view;
 uniform bool u_ready;
@@ -13,10 +9,12 @@ void main()
         out_FragColor = texture(colorTexture, v_textureCoordinates);
         return;
     }
-    vec4 diffuse = texture(u_diffuse, v_textureCoordinates);
-    vec4 normal = texture(u_normal, v_textureCoordinates);
-    vec4 specular = texture(u_specular, v_textureCoordinates);
-    vec4 emission = texture(u_emission, v_textureCoordinates);
+    ivec2 size = textureSize(u_sceneGISDeferredBaseMaterial, 0).xy;
+    ivec2 pixel = clamp(ivec2(v_textureCoordinates * vec2(size)), ivec2(0), size - 1);
+    vec4 diffuse = sceneGISReadDeferredDiffuse(pixel);
+    vec4 normal = sceneGISReadDeferredNormal(pixel);
+    vec4 specular = sceneGISReadDeferredSpecular(pixel);
+    vec4 emission = sceneGISReadDeferredEmission(pixel);
     float depth = texture(u_depth, v_textureCoordinates).r;
     vec3 value = vec3(0.0);
     if (u_view == 1.0) { value = czm_linearToSrgb(max(diffuse.rgb, vec3(0.0))); }

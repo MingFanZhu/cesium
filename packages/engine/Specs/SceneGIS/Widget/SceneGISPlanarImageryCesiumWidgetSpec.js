@@ -3,12 +3,14 @@ import {
   Cartesian3,
   CesiumWidget,
   Color,
+  ContextLimits,
   Credit,
   Event,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarImageryLayer,
   SceneGISPlanarWorld,
+  SceneGISTextureUnitInspector,
 } from "../../../index.js";
 import Pass from "../../../Source/Renderer/Pass.js";
 import getWebGLStub from "../../../../../Specs/getWebGLStub.js";
@@ -414,7 +416,7 @@ describe("SceneGIS/Widget/SceneGISPlanarImageryCesiumWidget", function () {
     expect(Array.from(runtime.entries.keys())).toEqual(["0/0/0"]);
   });
 
-  it("links the maximum layer variant and rejects one more before mutation", async function () {
+  it("includes an extra layer in order and preserves the last valid commands on fixed capacity failure", async function () {
     const world = createWorld();
     const requestImage = jasmine
       .createSpy("requestImage")
@@ -439,17 +441,67 @@ describe("SceneGIS/Widget/SceneGISPlanarImageryCesiumWidget", function () {
     expect(requestImage).toHaveBeenCalledTimes(maximum);
     expect(world._surface._renderCommands[0].shaderProgram).toBeDefined();
 
-    const commands = world._surface._renderCommands.slice();
-    const shaders = world._surface._debug.createdShaders;
-    const createdTiles = world._surface._quadtree._debug.createdTiles;
-    world.imageryLayers.addImageryProvider(createProvider(world, requestImage));
-    expect(function () {
-      widget.render();
-    }).toThrowDeveloperError();
-    expect(requestImage).toHaveBeenCalledTimes(maximum);
-    expect(world._surface._quadtree._debug.createdTiles).toBe(createdTiles);
-    expect(world._surface._renderCommands).toEqual(commands);
-    expect(world._surface._debug.createdShaders).toBe(shaders);
+    const surface = world._surface;
+    expect(surface._imageryPages).toBeUndefined();
+    const requestBlue = jasmine
+      .createSpy("requestBlue")
+      .and.resolveTo(createImage("blue"));
+    const last = world.imageryLayers.addImageryProvider(
+      createProvider(world, requestBlue),
+    );
+    last.alpha = 0;
+    widget.render();
+    await settleImage();
+    expect(widget.scene).toRenderAndCall(expectSolid([255, 0, 0, 255]));
+    expect(requestBlue).toHaveBeenCalledTimes(1);
+    const page = surface._imageryPages._pages[0].texture;
+    const copy = spyOn(surface._imageryPages._copy, "copy").and.callThrough();
+    const program = surface._renderCommands[0].shaderProgram;
+    const inspector = new SceneGISTextureUnitInspector({ scene: widget.scene });
+    try {
+      last.alpha = 1;
+      inspector.start();
+      expect(widget.scene).toRenderAndCall(expectSolid([0, 0, 255, 255]));
+      const record = inspector
+        .stop()
+        .records.find(({ samplers }) =>
+          samplers.some(({ name }) => name === "u_sceneGISImageryPage"),
+        );
+      expect(record.usage.bindings).toBe(maximum);
+      expect(surface._renderCommands[0].shaderProgram).toBe(program);
+      expect(surface._imageryPages._pages[0].texture).toBe(page);
+      expect(copy).not.toHaveBeenCalled();
+      if (widget.scene.pickPositionSupported && !window.webglStub) {
+        const replay = surface._debug.depthSubmittedCommands;
+        widget.scene.pickTranslucentDepth = true;
+        expect(widget.scene.pickPosition(new Cartesian2(8, 8))).toBeDefined();
+        widget.scene.pickTranslucentDepth = false;
+        expect(surface._debug.depthSubmittedCommands).toBeGreaterThan(replay);
+        expect(copy).not.toHaveBeenCalled();
+      }
+      const commands = surface._renderCommands.slice();
+      const shaders = surface._debug.createdShaders;
+      const createdTiles = surface._quadtree._debug.createdTiles;
+      const limit = ContextLimits._maximumTextureImageUnits;
+      try {
+        ContextLimits._maximumTextureImageUnits = 0;
+        expect(() => widget.render()).toThrowDeveloperError();
+      } finally {
+        ContextLimits._maximumTextureImageUnits = limit;
+      }
+      expect(requestImage).toHaveBeenCalledTimes(maximum);
+      expect(surface._quadtree._debug.createdTiles).toBe(createdTiles);
+      expect(surface._renderCommands).toEqual(commands);
+      expect(surface._debug.createdShaders).toBe(shaders);
+      expect(page.isDestroyed()).toBeFalse();
+      last.show = false;
+      expect(page.isDestroyed()).toBeTrue();
+      expect(widget.scene).toRenderAndCall(expectSolid([255, 0, 0, 255]));
+      expect(surface._imageryPages).toBeUndefined();
+      expect(gl.getError()).toBe(0);
+    } finally {
+      inspector.destroy();
+    }
   });
 
   it("keeps settled hidden imagery stable across filter mutations", async function () {

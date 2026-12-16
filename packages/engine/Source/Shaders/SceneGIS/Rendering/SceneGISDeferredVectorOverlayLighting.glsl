@@ -3,11 +3,11 @@ uniform sampler2D u_sceneGISClassification;
 void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    float group = texelFetch(u_sceneGISDeferredSpecular, pixel, 0).a;
+    float group = sceneGISReadDeferredSpecular(pixel).a;
     if ((group != -3.0 && group != -5.0) || texelFetch(u_sceneGISClassification, pixel, 0).a <= 0.0) discard;
     vec3 albedo = texelFetch(u_sceneGISVectorAlbedo, pixel, 0).rgb;
-    vec3 normalEC = normalize(texelFetch(u_sceneGISDeferredEmission, pixel, 0).xyz);
-    vec3 shadingNormalEC = texelFetch(u_sceneGISDeferredNormal, pixel, 0).xyz;
+    vec3 normalEC = normalize(sceneGISReadDeferredEmission(pixel).xyz);
+    vec3 shadingNormalEC = sceneGISReadDeferredNormal(pixel).xyz;
     if (dot(normalEC, shadingNormalEC) < 0.0) normalEC = -normalEC;
     float depth = texelFetch(u_linearDepth, pixel, 0).r;
     vec3 positionEC = sceneGISAOPosition(gl_FragCoord.xy, depth);

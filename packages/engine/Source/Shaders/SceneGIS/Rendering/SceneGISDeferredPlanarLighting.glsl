@@ -4,18 +4,18 @@
 void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    vec4 parameters = texelFetch(u_sceneGISDeferredSpecular, pixel, 0);
+    vec4 parameters = sceneGISReadDeferredSpecular(pixel);
     if (parameters.a != u_sceneGISDeferredGroup) {
         discard;
     }
-    vec4 albedo = texelFetch(u_sceneGISDeferredDiffuse, pixel, 0);
-    vec3 normalEC = normalize(texelFetch(u_sceneGISDeferredNormal, pixel, 0).xyz);
+    vec4 albedo = sceneGISReadDeferredDiffuse(pixel);
+    vec3 normalEC = normalize(sceneGISReadDeferredNormal(pixel).xyz);
     float depth = texelFetch(u_linearDepth, pixel, 0).r;
     vec3 positionEC = sceneGISAOPosition(gl_FragCoord.xy, depth);
     vec3 color = albedo.rgb;
     if (parameters.x < 3.5) {
         #ifdef SCENEGIS_SURFACE_WEATHER
-        vec3 geometryNormalEC = normalize(texelFetch(u_sceneGISDeferredEmission, pixel, 0).xyz);
+        vec3 geometryNormalEC = normalize(sceneGISReadDeferredEmission(pixel).xyz);
         if (dot(geometryNormalEC, sceneGISWeatherUp(positionEC)) < 0.0) {
             geometryNormalEC = -geometryNormalEC;
         }

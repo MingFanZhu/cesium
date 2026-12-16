@@ -4,7 +4,6 @@ import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Cartesian4 from "../../../Core/Cartesian4.js";
 import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import ContextLimits from "../../../Renderer/ContextLimits.js";
 import defined from "../../../Core/defined.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
@@ -19,6 +18,8 @@ import BlendingState from "../../../Scene/BlendingState.js";
 import Texture from "../../../Renderer/Texture.js";
 import VertexArray from "../../../Renderer/VertexArray.js";
 import SceneGISPlanarImagery from "./_SceneGISPlanarImagery.js";
+import PlanarImageryLayout from "./_SceneGISPlanarImageryLayout.js";
+import PlanarImageryPages from "./_SceneGISPlanarImageryPages.js";
 import SceneGISPlanarEnvironmentLighting from "./_SceneGISPlanarEnvironmentLighting.js";
 import SceneGISPlanarQuadtree from "./_SceneGISPlanarQuadtree.js";
 import SceneGISPlanarSurfaceShader from "./_SceneGISPlanarSurfaceShader.js";
@@ -61,6 +62,9 @@ function SceneGISPlanarSurface(tilingScheme, imageryLayers) {
       (type === "changed" && property === "show" && !layer.show)
     ) {
       this._renderCommands.length = 0;
+      releaseImageryPages(this);
+      this._imageryLayout = undefined;
+      releaseStaleGroupedShaders(this);
       this._imagery.releaseLayer(layer);
     }
   };
@@ -69,6 +73,9 @@ function SceneGISPlanarSurface(tilingScheme, imageryLayers) {
   this._shaderProgram = undefined;
   this._shaderPrograms = new Map();
   this._materialShaderSources = new Map();
+  this._groupedShaderLayouts = undefined;
+  this._imageryLayout = undefined;
+  this._imageryPages = undefined;
   this._publishedMaterial = undefined;
   this._publishedMaterialSource = undefined;
   this._transparentTexture = undefined;
@@ -117,6 +124,9 @@ SceneGISPlanarSurface.prototype.setTerrainProvider = function (
 ) {
   this._renderCommands.length = 0;
   this.invalidateTerrainQuerySnapshot();
+  releaseImageryPages(this);
+  this._imageryLayout = undefined;
+  releaseStaleGroupedShaders(this);
   if (!defined(this._terrain)) {
     this._terrain = new SceneGISPlanarTerrain(
       (callback) => this._quadtree.forEachTile(callback),
@@ -240,6 +250,17 @@ function createResources(surface, context, layerCount) {
   }
 }
 
+function cacheShader(surface, key, shader, materialSource, imageryLayout) {
+  surface._shaderPrograms.set(key, shader);
+  if (defined(materialSource)) {
+    surface._materialShaderSources.set(key, materialSource);
+  }
+  if (imageryLayout) {
+    (surface._groupedShaderLayouts ??= new Map()).set(key, imageryLayout.key);
+  }
+  ++surface._debug.createdShaders;
+}
+
 function getShaderProgram(
   surface,
   context,
@@ -248,6 +269,7 @@ function getShaderProgram(
   normalMode,
   materialSource,
   advancedLighting,
+  imageryLayout,
 ) {
   const translucent = surface._opacity < 1.0;
   const key = getShaderKey(
@@ -258,6 +280,7 @@ function getShaderProgram(
     advancedLighting,
     translucent,
     surface._clippingEnabled,
+    imageryLayout,
   );
   let shader = surface._shaderPrograms.get(key);
   if (!shader) {
@@ -270,12 +293,9 @@ function getShaderProgram(
       advancedLighting,
       translucent,
       surface._clippingEnabled,
+      imageryLayout,
     );
-    surface._shaderPrograms.set(key, shader);
-    if (defined(materialSource)) {
-      surface._materialShaderSources.set(key, materialSource);
-    }
-    ++surface._debug.createdShaders;
+    cacheShader(surface, key, shader, materialSource, imageryLayout);
   }
   surface._shaderProgram = shader;
   return shader;
@@ -289,11 +309,13 @@ function getShaderKey(
   advancedLighting,
   translucent = false,
   clipping = false,
+  imageryLayout,
 ) {
+  const imageryKey = imageryLayout ? `/imagery/${imageryLayout.key}` : "";
   const materialKey = defined(materialSource)
     ? `/material/${materialSource}`
     : "";
-  return `${layerCount}/${enableLighting ? 1 : 0}/${normalMode}/${advancedLighting ? 1 : 0}${translucent ? "/translucent" : ""}${clipping ? "/clipping" : ""}${materialKey}`;
+  return `${layerCount}/${enableLighting ? 1 : 0}/${normalMode}/${advancedLighting ? 1 : 0}${translucent ? "/translucent" : ""}${clipping ? "/clipping" : ""}${imageryKey}${materialKey}`;
 }
 
 function createShaderProgram(
@@ -305,6 +327,7 @@ function createShaderProgram(
   advancedLighting,
   translucent,
   clipping = false,
+  imageryLayout,
 ) {
   return ShaderProgram.fromCache({
     context,
@@ -329,6 +352,7 @@ function createShaderProgram(
           advancedLighting,
           translucent,
           clipping,
+          imageryLayout,
         ),
       ],
     }),
@@ -346,6 +370,7 @@ function preflightMaterialShaders(
   advancedLighting,
   translucent,
   clipping = false,
+  imageryLayout,
 ) {
   if (!defined(materialSource)) {
     return;
@@ -361,6 +386,7 @@ function preflightMaterialShaders(
         advancedLighting,
         translucent,
         clipping,
+        imageryLayout,
       );
       if (surface._shaderPrograms.has(key)) {
         continue;
@@ -374,6 +400,7 @@ function preflightMaterialShaders(
         advancedLighting,
         translucent,
         clipping,
+        imageryLayout,
       );
       candidates.push({ key, shader });
       shader._bind();
@@ -385,9 +412,13 @@ function preflightMaterialShaders(
     throw error;
   }
   for (const candidate of candidates) {
-    surface._shaderPrograms.set(candidate.key, candidate.shader);
-    surface._materialShaderSources.set(candidate.key, materialSource);
-    ++surface._debug.createdShaders;
+    cacheShader(
+      surface,
+      candidate.key,
+      candidate.shader,
+      materialSource,
+      imageryLayout,
+    );
   }
 }
 
@@ -398,6 +429,7 @@ function createUniformMap(
   enableLighting,
   material,
   advancedLighting,
+  imageryLayout,
 ) {
   const uniformMap = {
     u_surfaceOpacity: function () {
@@ -450,10 +482,19 @@ function createUniformMap(
       return tile._imageryApplyGamma;
     };
   }
+  if (imageryLayout) {
+    uniformMap.u_sceneGISImageryPage = () => tile._imageryPage.texture;
+    uniformMap.u_sceneGISImageryPageSize = () => tile._imageryPage.size;
+  }
   for (let i = 0; i < layerCount; ++i) {
-    uniformMap[`u_texture${i}`] = function () {
-      return tile._imagerySlots[i].texture;
-    };
+    if ((imageryLayout?.arrayLayers[i] ?? -1) >= 0) {
+      uniformMap[`u_sceneGISImagerySize${i}`] = () =>
+        tile._imagerySlots[i].texture.dimensions;
+    } else {
+      uniformMap[`u_texture${i}`] = function () {
+        return tile._imagerySlots[i].texture;
+      };
+    }
     uniformMap[`u_translationScale${i}`] = function () {
       return tile._imagerySlots[i].translationScale;
     };
@@ -493,6 +534,7 @@ function getCommand(
   enableLighting,
   material,
   advancedLighting,
+  imageryLayout,
   commandState = tile,
 ) {
   const terrainContent = tile.terrainEntry?.activeContent;
@@ -512,6 +554,7 @@ function getCommand(
     normalMode,
     materialSource,
     advancedLighting,
+    imageryLayout,
   );
   if (!defined(commandState.command)) {
     commandState.command = new DrawCommand({
@@ -528,6 +571,7 @@ function getCommand(
         enableLighting,
         material,
         advancedLighting,
+        imageryLayout,
       ),
       renderState: surface._renderState,
       pass: Pass.GLOBE,
@@ -562,6 +606,7 @@ function getCommand(
       enableLighting,
       material,
       advancedLighting,
+      imageryLayout,
     );
     commandState._imageryCommandLayerCount = layerCount;
     commandState._lightingCommandEnabled = enableLighting;
@@ -616,14 +661,63 @@ function releaseStaleMaterialShaders(surface, materialSource) {
       shader.destroy();
       ++surface._debug.destroyedShaders;
     }
+    const grouped = surface._groupedShaderLayouts?.delete(key);
     surface._quadtree.forEachTile((tile) => {
       if (tile.command?.shaderProgram === shader) {
-        tile._materialCommandSource = undefined;
+        if (grouped) {
+          tile.command = undefined;
+        } else {
+          tile._materialCommandSource = undefined;
+        }
       }
     });
     surface._shaderPrograms.delete(key);
     surface._materialShaderSources.delete(key);
   }
+}
+
+function releaseStaleGroupedShaders(surface, imageryLayout) {
+  const layouts = surface._groupedShaderLayouts;
+  if (!layouts) {
+    return;
+  }
+  let retired;
+  for (const [key, layoutKey] of layouts) {
+    if (layoutKey === imageryLayout?.key) {
+      continue;
+    }
+    const shader = surface._shaderPrograms.get(key);
+    shader.destroy();
+    ++surface._debug.destroyedShaders;
+    (retired ??= new Set()).add(shader);
+    surface._shaderPrograms.delete(key);
+    surface._materialShaderSources.delete(key);
+    layouts.delete(key);
+  }
+  if (retired) {
+    surface._quadtree.forEachTile((tile) => {
+      if (retired.has(tile.command?.shaderProgram)) {
+        tile.command = undefined;
+      }
+    });
+    if (retired.has(surface._shaderProgram)) {
+      surface._shaderProgram = undefined;
+    }
+  }
+  if (layouts.size === 0) {
+    surface._groupedShaderLayouts = undefined;
+  }
+}
+
+function releaseImageryPages(surface) {
+  surface._imageryPages?.destroy();
+  surface._imageryPages = undefined;
+}
+
+function publishMaterial(surface, material) {
+  surface._publishedMaterial = material;
+  surface._publishedMaterialSource = material?.shaderSource;
+  releaseStaleMaterialShaders(surface, surface._publishedMaterialSource);
 }
 
 function getShownLayers(surface) {
@@ -637,15 +731,6 @@ function getShownLayers(surface) {
     }
   }
   return result;
-}
-
-function getShownLayerCount(surface) {
-  let count = 0;
-  const collection = surface._imageryLayers;
-  for (let i = 0; i < collection.length; ++i) {
-    count += collection.get(i).show ? 1 : 0;
-  }
-  return count;
 }
 
 function updateTileSlots(surface, tile, layers) {
@@ -805,53 +890,43 @@ SceneGISPlanarSurface.prototype.render = function (
   const materialSamplerCount = defined(material)
     ? countMaterialSamplers(material.shaderSource)
     : 0;
-  const shownLayerCount = getShownLayerCount(this);
+  const shownLayers = getShownLayers(this);
   const environmentLighting = frameState._sceneGISPlanarLighting;
   const advancedLighting = environmentLighting?.active === true;
-  const lightingSamplerCount = advancedLighting ? 3 : 0;
-  const receivesLighting = advancedLighting || enableLighting;
-  const localLightSamplerCount =
-    opacity < 1.0 && receivesLighting
-      ? (frameState._sceneGISLocalLightTextureCount ?? 0)
-      : 0;
-  const aoSamplerCount =
-    frameState._sceneGISAmbientOcclusion && receivesLighting ? 1 : 0;
-  const shadowSamplerCount =
-    frameState.shadowState?.lightShadowsEnabled &&
-    ShadowMode.receiveShadows(shadows)
-      ? 1
-      : 0;
   const clippingEnabled = SceneGISPlanarClipping.isEnabled(
     clippingPlanes,
     clippingPolygons,
   );
-  const samplerCount =
-    shownLayerCount +
-    materialSamplerCount +
-    lightingSamplerCount +
-    localLightSamplerCount +
-    aoSamplerCount +
-    shadowSamplerCount +
-    Number(clippingEnabled);
-  if (samplerCount > ContextLimits.maximumTextureImageUnits) {
-    throw new DeveloperError(
-      `Planar surface requires ${samplerCount} fragment texture units (imagery=${shownLayerCount}, Material=${materialSamplerCount}, environment=${lightingSamplerCount}, localLights=${localLightSamplerCount}, AO=${aoSamplerCount}, shadows=${shadowSamplerCount}, clipping=${Number(clippingEnabled)}). maximumTextureImageUnits=${ContextLimits.maximumTextureImageUnits}.`,
-    );
-  }
+  const capacity = PlanarImageryLayout.getImageryCapacity(
+    this,
+    frameState,
+    shownLayers.length,
+    materialSamplerCount,
+    enableLighting,
+    opacity,
+    clippingEnabled,
+    shadows,
+  );
+  const imageryLayout = PlanarImageryLayout.selectPages(
+    frameState.context,
+    shownLayers,
+    capacity,
+    this._imageryLayout,
+  );
   if (defined(material)) {
     material.update(frameState.context);
     preflightMaterialShaders(
       this,
       frameState.context,
-      shownLayerCount,
+      shownLayers.length,
       enableLighting,
       material.shaderSource,
       advancedLighting,
       opacity < 1.0,
       clippingEnabled,
+      imageryLayout,
     );
   }
-  const shownLayers = getShownLayers(this);
   if (clippingEnabled || this._clipping) {
     this._clipping ??= new SceneGISPlanarClipping(
       this._quadtree._tilingScheme.coordinateSystem.extent,
@@ -881,6 +956,10 @@ SceneGISPlanarSurface.prototype.render = function (
     maximumScreenSpaceError,
   );
   if (desiredTiles.length === 0 && observerViews.length === 0) {
+    releaseImageryPages(this);
+    this._imageryLayout = imageryLayout;
+    releaseStaleGroupedShaders(this, imageryLayout);
+    publishMaterial(this, material);
     this._tilesLoaded = true;
     return;
   }
@@ -957,6 +1036,25 @@ SceneGISPlanarSurface.prototype.render = function (
       );
     }
   }
+  if (imageryLayout && tiles.length !== 0) {
+    try {
+      for (const tile of tiles) {
+        updateTileSlots(this, tile, shownLayers);
+      }
+      this._imageryPages ??= new PlanarImageryPages(frameState.context);
+      this._imageryPages.update(tiles, imageryLayout.slots);
+    } catch (error) {
+      // No commands have been published. A failed batch can contain partial writes.
+      releaseImageryPages(this);
+      this._imageryLayout = undefined;
+      releaseStaleGroupedShaders(this);
+      throw error;
+    }
+  } else {
+    releaseImageryPages(this);
+  }
+  this._imageryLayout = imageryLayout;
+  releaseStaleGroupedShaders(this, imageryLayout);
   for (const tile of tiles) {
     const terrainData = tile.terrainEntry?.activeContent?.terrainData;
     if (defined(terrainData?.credits)) {
@@ -964,7 +1062,9 @@ SceneGISPlanarSurface.prototype.render = function (
         frameState.creditDisplay.addCreditToNextFrame(credit);
       }
     }
-    updateTileSlots(this, tile, shownLayers);
+    if (!imageryLayout) {
+      updateTileSlots(this, tile, shownLayers);
+    }
     const command = getCommand(
       this,
       tile,
@@ -972,6 +1072,7 @@ SceneGISPlanarSurface.prototype.render = function (
       enableLighting,
       material,
       advancedLighting,
+      imageryLayout,
     );
     frameState.commandList.push(command);
     this._renderCommands.push(command);
@@ -996,9 +1097,7 @@ SceneGISPlanarSurface.prototype.render = function (
     }
     this._terrainQuerySnapshotCount = count;
   }
-  this._publishedMaterial = material;
-  this._publishedMaterialSource = material?.shaderSource;
-  releaseStaleMaterialShaders(this, this._publishedMaterialSource);
+  publishMaterial(this, material);
 };
 
 /** Emits observer-only commands borrowing current terrain geometry. @private */
@@ -1023,6 +1122,7 @@ SceneGISPlanarSurface.prototype.appendObserverCommands = function (
       false,
       this._publishedMaterial,
       false,
+      undefined,
       cache,
     );
     command.count =
@@ -1044,6 +1144,7 @@ SceneGISPlanarSurface.prototype.destroy = function () {
     return;
   }
   this._imageryLayers._changeListener = undefined;
+  releaseImageryPages(this);
   this._clipping?.destroy();
   this._clipping = undefined;
   this._terrain?.destroy();
@@ -1072,6 +1173,8 @@ SceneGISPlanarSurface.prototype.destroy = function () {
   this._shaderProgram = undefined;
   this._shaderPrograms.clear();
   this._materialShaderSources.clear();
+  this._groupedShaderLayouts = undefined;
+  this._imageryLayout = undefined;
   this._publishedMaterial = undefined;
   this._publishedMaterialSource = undefined;
   this._transparentTexture = undefined;

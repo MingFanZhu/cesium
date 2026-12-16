@@ -24,11 +24,22 @@ function _SceneGISGlobeMaterial(
   frameState,
 ) {
   // Opaque deferred lighting uses separate samplers; native translucent faces do not.
-  const lightingTextures =
-    frameState?.passes.render && frameState.globeTranslucencyState.translucent
-      ? (frameState._sceneGISLocalLightTextureCount ?? 0) +
-        (frameState._sceneGISGlobeLighting?.active === true ? 3 : 0)
-      : 0;
+  let lightingTextures = 0;
+  if (
+    frameState?.passes.render &&
+    frameState.globeTranslucencyState.translucent
+  ) {
+    lightingTextures = frameState._sceneGISLocalLightTextureCount ?? 0;
+    const lighting = frameState._sceneGISGlobeLighting;
+    if (lighting?.active === true) {
+      const aerialTextures =
+        lighting.getTranslucentSurfaceAerialTextureCount?.() ?? 0;
+      // The native budget reserves one shadow sampler even for translucent
+      // faces, which never receive native shadows.
+      const shadowReserve = frameState.shadowState?.shadowsEnabled ? 1 : 0;
+      lightingTextures += 3 + Math.max(0, aerialTextures - shadowReserve);
+    }
+  }
   // VectorCommon uses eight samplers, including placeholders for absent primitive types.
   const available =
     maximumTextures -

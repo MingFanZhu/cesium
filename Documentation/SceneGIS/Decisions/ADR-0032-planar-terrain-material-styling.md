@@ -4,6 +4,8 @@
 
 - Status：`approved`
 - Date：`2026-08-12`
+- 2026-12-15 修订见 [ADR-0252](ADR-0252-planar-imagery-pages.md)。容量预检按影像布局实际占用的
+  采样器数计入预算。保留原 Material 声明计数、预检时点和失败时的命令重放。
 - Decision owners：Architecture Agent
 - Related plan：`AgentDocs/planar-surface-styling/plans/2026-08-12-phase-s3-planar-terrain-styling.md`
 - Related patch：无；upstream-owned files=`0`、SGP=None

@@ -60,6 +60,8 @@ const SceneGISScreenSpaceIndirectLighting = {
     effect._ready = false;
     if (effect._state) {
       effect._state.mainActive = false;
+      effect._state.sourceDepth = undefined;
+      effect._state.shared = undefined;
     }
     if (effect.enabled) {
       effect._validate();
@@ -89,26 +91,12 @@ const SceneGISScreenSpaceIndirectLighting = {
       return;
     }
     const s = allocate(effect, scene);
-    const context = scene.context;
-    if (!s.raw) {
-      s.raw = new FramebufferManager({
-        pixelDatatype: PixelDatatype.HALF_FLOAT,
-      });
+    if (!s.depth) {
       s.depth = new FramebufferManager({
         pixelFormat: PixelFormat.RED,
         pixelDatatype: PixelDatatype.FLOAT,
       });
-      s.clear = new ClearCommand({
-        color: Color.TRANSPARENT,
-      });
       s.clearColor = new ClearCommand({ color: Color.TRANSPARENT });
-    }
-    for (const target of [s.raw, s.depth]) {
-      target.update(
-        context,
-        context.drawingBufferWidth,
-        context.drawingBufferHeight,
-      );
     }
     s.mainActive = LightingMrt.begin(scene, s, passState, selected);
   },
@@ -151,6 +139,7 @@ const SceneGISScreenSpaceIndirectLighting = {
     }
     s.reconstructCommand.execute(context);
     effect._ready = true;
+    return s.result.getColorTexture();
   },
 
   resolve(scene, passState, frustum) {
@@ -160,19 +149,21 @@ const SceneGISScreenSpaceIndirectLighting = {
     }
     const original = passState.framebuffer;
     try {
-      LightingMrt.resolve(scene, s, passState);
+      LightingMrt.resolve(scene, s);
       scene.context.uniformState.updateFrustum(scene.camera.frustum);
-      SceneGISScreenSpaceIndirectLighting.render(
+      const ssil = SceneGISScreenSpaceIndirectLighting.render(
         scene,
         s,
         s.depth.getColorTexture(),
       );
+      LightingMrt.setIndirect(s, ssil);
       passState.framebuffer = original;
-      LightingMrt.composite(scene, s, passState);
+      scene._sceneGISDeferred._composeLighting(s.main, passState);
       if (s.main.needsRadiance) {
         LightingMrt.radiance(scene, s);
       }
     } finally {
+      LightingMrt.endComposition(s);
       s.mainActive = false;
       passState.framebuffer = original;
       scene.context.uniformState.updateFrustum(frustum);
@@ -185,11 +176,13 @@ const SceneGISScreenSpaceIndirectLighting = {
     if (!s) {
       return;
     }
-    if (s.shared && s.shared !== s) {
-      LightingMrt.destroy(s.shared);
-    }
     LightingMrt.destroy(s);
-    for (const name of ["raw", "depth", "estimate", "result"]) {
+    if (s.depth) {
+      effect._scene._sceneGISDeferred?._detachLinearDepth(
+        s.depth.getColorTexture(),
+      );
+    }
+    for (const name of ["depth", "estimate", "result"]) {
       s[name]?.destroy();
     }
     for (const name of ["estimateCommand", "reconstructCommand"]) {

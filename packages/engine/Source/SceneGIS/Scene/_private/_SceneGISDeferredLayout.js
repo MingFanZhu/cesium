@@ -7,12 +7,20 @@ import Pass from "../../../Renderer/Pass.js";
 import BillboardCollection from "../../../Scene/BillboardCollection.js";
 import Vector3DTilePrimitive from "../../../Scene/Vector3DTilePrimitive.js";
 import SceneMode from "../../../Scene/SceneMode.js";
+import LightingPassLayout from "./_SceneGISLightingPassLayout.js";
+import GeometryLayout from "./_SceneGISDeferredGeometryLayout.js";
+import MaterialExtensions from "./_SceneGISDeferredMaterialExtensions.js";
+import shaderInfo from "./_SceneGISDeferredShaderInfo.js";
 
 const opaquePasses = [
   Pass.GLOBE,
   Pass.CESIUM_3D_TILE,
   Pass.OPAQUE,
   Pass.SCENEGIS_VECTOR,
+];
+const classificationPasses = [
+  Pass.TERRAIN_CLASSIFICATION,
+  Pass.CESIUM_3D_TILE_CLASSIFICATION,
 ];
 // These native stages modify lit color without an MRT response contract yet.
 const postLightingBranches = ["HAS_ATMOSPHERE"];
@@ -69,6 +77,13 @@ function isGlobeDepth(command) {
   );
 }
 
+function geometryCapacity() {
+  return Math.min(
+    ContextLimits.maximumDrawBuffers,
+    ContextLimits.maximumColorAttachments,
+  );
+}
+
 function validateScene(scene) {
   const context = scene.context;
   if (
@@ -76,8 +91,7 @@ function validateScene(scene) {
     !context.colorBufferHalfFloat ||
     !context.colorBufferFloat ||
     !context.depthTexture ||
-    ContextLimits.maximumDrawBuffers < 4 ||
-    ContextLimits.maximumColorAttachments < 4
+    geometryCapacity() < GeometryLayout.baseCount
   ) {
     throw new RuntimeError(
       "Deferred material layout requires WebGL2, four floating-point targets and depth textures.",
@@ -95,14 +109,7 @@ function validateScene(scene) {
   }
 }
 
-function validate(
-  scene,
-  range,
-  passState,
-  isDeferredModel,
-  isDeferredGlobe,
-  facts,
-) {
+function validate(scene, renderer, range, passState, facts) {
   if (passState.viewport.x !== 0 || passState.viewport.y !== 0) {
     throw new DeveloperError(
       "Deferred material layout requires a full viewport.",
@@ -111,9 +118,7 @@ function validate(
   let hasClassification =
     (scene._environmentState.useInvertClassification &&
       range.indices[Pass.CESIUM_3D_TILE] > 0) ||
-    [Pass.TERRAIN_CLASSIFICATION, Pass.CESIUM_3D_TILE_CLASSIFICATION].some(
-      (pass) => range.indices[pass] > 0,
-    );
+    classificationPasses.some((pass) => range.indices[pass] > 0);
   let hasFeatureStyle = false;
   let hasOcean = false;
   let hasOceanFabric = false;
@@ -123,17 +128,22 @@ function validate(
       if (!eligible(command)) {
         continue;
       }
-      const deferredGlobe = isDeferredGlobe(command);
+      const renderState = command.renderState;
+      const globePass = command.pass === Pass.GLOBE;
+      let info;
       if (
-        !command.renderState?.depthTest.enabled ||
-        !command.renderState.depthMask ||
-        (command.renderState.blending.enabled && !deferredGlobe) ||
-        defined(command.framebuffer)
+        !renderState?.depthTest.enabled ||
+        !renderState.depthMask ||
+        defined(command.framebuffer) ||
+        (renderState.blending.enabled &&
+          (!globePass || !(info = shaderInfo(renderer, command)).globe))
       ) {
         throw new DeveloperError(
           "Deferred material layout requires ordinary depth-writing opaque commands.",
         );
       }
+      info ??= shaderInfo(renderer, command);
+      const deferredGlobe = globePass && info.globe;
       const fs = command.shaderProgram.fragmentShaderSource;
       facts.coat ||= fs.defines.includes("USE_CLEARCOAT");
       facts.supported &&=
@@ -145,20 +155,14 @@ function validate(
           ));
       facts.screenCompatible &&= opaquePasses.includes(command.pass);
       if (deferredGlobe) {
-        hasClassification ||= fs.defines.includes("HAS_VECTOR_LAYER");
-        hasOcean ||=
-          fs.defines.includes("HAS_WATER_MASK") &&
-          (fs.defines.includes("SHOW_REFLECTIVE_OCEAN") ||
-            fs.defines.includes("APPLY_MATERIAL"));
-        hasOceanFabric ||=
-          fs.defines.includes("SHOW_REFLECTIVE_OCEAN") &&
-          fs.defines.includes("APPLY_MATERIAL");
+        hasClassification ||= info.globeVector;
+        hasOcean ||= info.globeWater;
+        hasOceanFabric ||= info.globeOceanFabric;
       }
-      hasFeatureStyle ||= fs.defines.includes("HAS_SELECTED_FEATURE_ID");
+      hasFeatureStyle ||= info.featureStyle;
       const nativeStyling =
-        (fs.defines.includes("HAS_MODEL_COLOR") ||
-          fs.defines.includes("HAS_SELECTED_FEATURE_ID")) &&
-        isDeferredModel(command);
+        (fs.defines.includes("HAS_MODEL_COLOR") || info.featureStyle) &&
+        info.model;
       const unsupported = excluded.find(
         (name) =>
           fs.defines.includes(name) &&
@@ -169,9 +173,9 @@ function validate(
       );
       if (
         nativeStyling &&
-        fs.defines.includes("HAS_SELECTED_FEATURE_ID") &&
-        (ContextLimits.maximumDrawBuffers < 5 ||
-          ContextLimits.maximumColorAttachments < 5)
+        info.featureStyle &&
+        geometryCapacity() <
+          GeometryLayout.required(true, false, false, false).count
       ) {
         throw new RuntimeError(
           "Deferred feature styling requires five floating-point color attachments.",
@@ -182,22 +186,37 @@ function validate(
           `Deferred material layout does not encode ${unsupported}.`,
         );
       }
+      facts.extensionStyleTarget ||= info.globeOceanFabric;
+      if (info.model) {
+        facts.extensionStyleTarget ||= info.featureStyle;
+        for (const name of info.extensionDefines) {
+          facts.extensionDefines.add(name);
+        }
+      }
     }
   }
-  const count =
-    4 +
-    (hasClassification ? 1 : 0) +
-    (hasFeatureStyle || hasOceanFabric ? 1 : 0) +
-    (hasOcean ? 1 : 0);
-  if (
-    (hasClassification || hasOcean) &&
-    (ContextLimits.maximumDrawBuffers < count ||
-      ContextLimits.maximumColorAttachments < count)
-  ) {
+  const { count } = GeometryLayout.required(
+    hasFeatureStyle || hasOceanFabric,
+    hasOcean,
+    hasClassification,
+    false,
+  );
+  if ((hasClassification || hasOcean) && geometryCapacity() < count) {
     throw new RuntimeError(
       `Deferred ${hasOcean ? "Globe water material" : "classification"} requires ${count} floating-point color attachments.`,
     );
   }
+}
+
+function getExtensionLayout(renderer, defines, styleTarget) {
+  const key = `${[...defines].sort().join(";")}_${styleTarget}`;
+  const layouts = renderer._extensionLayouts;
+  let layout = layouts.get(key);
+  if (!layout) {
+    layout = MaterialExtensions.layout(defines, styleTarget);
+    layouts.set(key, layout);
+  }
+  return layout;
 }
 
 function prepareLighting(scene, passState) {
@@ -211,17 +230,12 @@ function prepareLighting(scene, passState) {
     indirect: ao || ssil,
     supported: true,
     screenCompatible: true,
+    extensionDefines: ranges.length > 0 ? new Set() : undefined,
+    extensionStyleTarget: false,
   };
   const renderer = scene._sceneGISDeferred;
   for (const range of ranges) {
-    validate(
-      scene,
-      range,
-      passState,
-      renderer._isModelCommand,
-      renderer._isGlobeCommand,
-      facts,
-    );
+    validate(scene, renderer, range, passState, facts);
   }
   if (!facts.supported || (ao && !scene._hdr) || environment.useWebVR) {
     return undefined;
@@ -233,16 +247,13 @@ function prepareLighting(scene, passState) {
     return undefined;
   }
   const coat = facts.coat && reflections;
-  const reflectionCount = reflections ? (coat ? 7 : 4) : 1;
-  const auxiliaryCount = 1 + Number(ao) + (ssil ? 2 : 0);
-  const count = reflectionCount + auxiliaryCount - 1;
-  const capacity = Math.min(
-    ContextLimits.maximumDrawBuffers,
-    ContextLimits.maximumColorAttachments,
-  );
-  const split = count > capacity;
-  if (split && Math.max(reflectionCount, auxiliaryCount) > capacity) {
+  const layouts = LightingPassLayout.forEffects(reflections, coat, ao, ssil);
+  const template = LightingPassLayout.select(layouts, geometryCapacity());
+  if (!defined(template)) {
     if (ranges.length > 0) {
+      const count = layouts.combined.main.outputs.length;
+      const reflectionCount = layouts.split.main.outputs.length;
+      const auxiliaryCount = layouts.split.auxiliary.outputs.length;
       throw new DeveloperError(
         `Deferred lighting needs ${count} simultaneous color outputs or split passes of ${reflectionCount} and ${auxiliaryCount} (SSR=${reflections}, clearcoat=${coat}, AO=${ao}, SSIL=${ssil}). MAX_DRAW_BUFFERS=${ContextLimits.maximumDrawBuffers}, MAX_COLOR_ATTACHMENTS=${ContextLimits.maximumColorAttachments}.`,
       );
@@ -255,19 +266,25 @@ function prepareLighting(scene, passState) {
     framebuffer: passState.framebuffer,
     screenCompatible: facts.screenCompatible,
     coat,
-    ao,
-    ssil,
-    reflections,
-    count,
-    split,
-    reflectionCount,
+    template,
+    extensionLayout: facts.extensionDefines
+      ? getExtensionLayout(
+          renderer,
+          facts.extensionDefines,
+          facts.extensionStyleTarget,
+        )
+      : undefined,
+    split: defined(template.auxiliary),
     radiance: reflections || scene.frameState._sceneGISWater?.visible === true,
   };
 }
 
 /** Deferred material qualification shared by the renderer and its consumers. @private */
 const _SceneGISDeferredLayout = {
+  opaquePasses,
+  classificationPasses,
   validateScene,
+  geometryCapacity,
   prepareLighting,
   eligible,
   isGlobeDepth,

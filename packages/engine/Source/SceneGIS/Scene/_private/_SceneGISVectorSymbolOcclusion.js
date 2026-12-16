@@ -5,6 +5,7 @@ import ClearCommand from "../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 
 function release(renderer) {
@@ -113,12 +114,12 @@ function capture(renderer, passState, terrain = false) {
       new ShaderSource({
         defines: log ? ["LOG_DEPTH"] : [],
         sources: [
+          baseMaterial,
           `uniform sampler2D u_depth;
-        uniform sampler2D u_material;
         void main() {
           ivec2 pixel = ivec2(gl_FragCoord.xy);
           float depth = texelFetch(u_depth, pixel, 0).r;
-          float group = texelFetch(u_material, pixel, 0).a;
+          float group = sceneGISReadDeferredSpecular(pixel).a;
           if (depth == 1.0 ${terrain ? "" : "|| group == -3.0 || group == -5.0 || group == -6.0"}) discard;
           vec4 eye = czm_windowToEyeCoordinates(gl_FragCoord.xy, depth);
           out_FragColor = vec4(-eye.z / eye.w, 0.0, 0.0, 1.0);
@@ -128,7 +129,7 @@ function capture(renderer, passState, terrain = false) {
       {
         uniformMap: {
           u_depth: () => renderer._source.depthStencilTexture,
-          u_material: () => renderer._raw.getColorTexture(2),
+          u_sceneGISDeferredBaseMaterial: () => renderer._raw.texture,
         },
       },
     );

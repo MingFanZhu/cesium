@@ -8,6 +8,7 @@ import {
   Clock,
   Color,
   ColorGeometryInstanceAttribute,
+  ContextLimits,
   DirectionalLight,
   GeometryInstance,
   HeadingPitchRange,
@@ -21,6 +22,7 @@ import {
   SceneGISScreenSpaceReflections,
   SceneGISScreenSpaceIndirectLighting,
   SceneGISTemporalAntialiasing,
+  SceneGISTextureUnitInspector,
   TimeDynamicPointCloud,
   TimeIntervalCollection,
 } from "../../../index.js";
@@ -354,11 +356,56 @@ describe("SceneGIS/Scene/SceneGISDeferredPointEDL", function () {
       scene,
       enabled: true,
     });
+    const inspector = new SceneGISTextureUnitInspector({ scene });
+    inspector.start();
     scene.renderForSpecs();
+    const report = inspector.stop();
     expect(scene._sceneGISDeferred.colorCorrectionDrawCount).toBe(1);
     expect(scene._sceneGISDeferred.pointEDLDrawCount).toBe(1);
     expect(pixels().some((v) => v > 0 && v < 255)).toBe(true);
     expect(scene.context._gl.getError()).toBe(0);
+    const roles = report.records.map((record) => record.role);
+    expect(roles).toContain("main");
+    expect(roles).toContain("composite");
+    expect(roles).toContain("pointColorCorrection");
+    expect(roles.includes("auxiliary")).toBe(
+      scene._sceneGISDeferred._lightingLayout.split,
+    );
+    const point = report.records.find(
+      (record) => record.role === "pointColorCorrection",
+    );
+    expect(point.firstFrame).toBe(scene.frameState.frameNumber);
+    expect(point.usage.fragment).toBeGreaterThan(0);
+
+    const limit = ContextLimits._maximumDrawBuffers;
+    try {
+      ContextLimits._maximumDrawBuffers = Math.min(limit, 5);
+      inspector.start();
+      scene.renderForSpecs();
+      expect(scene._sceneGISDeferred._lightingLayout.split).toBe(true);
+      const mrt = ssr._state.main;
+      expect(mrt.framebuffer.numberOfColorAttachments).toBe(5);
+      expect(mrt.framebuffer.getColorTexture(4)).toBe(
+        mrt.indirect.getColorTexture(),
+      );
+      expect(mrt.auxiliaryFramebuffer.numberOfColorAttachments).toBe(2);
+      expect(mrt.auxiliaryFramebuffer.getColorTexture(0)).toBe(
+        mrt.ssil.getColorTexture(0),
+      );
+      const split = inspector.stop();
+      const auxiliary = split.records.find(
+        (record) => record.role === "auxiliary",
+      );
+      expect(auxiliary.usage.bindings).toBeGreaterThan(0);
+      expect(auxiliary.samplers.map((sampler) => sampler.name)).not.toContain(
+        "czm_brdfLut",
+      );
+      expect(scene._sceneGISDeferred.colorCorrectionDrawCount).toBe(1);
+      expect(scene.context._gl.getError()).toBe(0);
+    } finally {
+      inspector.destroy();
+      ContextLimits._maximumDrawBuffers = limit;
+    }
     ssil.destroy();
     ssr.destroy();
   });

@@ -4,6 +4,8 @@
 
 - Status：`approved`
 - Date：`2026-08-06`
+- 2026-12-15 修订见 [ADR-0252](ADR-0252-planar-imagery-pages.md)。下文按显示图层数直接判定超限、
+  仅按层数选择影像变体及重排总能沿用原程序的约定由新决策取代。图层请求、顺序和采样语义保留。
 - Decision owners：Architecture Agent、项目负责人
 - Related plan：
   `AgentDocs/planar-world/plans/2026-08-06-phase-5-planar-imagery.md`

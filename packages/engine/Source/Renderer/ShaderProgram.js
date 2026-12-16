@@ -4,6 +4,9 @@ import defined from "../Core/defined.js";
 import destroyObject from "../Core/destroyObject.js";
 import DeveloperError from "../Core/DeveloperError.js";
 import RuntimeError from "../Core/RuntimeError.js";
+// SCENEGIS_PATCH_BEGIN SGP-0080: Import the link failure diagnostic.
+import shaderTextureUnitError from "../SceneGIS/Renderer/_private/_SceneGISShaderTextureUnitError.js";
+// SCENEGIS_PATCH_END SGP-0080
 import AutomaticUniforms from "./AutomaticUniforms.js";
 import ContextLimits from "./ContextLimits.js";
 import createUniform from "./createUniform.js";
@@ -281,6 +284,9 @@ function completeProgramLink(
     logTranslatedSource(vertexShader, "vertex");
     logTranslatedSource(fragmentShader, "fragment");
     errorMessage = `Program failed to link.  Link log: ${log}`;
+    // SCENEGIS_PATCH_BEGIN SGP-0080: Append context only for a confirmed texture unit limit.
+    errorMessage += shaderTextureUnitError(log, shader.id);
+    // SCENEGIS_PATCH_END SGP-0080
   }
 
   gl.deleteShader(vertexShader);

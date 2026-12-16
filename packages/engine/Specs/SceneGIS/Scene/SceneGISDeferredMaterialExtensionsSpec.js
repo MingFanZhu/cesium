@@ -197,11 +197,137 @@ describe("SceneGIS/Scene/SceneGISDeferredMaterialExtensions", function () {
       expect(actual).toEqualEpsilon(nativeColor(subject), 0.005);
     });
   });
+  it("shares the visible extension union and style slot before selecting lighting groups", async function () {
+    const outline = await model("WithPrimitiveOutline");
+    Matrix4.setTranslation(
+      outline.modelMatrix,
+      new Cartesian3(6999998, 0, 0),
+      outline.modelMatrix,
+    );
+    render();
+    const renderer = scene._sceneGISDeferred;
+    const outlineOnly = renderer._extensionLayout;
+    expect(renderer._lightingLayout.extensionLayout).toBe(outlineOnly);
+    expect(outlineOnly.fields.map(({ field }) => field)).toEqual(["outline"]);
+    expect(outlineOnly.outlineInStyle).toBe(false);
+    const outlinePixel = color(16);
+    expect(outlinePixel.slice(0, 3).some((value) => value > 0.01)).toBe(true);
+
+    const styled = scene.primitives.add(
+      await Model.fromGltfAsync({
+        url: "./Data/Models/glTF-2.0/BoxSpecular/glTF/BoxSpecular.gltf",
+        modelMatrix: Matrix4.multiplyByUniformScale(
+          Matrix4.fromTranslation(new Cartesian3(7000002, 0, 0)),
+          3,
+          new Matrix4(),
+        ),
+        imageBasedLighting: ibl,
+        environmentMapOptions: { enabled: false },
+        gltfCallback(gltf) {
+          const primitive = gltf.meshes[0].primitives[0];
+          const featureCount =
+            gltf.accessors[primitive.attributes.POSITION].count;
+          primitive.extensions = {
+            ...primitive.extensions,
+            EXT_mesh_features: {
+              featureIds: [{ featureCount, propertyTable: 0 }],
+            },
+          };
+          gltf.extensionsUsed.push(
+            "EXT_mesh_features",
+            "EXT_structural_metadata",
+          );
+          gltf.extensions = {
+            ...gltf.extensions,
+            EXT_structural_metadata: {
+              schema: { classes: { feature: {} } },
+              propertyTables: [{ class: "feature", count: featureCount }],
+            },
+          };
+        },
+      }),
+    );
+    await pollToPromise(() => {
+      render();
+      return (
+        styled.ready &&
+        scene.frameState.commandList.some(({ owner }) => owner === styled)
+      );
+    });
+
+    const union = renderer._lightingLayout.extensionLayout;
+    expect(renderer._extensionLayout).toBe(union);
+    expect(union).not.toBe(outlineOnly);
+    expect(union.fields.map(({ field }) => field)).toEqual(["specularWeight"]);
+    expect(union.outlineInStyle).toBe(true);
+    expect(renderer._style).toBeDefined();
+    expect(
+      renderer._groups.map(({ representative }) => representative),
+    ).toEqual([outline, styled]);
+    for (const group of renderer._groups) {
+      expect(group.extensionKey).toBe(union.key);
+    }
+    expect(renderer.drawCount).toBe(2);
+    expect(renderer.lightDrawCount).toBe(2);
+    expect(renderer.materialExtensionDrawCount).toBe(0);
+    expect(color(16)).toEqualEpsilon(outlinePixel, 0.001);
+    const styledPixel = color(48);
+    expect(styledPixel).toEqualEpsilon(nativeColor(styled, 48), 0.005);
+    const base = renderer._raw.texture;
+    const extensions = renderer._extensions.texture;
+    const programs = renderer._groups.map(
+      ({ command }) => command.shaderProgram,
+    );
+    render();
+    expect(renderer._lightingLayout.extensionLayout).toBe(union);
+    expect(renderer._extensionLayout).toBe(union);
+    expect(renderer._raw.texture).toBe(base);
+    expect(renderer._extensions.texture).toBe(extensions);
+    expect(
+      renderer._groups.map(({ command }) => command.shaderProgram),
+    ).toEqual(programs);
+
+    styled.show = false;
+    render();
+    expect(renderer._lightingLayout.extensionLayout).toBe(outlineOnly);
+    expect(renderer._extensionLayout).toBe(outlineOnly);
+    expect(renderer._style).toBeUndefined();
+    expect(renderer.drawCount).toBe(1);
+    expect(renderer.lightDrawCount).toBe(1);
+    expect(color(16)).toEqualEpsilon(outlinePixel, 0.001);
+
+    styled.show = true;
+    render();
+    expect(renderer._lightingLayout.extensionLayout).toBe(union);
+    expect(renderer._extensionLayout).toBe(union);
+    expect(renderer._style).toBeDefined();
+    expect(renderer.drawCount).toBe(2);
+    expect(renderer.lightDrawCount).toBe(2);
+    expect(color(48)).toEqualEpsilon(styledPixel, 0.001);
+    expect(scene.context._gl.getError()).toBe(0);
+  });
   it("preserves independent custom extension vectors and MASK across attachment overflow and lifecycle", async function () {
+    const draws = spyOn(scene.context, "draw").and.callThrough();
     const subject = await model("Anisotropy", true);
+    const programAt = (framebuffer) =>
+      draws.calls
+        .allArgs()
+        .findLast(
+          ([command]) =>
+            command.owner === subject && command.framebuffer === framebuffer,
+        )[0].shaderProgram;
     const renderer = scene._sceneGISDeferred;
     expect(renderer._extensions._colorAttachmentsLength).toBe(4);
     expect(renderer.materialExtensionDrawCount).toBe(0);
+    const combined = renderer._geometry;
+    const combinedProgram = programAt(renderer._framebuffer);
+    expect(combined.main.extension).toBe(4);
+    expect(renderer._framebuffer.getColorTexture(4)).toBe(
+      renderer._extensions.getColorTexture(0),
+    );
+    expect(combinedProgram.fragmentShaderSource.sources.join("\n")).toContain(
+      "layout(location = 4) out vec4 sceneGISExtensionOutput0;",
+    );
     const expected = color();
     expect(expected).toEqualEpsilon(nativeColor(subject), 0.005);
     expect(sample(renderer._raw.getColorTexture(2), 28)[3]).toBe(0);
@@ -209,8 +335,22 @@ describe("SceneGIS/Scene/SceneGISDeferredMaterialExtensions", function () {
     const limit = ContextLimits._maximumDrawBuffers;
     try {
       ContextLimits._maximumDrawBuffers = 4;
+      draws.calls.reset();
       render();
       expect(renderer._framebuffer.numberOfColorAttachments).toBe(4);
+      expect(renderer._geometry.main.extension).toBeUndefined();
+      expect(renderer._extensionView.getColorTexture(0)).toBe(
+        renderer._extensions.getColorTexture(0),
+      );
+      const replay = programAt(renderer._extensionView);
+      expect(replay.fragmentShaderSource.defines).toContain(
+        "SCENEGIS_DEFERRED_EXTENSION_ONLY",
+      );
+      const source = replay.fragmentShaderSource.sources.join("\n");
+      expect(source).toContain("out_FragColor = sceneGISExtension0;");
+      expect(source).toContain(
+        "layout(location = 1) out vec4 sceneGISExtensionOutput1;",
+      );
       expect(renderer.materialExtensionDrawCount).toBe(1);
       expect(color()).toEqualEpsilon(expected, 0.0001);
       expect(sample(renderer._extensions.getColorTexture(0))).toEqualEpsilon(
@@ -220,8 +360,19 @@ describe("SceneGIS/Scene/SceneGISDeferredMaterialExtensions", function () {
     } finally {
       ContextLimits._maximumDrawBuffers = limit;
     }
+    draws.calls.reset();
     render();
     expect(renderer.materialExtensionDrawCount).toBe(0);
+    expect(programAt(renderer._framebuffer)).toBe(combinedProgram);
+    const restored = renderer._geometry;
+    const framebuffer = renderer._framebuffer;
+    const link = spyOn(scene.context._gl, "linkProgram").and.callThrough();
+    draws.calls.reset();
+    render();
+    expect(renderer._geometry).toBe(restored);
+    expect(renderer._framebuffer).toBe(framebuffer);
+    expect(programAt(framebuffer)).toBe(combinedProgram);
+    expect(link).not.toHaveBeenCalled();
     scene.farToNearRatio = 1.1;
     render();
     expect(renderer._multiFrustum).toBe(true);
@@ -401,12 +552,35 @@ describe("SceneGIS/Scene/SceneGISDeferredMaterialExtensions", function () {
     render();
     const renderer = scene._sceneGISDeferred;
     const expected = color();
+    const mainBase = renderer._raw.texture;
     scene.invertClassification = true;
     scene.invertClassificationColor = new Color(0.5, 0.25, 0.75, 0.5);
     render();
-    expect(renderer._extensionCombined).toBe(false);
+    expect(renderer._geometry.extensionCombined).toBe(false);
+    expect(renderer._framebuffer.getColorTexture(4)).toBe(
+      renderer._classification.getColorTexture(),
+    );
+    expect(renderer._inverse.framebuffer.numberOfColorAttachments).toBe(4);
+    for (const owner of [renderer, renderer._inverse]) {
+      expect(owner._extensionView.getColorTexture(0)).toBe(
+        owner._extensions.getColorTexture(0),
+      );
+    }
+    const merge =
+      renderer._inverse._mergeExtensions.shaderProgram.fragmentShaderSource;
+    expect(merge.sources.join("\n")).toContain(
+      "out_FragColor = texelFetch(u_sceneGISExtensions, ivec3(pixel, 0), 0);",
+    );
     expect(renderer.materialExtensionDrawCount).toBe(1);
     expect(renderer._inverse._extensions).not.toBe(renderer._extensions);
+    const inverseRaw = renderer._inverse._raw;
+    const inverseBase = inverseRaw.texture;
+    const inverseDepth = inverseRaw.getDepthStencilTexture();
+    expect(renderer._raw.texture).toBe(mainBase);
+    expect(inverseBase).not.toBe(mainBase);
+    expect(inverseBase.sizeInBytes).toBe(mainBase.sizeInBytes);
+    expect(inverseDepth).not.toBe(renderer._source.depthStencilTexture);
+    expect(inverseBase).not.toBe(renderer._inverse._extensions.texture);
     expect(sample(renderer._inverse._color.getColorTexture())).toEqualEpsilon(
       expected,
       0.005,
@@ -447,7 +621,11 @@ describe("SceneGIS/Scene/SceneGISDeferredMaterialExtensions", function () {
     scene.invertClassification = false;
     render();
     expect(inverse.isDestroyed()).toBe(true);
+    expect(inverseBase.isDestroyed()).toBe(true);
+    expect(inverseDepth.isDestroyed()).toBe(true);
+    expect(renderer._raw.texture).toBe(mainBase);
     expect(renderer.materialExtensionDrawCount).toBe(0);
     expect(color()).toEqualEpsilon(expected, 0.001);
+    expect(scene.context._gl.getError()).toBe(0);
   });
 });

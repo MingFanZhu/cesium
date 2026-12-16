@@ -76,6 +76,8 @@ SceneGISAmbientOcclusion.createStage = function () {
 SceneGISAmbientOcclusion.prepare = function (scene) {
   const ao = scene.postProcessStages.ambientOcclusion;
   const state = ao._sceneGISAmbientOcclusion;
+  const wasMainPass = state.mainPass;
+  state.sourceDepth = undefined;
   state.ready = false;
   state.directionalReady = false;
   state.mainPass = false;
@@ -86,10 +88,11 @@ SceneGISAmbientOcclusion.prepare = function (scene) {
   if (!ao.enabled) {
     if (state.directionalAllocated) {
       releaseEstimate(state);
+    } else {
+      releaseIdleEstimate(state, scene.context, wasMainPass);
     }
     LightingMrt.destroy(state);
-    state.raw?.destroy();
-    state.raw = undefined;
+    releaseLinearDepth(state, scene._sceneGISDeferred);
     return;
   }
   const context = scene.context;
@@ -132,6 +135,54 @@ SceneGISAmbientOcclusion.prepare = function (scene) {
   state.context = context;
 };
 
+function releaseLinearDepth(state, deferred) {
+  const target = state.linearDepth;
+  state.depth = state.linearDepth = undefined;
+  if (!target) {
+    return;
+  }
+  const depth = target.getColorTexture();
+  if (state.sourceDepth === depth) {
+    state.sourceDepth = undefined;
+  }
+  if (depth) {
+    deferred?._detachLinearDepth(depth);
+  }
+  target.destroy();
+}
+
+SceneGISAmbientOcclusion.detachDepth = function (scene, depth) {
+  const stages = scene.postProcessStages;
+  if (!depth || !stages || stages.isDestroyed()) {
+    return;
+  }
+  const state = stages.ambientOcclusion._sceneGISAmbientOcclusion;
+  if (state.sourceDepth === depth) {
+    state.sourceDepth = undefined;
+  }
+};
+
+function releaseIdleEstimate(state, context, wasMainPass) {
+  const { estimate, filtered } = state;
+  if (!estimate?.getColorTexture() && !filtered?.getColorTexture()) {
+    return;
+  }
+  const { drawingBufferWidth: width, drawingBufferHeight: height } = context;
+  if (
+    wasMainPass &&
+    !estimate.isDirty(width, height) &&
+    !filtered.isDirty(width, height)
+  ) {
+    return;
+  }
+
+  // Keep the managers and programs ready for the next actual estimate.
+  state.estimateCommand.framebuffer = undefined;
+  state.filterCommand.framebuffer = undefined;
+  estimate.destroy();
+  filtered.destroy();
+}
+
 function releaseEstimate(state) {
   for (const name of ["estimate", "filtered"]) {
     state[name]?.destroy();
@@ -144,14 +195,13 @@ function releaseEstimate(state) {
   state.directionalAllocated = false;
 }
 
-function allocate(state, scene, sourceDepth) {
-  const context = scene.context;
+function prepareEstimateCommands(state, context, ownDepth = false) {
   const useDirection = state.values.directionalOcclusion;
   if (state.estimate && state.directionalAllocated !== useDirection) {
     releaseEstimate(state);
   }
 
-  if (!defined(sourceDepth) && !defined(state.linearDepth)) {
+  if (ownDepth && !defined(state.linearDepth)) {
     state.linearDepth = new FramebufferManager({
       pixelFormat: PixelFormat.RED,
       pixelDatatype: PixelDatatype.FLOAT,
@@ -194,6 +244,13 @@ function allocate(state, scene, sourceDepth) {
       },
     );
   }
+}
+
+SceneGISAmbientOcclusion.prepareEstimateCommands = prepareEstimateCommands;
+
+function allocate(state, scene, sourceDepth) {
+  const context = scene.context;
+  prepareEstimateCommands(state, context, !defined(sourceDepth));
   for (const buffer of [state.linearDepth, state.estimate, state.filtered]) {
     buffer?.update(
       context,
@@ -214,15 +271,7 @@ SceneGISAmbientOcclusion.execute = function (scene, passState) {
     return;
   }
   allocate(state, scene);
-  state.raw ??= new FramebufferManager({
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-  });
-  state.clear = state.clearColor = state.clearLinear;
-  state.raw.update(
-    scene.context,
-    scene.context.drawingBufferWidth,
-    scene.context.drawingBufferHeight,
-  );
+  state.clearColor = state.clearLinear;
   state.depth = state.linearDepth;
   state.mainPass = state.mainActive = LightingMrt.begin(
     scene,
@@ -245,36 +294,53 @@ function estimateOcclusion(state, context, passState) {
 }
 
 // The deferred producer calls this only after the full opaque depth is published.
-SceneGISAmbientOcclusion.beforeLighting = function (
-  scene,
-  passState,
-  sourceDepth,
-) {
-  const state =
-    scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
-  if (
-    !scene.frameState._sceneGISAmbientOcclusion ||
-    !state.values.directionalOcclusion
-  ) {
+SceneGISAmbientOcclusion.prepareLighting = function (scene, sourceDepth) {
+  if (!scene.frameState._sceneGISAmbientOcclusion) {
     return;
   }
+  const state =
+    scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
+  if (state.values.directionalOcclusion) {
+    allocate(state, scene, sourceDepth);
+  }
+  return state;
+};
+
+SceneGISAmbientOcclusion.estimateDirectional = function (state, passState) {
   const original = passState.framebuffer;
   try {
-    allocate(state, scene, sourceDepth);
-    estimateOcclusion(state, scene.context, passState);
+    estimateOcclusion(state, state.context, passState);
     state.directionalReady = true;
   } finally {
     passState.framebuffer = original;
   }
 };
 
-SceneGISAmbientOcclusion.receiver = function (scene, command) {
+SceneGISAmbientOcclusion.postProcessProgram = function (scene) {
+  if (!scene._environmentState.usePostProcess) {
+    return;
+  }
+  const ao = scene.postProcessStages.ambientOcclusion;
+  const stage = ao.get(0);
+  if (
+    ao.enabled &&
+    ao.ready &&
+    stage.enabled &&
+    stage.ready &&
+    stage._command?.framebuffer &&
+    ao._isSupported(scene.context)
+  ) {
+    return stage._command.shaderProgram;
+  }
+};
+
+SceneGISAmbientOcclusion.receiver = function (scene, command, directionalMode) {
   const state =
     scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
   const shader = command.shaderProgram;
   const flags = shader.fragmentShaderSource.defines;
   if (
-    !state.directionalReady ||
+    !(directionalMode ?? state.directionalReady) ||
     !flags.includes("LIGHTING_PBR") ||
     !flags.includes("HAS_NORMALS")
   ) {
@@ -314,11 +380,7 @@ SceneGISAmbientOcclusion.receiver = function (scene, command) {
   return derived;
 };
 
-SceneGISAmbientOcclusion.resolveShared = function (
-  scene,
-  passState,
-  sourceDepth,
-) {
+SceneGISAmbientOcclusion.resolveShared = function (scene, passState, shared) {
   const state =
     scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
   if (!state.mainPass) {
@@ -326,13 +388,14 @@ SceneGISAmbientOcclusion.resolveShared = function (
   }
   // Shared SSR owns the depth snapshot; release now-unused standalone capture targets.
   LightingMrt.destroy(state);
-  for (const name of ["raw", "linearDepth"]) {
-    state[name]?.destroy();
-    state[name] = undefined;
-  }
-  state.depth = undefined;
-  allocate(state, scene, sourceDepth);
+  releaseLinearDepth(state, scene._sceneGISDeferred);
+  allocate(state, scene, shared.depth.getColorTexture());
   estimateOcclusion(state, scene.context, passState);
+  LightingMrt.setOcclusion(
+    shared,
+    state.filtered.getColorTexture(),
+    state.directionalReady,
+  );
 };
 
 SceneGISAmbientOcclusion.resolve = function (scene, passState, frustum) {
@@ -347,13 +410,24 @@ SceneGISAmbientOcclusion.resolve = function (scene, passState, frustum) {
     LightingMrt.resolve(scene, state);
     context.uniformState.updateFrustum(scene.camera.frustum);
     estimateOcclusion(state, context, passState);
-    IndirectLighting.render(scene, state, state.linearDepth.getColorTexture());
+    LightingMrt.setOcclusion(
+      state,
+      state.filtered.getColorTexture(),
+      state.directionalReady,
+    );
+    const ssil = IndirectLighting.render(
+      scene,
+      state,
+      state.linearDepth.getColorTexture(),
+    );
+    LightingMrt.setIndirect(state, ssil);
     passState.framebuffer = original;
-    LightingMrt.composite(scene, state, passState);
+    scene._sceneGISDeferred._composeLighting(state.main, passState);
     if (state.main.needsRadiance) {
       LightingMrt.radiance(scene, state);
     }
   } finally {
+    LightingMrt.endComposition(state);
     state.mainActive = false;
     passState.framebuffer = original;
     context.uniformState.updateFrustum(frustum);
@@ -363,16 +437,14 @@ SceneGISAmbientOcclusion.resolve = function (scene, passState, frustum) {
 
 SceneGISAmbientOcclusion.destroy = function (stage) {
   const state = stage._sceneGISAmbientOcclusion;
+  state.sourceDepth = undefined;
   state.ready = false;
   state.directionalReady = false;
   state.receivers = new WeakMap();
   state.shaders = new WeakMap();
   releaseEstimate(state);
   LightingMrt.destroy(state);
-  for (const name of ["raw", "linearDepth"]) {
-    state[name]?.destroy();
-    state[name] = undefined;
-  }
+  releaseLinearDepth(state);
 };
 
 export default SceneGISAmbientOcclusion;

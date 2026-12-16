@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   BoxGeometry,
   LabelCollection,
@@ -29,6 +30,7 @@ import {
   HeadingPitchRange,
   HeightReference,
   HeightmapTerrainData,
+  JulianDate,
   Material,
   Matrix4,
   NearFarScalar,
@@ -46,6 +48,7 @@ import {
   SceneGISPointLight,
   SceneGISSurfaceWeather,
   SceneGISTemporalAntialiasing,
+  SceneGISTextureUnitInspector,
   SceneGISWaterSurface,
   SingleTileImageryProvider,
   SunLight,
@@ -123,7 +126,11 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     const height = full ? texture.height : 1;
     target.update(scene.context, width, height);
     const command = scene.context.createViewportQuadCommand(
-      `uniform sampler2D u_texture; uniform vec2 u_pixel; void main(){out_FragColor=texelFetch(u_texture,ivec2(${full ? "gl_FragCoord.xy" : "u_pixel"}),0);}`,
+      textureReadbackSource(
+        texture,
+        full ? "gl_FragCoord.xy" : "u_pixel",
+        "uniform vec2 u_pixel;",
+      ),
       {
         framebuffer: target.framebuffer,
         uniformMap: {
@@ -709,7 +716,27 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     environment.cloudQuality = "medium";
     environment.cloudBaseHeight = 6000;
     environment.cloudThickness = 1500;
-    environment.update(scene, scene.frameState.time);
+    let cloudError;
+    const removeCloudError = environment.errorEvent.addEventListener(
+      (_, error) => {
+        cloudError = error;
+      },
+    );
+    try {
+      await pollToPromise(
+        () => {
+          environment.update(scene, scene.frameState.time);
+          render();
+          if (cloudError) {
+            throw cloudError;
+          }
+          return environment.ready;
+        },
+        { timeout: 30000 },
+      );
+    } finally {
+      removeCloudError();
+    }
     const cloudExecute = spyOn(
       pipeline._resources.cloudCommand,
       "execute",
@@ -740,7 +767,7 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     environment = undefined;
     expect(depth.isDestroyed()).toBe(false);
     expect(scene.context._gl.getError()).toBe(0);
-  });
+  }, 60000);
 
   it("composes water depth into TAA while preserving the opaque surface and native terrain visibility", async function () {
     await setup();
@@ -843,12 +870,186 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     return record;
   }
 
+  async function checkGlobeGroupReplacementFailure(recover) {
+    await setup();
+    const record = physicalLighting();
+    render();
+    const fixed = renderer._fixedGroups;
+    const previous = fixed.get("globe");
+    const program = previous.command.shaderProgram;
+    const reference = program._cachedShader;
+    const expected = color();
+    const { drawCount, lightDrawCount, groupCount } = renderer;
+    expect(program.fragmentShaderSource.defines).toContain(
+      "SCENEGIS_GLOBE_SURFACE_LIGHTING",
+    );
+    expect(reference.count).toBe(1);
+    scene.requestRenderMode = true;
+    const context = scene.context;
+    const cache = context.shaderCache;
+    const gl = context._gl;
+    const destroy = program.destroy;
+    const release = spyOn(program, "destroy").and.callFake(function () {
+      expect(fixed.get("globe")).toBeUndefined();
+      return destroy.call(this);
+    });
+
+    const failure = new Error("Globe fixed group program acquisition failed");
+    const getProgram = cache.getShaderProgram;
+    const isGlobeLighting = (options) =>
+      options.fragmentShaderSource.defines?.includes(
+        "SCENEGIS_DEFERRED_GLOBE_LIGHTING",
+      );
+    let failures = 0;
+    const acquire = spyOn(cache, "getShaderProgram").and.callFake(
+      function (options) {
+        if (
+          failures === 0 &&
+          isGlobeLighting(options) &&
+          !options.fragmentShaderSource.defines.includes(
+            "SCENEGIS_GLOBE_SURFACE_LIGHTING",
+          )
+        ) {
+          ++failures;
+          expect(fixed.get("globe")).toBeUndefined();
+          expect(reference.count).toBe(0);
+          expect(cache._shadersToRelease[reference.keyword]).toBe(reference);
+          throw failure;
+        }
+        return getProgram.call(this, options);
+      },
+    );
+
+    let observed;
+    const remove = scene.renderError.addEventListener((_scene, error) => {
+      observed = error;
+    });
+    record.active = false;
+    try {
+      scene.requestRender();
+      expect(render).toThrow(failure);
+    } finally {
+      remove();
+    }
+    expect(observed).toBe(failure);
+    expect(failures).toBe(1);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(fixed.get("globe")).toBeUndefined();
+    expect(renderer._groups).not.toContain(previous);
+    expect(renderer.ready).toBe(false);
+    expect(gl.getError()).toBe(0);
+
+    if (!recover) {
+      scene.destroyForSpecs();
+      scene = undefined;
+      expect(program.isDestroyed()).toBe(true);
+      expect(reference.count).toBe(0);
+      expect(release).toHaveBeenCalledTimes(1);
+      return;
+    }
+
+    record.active = true;
+    acquire.calls.reset();
+    scene.requestRender();
+    render();
+    const current = fixed.get("globe");
+    expect(current).not.toBe(previous);
+    expect(current.command.shaderProgram).toBe(program);
+    expect(current.id).toBe(-3);
+    expect(renderer._groups).toContain(current);
+    expect(reference.count).toBe(1);
+    expect(cache._shadersToRelease[reference.keyword]).toBeUndefined();
+    expect(
+      acquire.calls.allArgs().filter(([options]) => isGlobeLighting(options))
+        .length,
+    ).toBe(1);
+    expect(color()).toEqual(expected);
+
+    cache.destroyReleasedShaderPrograms();
+    expect(program.isDestroyed()).toBe(false);
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    acquire.calls.reset();
+    scene.requestRender();
+    render();
+    expect(fixed.get("globe")).toBe(current);
+    expect(renderer.drawCount).toBe(drawCount);
+    expect(renderer.lightDrawCount).toBe(lightDrawCount);
+    expect(renderer.groupCount).toBe(groupCount);
+    expect(link).not.toHaveBeenCalled();
+    expect(
+      acquire.calls.allArgs().some(([options]) => isGlobeLighting(options)),
+    ).toBe(false);
+    expect(color()).toEqual(expected);
+
+    const original = current.command.uniformMap;
+    let scale = 2;
+    const dynamicScale = jasmine
+      .createSpy("surface radiance")
+      .and.callFake(() => scale);
+    const source = {
+      ...current.sourceUniforms,
+      u_surfaceRadianceScale: dynamicScale,
+      u_fillHighlightColor: () => Color.RED,
+    };
+    const begin = renderer.begin;
+    const swap = spyOn(renderer, "begin").and.callFake(function (passState) {
+      const commands = scene._view.frustumCommandsList[0].commands[Pass.GLOBE];
+      const representative = commands.find((command) =>
+        command.shaderProgram.fragmentShaderSource.defines.includes(
+          "SCENEGIS_GLOBE_SURFACE_LIGHTING",
+        ),
+      );
+      const uniforms = representative.uniformMap;
+      representative.uniformMap = source;
+      try {
+        return begin.call(this, passState);
+      } finally {
+        representative.uniformMap = uniforms;
+      }
+    });
+
+    acquire.calls.reset();
+    scene.requestRender();
+    render();
+    const rebound = current.command.uniformMap;
+    expect(rebound).not.toBe(original);
+    expect(current.sourceUniforms).toBe(source);
+    expect(rebound.u_fillHighlightColor()).toBe(scene.globe.fillHighlightColor);
+    expect(dynamicScale).toHaveBeenCalled();
+    const brighter = color();
+    expect(brighter[0]).toBeGreaterThan(expected[0]);
+
+    scale = 3;
+    dynamicScale.calls.reset();
+    link.calls.reset();
+    scene.requestRender();
+    render();
+    expect(fixed.get("globe")).toBe(current);
+    expect(current.command.shaderProgram).toBe(program);
+    expect(current.command.uniformMap).toBe(rebound);
+    expect(dynamicScale).toHaveBeenCalled();
+    expect(link).not.toHaveBeenCalled();
+    expect(
+      acquire.calls.allArgs().some(([options]) => isGlobeLighting(options)),
+    ).toBe(false);
+    expect(color()[0]).toBeGreaterThan(brighter[0]);
+    expect(gl.getError()).toBe(0);
+    swap.and.callThrough();
+  }
+
+  [true, false].forEach(function (recover) {
+    const action = recover ? "redraws" : "destroys";
+    it(`${action} after failing to acquire a replacement fixed Globe program`, function () {
+      return checkGlobeGroupReplacementFailure(recover);
+    });
+  });
+
   it("reuses physical sky irradiance and cloud shadows only in screen lighting", async function () {
     await setup();
     const record = physicalLighting();
     scene.postProcessStages.ambientOcclusion.enabled = true;
     render();
-    const program = renderer._globe.command.shaderProgram;
+    const program = renderer._fixedGroups.get("globe").command.shaderProgram;
     const albedo = sample(renderer._raw.getColorTexture(0));
     const lit = color();
     const ao =
@@ -869,7 +1070,9 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(color()[1]).toBeGreaterThan(ambient[1]);
     expect(sample(ao.main.indirect.getColorTexture())).toEqual(ambient);
     expect(sample(renderer._raw.getColorTexture(0))).toEqual(albedo);
-    expect(renderer._globe.command.shaderProgram).toBe(program);
+    expect(renderer._fixedGroups.get("globe").command.shaderProgram).toBe(
+      program,
+    );
     lights.removeAll();
     record.surfaceRadianceScale = 2;
     render();
@@ -903,7 +1106,9 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     record.active = false;
     render();
     expect(sample(renderer._raw.getColorTexture(2))[0]).toBe(32);
-    expect(renderer._globe.command.shaderProgram).not.toBe(program);
+    expect(renderer._fixedGroups.get("globe").command.shaderProgram).not.toBe(
+      program,
+    );
     expect(textures.every((texture) => !texture.isDestroyed())).toBe(true);
   });
 
@@ -2034,6 +2239,112 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(scene.context._gl.getError()).toBe(0);
   });
 
+  it("draws translucent Globe imagery batches with shared no-cloud aerial samplers", async function () {
+    await setup();
+    scene.globe.translucency.enabled = true;
+    scene.globe.translucency.frontFaceAlpha = 0.4;
+    scene.shadowMap.enabled = true;
+    scene.light = new SunLight();
+    const time = JulianDate.fromIso8601("2026-03-20T12:00:00Z");
+    environment = new SceneGISEnvironmentEffects({
+      mode: "globe",
+      enabled: true,
+      showAerialPerspective: true,
+      showClouds: false,
+      showCloudShadows: false,
+      showCrepuscularRays: false,
+      showBloom: false,
+      showLensFlare: false,
+    });
+    environment.connectedCallback({});
+    environment.firstUpdate(scene, time);
+    await pollToPromise(() => {
+      environment.update(scene, time);
+      return environment.ready;
+    });
+    await imagery(14);
+    await ready(14);
+
+    const inspector = new SceneGISTextureUnitInspector({ scene });
+    function surface() {
+      inspector.start();
+      scene.renderForSpecs(time);
+      const report = inspector.stop();
+      expect(report.lastFailure).toBeNull();
+      return report.records.filter(
+        ({ samplers }) =>
+          samplers.some(({ name }) => name === "u_dayTextures") &&
+          samplers.some(({ name }) => name === "u_sgForward_scatteringTexture"),
+      );
+    }
+
+    function checkBatches(records) {
+      expect(records.length).toBeGreaterThan(0);
+      const batches = new Set();
+      for (const record of records) {
+        const names = record.samplers.map(({ name }) => name);
+        const layers = record.samplers.find(
+          ({ name }) => name === "u_dayTextures",
+        ).count;
+        batches.add(layers);
+        for (const name of [
+          "u_sceneGISTransmittanceTexture",
+          "u_sceneGISIrradianceTexture",
+          "u_sgForward_scatteringTexture",
+        ]) {
+          expect(names.filter((candidate) => candidate === name).length).toBe(
+            1,
+          );
+        }
+        expect(names).not.toContain("u_sgForward_transmittanceTexture");
+        expect(names).not.toContain("u_sgForward_irradianceTexture");
+        expect(names).not.toContain("u_sgForward_cloudDistanceTexture");
+        expect(record.usage.bindings).toBe(layers + 5);
+      }
+      const firstBatch = Math.min(
+        14,
+        ContextLimits.maximumTextureImageUnits - 5,
+      );
+      const expected = firstBatch === 14 ? [14] : [14 - firstBatch, firstBatch];
+      expect([...batches].sort((a, b) => a - b)).toEqual(expected);
+    }
+
+    const readPixel = () =>
+      scene.context.readPixels({ x: 32, y: 32, width: 1, height: 1 });
+    const programDraws = (records) =>
+      records.map(({ programId, drawCount }) => [programId, drawCount]);
+
+    try {
+      const shadowed = surface();
+      expect(scene.frameState.shadowState.shadowsEnabled).toBe(true);
+      checkBatches(shadowed);
+      const pixel = readPixel();
+      expect(pixel[0]).toBeGreaterThan(0);
+      const resources = environment._pipeline._resources;
+      const { aerialFramebuffer, transportCopy } = resources;
+      const copy = spyOn(transportCopy, "execute").and.callThrough();
+      expect(programDraws(surface())).toEqual(programDraws(shadowed));
+      expect(readPixel()).toEqual(pixel);
+      const copyCount = copy.calls.count();
+      expect(copyCount).toBeGreaterThan(0);
+      copy.calls.reset();
+
+      scene.shadowMap.enabled = false;
+      const unshadowed = surface();
+      expect(scene.frameState.shadowState.shadowsEnabled).toBe(false);
+      checkBatches(unshadowed);
+      expect(readPixel()).toEqual(pixel);
+      expect(copy.calls.count()).toBe(copyCount);
+      expect(programDraws(surface())).toEqual(programDraws(unshadowed));
+      expect(readPixel()).toEqual(pixel);
+      expect(resources.aerialFramebuffer).toBe(aerialFramebuffer);
+      expect(resources.transportCopy).toBe(transportCopy);
+      expect(scene.context._gl.getError()).toBe(0);
+    } finally {
+      inspector.destroy();
+    }
+  });
+
   it("releases Globe material views while preserving borrowed native depth", async function () {
     await setup();
     const blend = renderer._globeBlend;
@@ -2044,12 +2355,12 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(blend.isDestroyed()).toBe(true);
     expect(albedo.isDestroyed()).toBe(true);
     expect(depth.isDestroyed()).toBe(false);
-    expect(renderer._globe).not.toBeDefined();
+    expect(renderer._fixedGroups.get("globe")).not.toBeDefined();
     scene.globe.show = true;
     render();
-    expect(renderer._globe).toBeDefined();
+    expect(renderer._fixedGroups.get("globe")).toBeDefined();
     scene.globe.show = false;
     render();
-    expect(renderer._globe).not.toBeDefined();
+    expect(renderer._fixedGroups.get("globe")).not.toBeDefined();
   });
 });

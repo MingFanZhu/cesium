@@ -1,4 +1,5 @@
 import MaterialExtensions from "./_SceneGISDeferredMaterialExtensions.js";
+import GeometryLayout from "./_SceneGISDeferredGeometryLayout.js";
 import MaterialArray from "../../Renderer/_SceneGISMaterialArray.js";
 import DeferredDebug from "./_SceneGISDeferredDebug.js";
 import DepthFunction from "../../../Scene/DepthFunction.js";
@@ -19,6 +20,7 @@ import StencilConstants from "../../../Scene/StencilConstants.js";
 import StencilFunction from "../../../Scene/StencilFunction.js";
 import StencilOperation from "../../../Scene/StencilOperation.js";
 import depth from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAODepth.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import merge from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredInverseMerge.js";
 import blend from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredInverseBlend.js";
 
@@ -26,11 +28,8 @@ import blend from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredInverseBl
 class _SceneGISDeferredInverse {
   constructor(scene) {
     this._scene = scene;
-    this._raw = new FramebufferManager({
-      colorAttachmentsLength: 4,
-      pixelDatatype: PixelDatatype.HALF_FLOAT,
+    this._raw = new MaterialArray(GeometryLayout.baseCount, {
       depthStencil: true,
-      supportsDepthTexture: true,
     });
     this._mask = new FramebufferManager();
     this._depth = new FramebufferManager({
@@ -51,10 +50,7 @@ class _SceneGISDeferredInverse {
     this._clearColor = new ClearCommand({ color: Color.TRANSPARENT });
     this.groups = new Set();
     this._uniforms = {
-      u_diffuse: () => this._raw.getColorTexture(0),
-      u_normal: () => this._raw.getColorTexture(1),
-      u_specular: () => this._raw.getColorTexture(2),
-      u_emission: () => this._raw.getColorTexture(3),
+      u_sceneGISDeferredBaseMaterial: () => this._raw.texture,
       u_style: () => this._style.getColorTexture(),
       u_mask: () => this._mask.getColorTexture(),
       u_depth: () => this._raw.getDepthStencilTexture(),
@@ -113,17 +109,25 @@ class _SceneGISDeferredInverse {
     const { context, frameState } = this._scene;
     const width = context.drawingBufferWidth;
     const height = context.drawingBufferHeight;
-    const style = renderer._hasStyleTarget;
+    const layout = renderer._geometry;
+    const { main, inverse, replay } = layout;
+    const style = inverse.style !== undefined;
     const debug = !!renderer._debugTint;
-    const layout = `${renderer._extensionLayout.key}_${renderer._extensionCombined}_${style}_${renderer._hasOcean}_${renderer._hasClassification}_${renderer._multiFrustum}_${frameState.useLogDepth}_${renderer._vectorOverlayLocation}_${debug}`;
-    if (this._raw.isDirty(width, height, 1) || this._layout !== layout) {
+    const logDepth = frameState.useLogDepth;
+    if (
+      !this.framebuffer ||
+      !this._maskView ||
+      this._raw.isDirty(width, height) ||
+      this._layout !== layout ||
+      this._mergeLogDepth !== logDepth ||
+      this._maskDebug !== debug
+    ) {
       this._releaseDepthSource();
-      this.framebuffer?.destroy();
-      this._maskView?.destroy();
+      this.framebuffer = this.framebuffer?.destroy();
+      this._maskView = this._maskView?.destroy();
+      this._extensionView = this._extensionView?.destroy();
       this._raw.update(context, width, height);
-      this._extensionView?.destroy();
-      this._extensionView = undefined;
-      const extensionCount = renderer._extensionLayout.count;
+      const extensionCount = layout.extensionLayout.count;
       if (this._extensions?._colorAttachmentsLength !== extensionCount) {
         this._extensions?.destroy();
         this._extensions = undefined;
@@ -133,9 +137,9 @@ class _SceneGISDeferredInverse {
         this._extensions.update(context, width, height);
         this._extensionView = new Framebuffer({
           context,
-          colorTextures: Array.from({ length: extensionCount }, (_, i) =>
-            this._extensions.getColorTexture(i),
-          ),
+          colorTextures: GeometryLayout.colorAttachments(replay, {
+            extensions: this._extensions,
+          }),
           depthStencilTexture: this._raw.getDepthStencilTexture(),
           destroyAttachments: false,
         });
@@ -160,15 +164,11 @@ class _SceneGISDeferredInverse {
       for (const target of [this._depth, this._color]) {
         target.update(context, width, height);
       }
-      const colors = [0, 1, 2, 3].map((i) => this._raw.getColorTexture(i));
-      if (style) {
-        colors.push(this._style.getColorTexture());
-      }
-      if (renderer._extensionCombined) {
-        for (let i = 0; i < extensionCount; ++i) {
-          colors.push(this._extensions.getColorTexture(i));
-        }
-      }
+      const colors = GeometryLayout.colorAttachments(inverse, {
+        raw: this._raw,
+        extensions: this._extensions,
+        style: this._style?.getColorTexture(),
+      });
       this.framebuffer = new Framebuffer({
         context,
         colorTextures: colors,
@@ -184,39 +184,18 @@ class _SceneGISDeferredInverse {
       this._merge?.shaderProgram.destroy();
       this._mergeExtensions?.shaderProgram.destroy();
       this._mergeExtensions = undefined;
-      const defines = [];
-      if (style) {
-        defines.push("SCENEGIS_DEFERRED_STYLE_TARGET");
+      const defines = main.defines.slice();
+      if (main.depth !== undefined && logDepth) {
+        defines.push("LOG_DEPTH_READ_ONLY");
       }
-      if (renderer._hasOcean) {
-        defines.push(`SCENEGIS_DEFERRED_OCEAN_LOCATION ${4 + Number(style)}`);
+      if (main.vectorDefine) {
+        defines.push(main.vectorDefine);
       }
-      if (renderer._hasClassification) {
-        defines.push(
-          `SCENEGIS_DEFERRED_CLASSIFICATION_LOCATION ${4 + Number(style) + Number(renderer._hasOcean)}`,
-        );
-      }
-      if (renderer._multiFrustum) {
-        defines.push(
-          `SCENEGIS_DEFERRED_DEPTH_LOCATION ${4 + Number(style) + Number(renderer._hasOcean) + Number(renderer._hasClassification)}`,
-        );
-        if (frameState.useLogDepth) {
-          defines.push("LOG_DEPTH_READ_ONLY");
-        }
-      }
-      const sources = [merge];
-      if (renderer._vectorOverlayLocation !== undefined) {
-        defines.push(
-          `SCENEGIS_DEFERRED_VECTOR_OVERLAY_LOCATION ${renderer._vectorOverlayLocation}`,
-        );
-      }
-      if (extensionCount && renderer._extensionCombined) {
-        defines.push("SCENEGIS_DEFERRED_EXTENSIONS");
+      const sources = [baseMaterial, merge];
+      if (main.extension !== undefined) {
+        defines.push(layout.extensionDefine);
         sources.unshift(
-          MaterialExtensions.copySource(
-            renderer._extensionLayout,
-            renderer._extensionLocation,
-          ),
+          MaterialExtensions.copySource(layout.extensionLayout, main.extension),
         );
       }
       this._merge = context.createViewportQuadCommand(
@@ -231,15 +210,16 @@ class _SceneGISDeferredInverse {
           }),
         },
       );
-      if (extensionCount && !renderer._extensionCombined) {
+      if (replay && !layout.extensionCombined) {
         this._mergeExtensions = context.createViewportQuadCommand(
           new ShaderSource({
-            defines: [
-              "SCENEGIS_DEFERRED_EXTENSION_ONLY",
-              "SCENEGIS_DEFERRED_EXTENSIONS",
-            ],
+            defines: replay.defines.slice(),
             sources: [
-              MaterialExtensions.copySource(renderer._extensionLayout, 0),
+              MaterialExtensions.copySource(
+                layout.extensionLayout,
+                replay.extension,
+              ),
+              baseMaterial,
               merge,
             ],
           }),
@@ -253,10 +233,12 @@ class _SceneGISDeferredInverse {
         );
       }
       this._layout = layout;
+      this._mergeLogDepth = logDepth;
+      this._maskDebug = debug;
     }
-    if (!this._copyDepth || this._logDepth !== frameState.useLogDepth) {
+    if (!this._copyDepth || this._logDepth !== logDepth) {
       this._copyDepth?.shaderProgram.destroy();
-      this._logDepth = frameState.useLogDepth;
+      this._logDepth = logDepth;
       this._copyDepth = context.createViewportQuadCommand(
         new ShaderSource({
           defines: this._logDepth ? ["LOG_DEPTH_READ_ONLY"] : [],
@@ -291,13 +273,11 @@ class _SceneGISDeferredInverse {
       layer.depth.destroy();
     }
     this.byteLength =
+      this._raw.texture.sizeInBytes +
+      (this._extensions?.texture.sizeInBytes ?? 0) +
       width *
-      height *
-      (52 +
-        (debug ? 4 : 0) +
-        renderer._extensionLayout.count * 8 +
-        (style ? 8 : 0) +
-        (layerCount - 1) * 12);
+        height *
+        (20 + (debug ? 4 : 0) + (style ? 8 : 0) + (layerCount - 1) * 12);
     if (!renderer._multiFrustum) {
       this.beginFrustum(0, passState);
       this.selectFrustum(0);

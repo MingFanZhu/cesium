@@ -2145,6 +2145,14 @@ function SceneGISEnvironmentEffectsRenderer(options) {
   this._showHeightFog = true;
   this._showClouds = true;
   this._cloudPassActive = false;
+  this._getTranslucentSurfaceAerialTextureCount = () => {
+    const aerial = forwardAerialProgram(this);
+    if (!defined(aerial) || isUnderground(this)) {
+      return 0;
+    }
+    // The surface already supplies transmittance and irradiance.
+    return aerialUsesClouds(aerial) ? 3 : 1;
+  };
   this._frame = SceneGISAtmosphereReferenceFrame.createSnapshot();
   this._scratchFrame = SceneGISAtmosphereReferenceFrame.createSnapshot();
   this._frustum = new Cartesian4();
@@ -2742,6 +2750,8 @@ SceneGISEnvironmentEffectsRenderer.prototype.prepareGlobeLighting = function (
   this._skyReflections ??= new SceneGISSkyReflections(this);
   const record = Object.freeze({
     active: true,
+    getTranslucentSurfaceAerialTextureCount:
+      this._getTranslucentSurfaceAerialTextureCount,
     whiteBalance: this._owner._whiteBalance,
     skyReflections: this._skyReflections,
     atlasTexture:
@@ -3702,16 +3712,33 @@ class EmptyPagedForwardCommand extends DrawCommand {
   execute() {}
 }
 
+// Surface batching also uses this selection before deferred lighting is ready.
+function forwardAerialProgram(renderer) {
+  if (!renderer.enabled) {
+    return undefined;
+  }
+  const aerial = renderer.currentAerialProgram();
+  if (
+    !defined(aerial) ||
+    !(
+      renderer._showHeightFog ||
+      renderer._showAerialPerspective ||
+      renderer._showClouds
+    ) ||
+    !renderer._scene._environmentState.usePostProcess
+  ) {
+    return undefined;
+  }
+  return aerial;
+}
+
 SceneGISEnvironmentEffectsRenderer.prototype.beginTranslucency = function (
   passState,
 ) {
   const scene = this._scene;
   if (
     this._forwardActive ||
-    !this.enabled ||
-    !this.currentAerialProgram() ||
-    !(this._showHeightFog || this._showAerialPerspective || this._showClouds) ||
-    !scene._environmentState.usePostProcess ||
+    !defined(forwardAerialProgram(this)) ||
     !scene._sceneGISDeferred?.ready
   ) {
     return;
@@ -3768,6 +3795,10 @@ function isForwardAdditive(blend, oit) {
   );
 }
 
+function aerialUsesClouds(aerial) {
+  return !aerial.fragmentShaderSource.defines.includes("SCENEGIS_NO_CLOUDS");
+}
+
 function forwardProgramKey(
   renderer,
   aerial,
@@ -3776,8 +3807,7 @@ function forwardProgramKey(
   additive,
   pagedColor,
 ) {
-  const withClouds =
-    !aerial.fragmentShaderSource.defines.includes("SCENEGIS_NO_CLOUDS");
+  const withClouds = aerialUsesClouds(aerial);
   return `sceneGIS_forward_atmosphere_${renderer._mode}_${withClouds}_${oit}_${premultiplied}_${additive}_${pagedColor}`;
 }
 

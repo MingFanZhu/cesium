@@ -286,8 +286,8 @@ describe(
       }`,
         {
           uniformMap: {
-            u_base: () => ssr._state.raw.getColorTexture(1),
-            u_coat: () => ssr._state.raw.getColorTexture(2),
+            u_base: () => ssr._state.rays.getColorTexture(0),
+            u_coat: () => ssr._state.rays.getColorTexture(1),
           },
         },
       );

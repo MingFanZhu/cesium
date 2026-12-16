@@ -1,7 +1,3 @@
-uniform sampler2D u_diffuse;
-uniform sampler2D u_normal;
-uniform sampler2D u_specular;
-uniform sampler2D u_emission;
 uniform sampler2D u_mask;
 uniform sampler2D u_depth;
 #ifndef SCENEGIS_DEFERRED_EXTENSION_ONLY
@@ -30,7 +26,7 @@ layout(location = SCENEGIS_DEFERRED_DEPTH_LOCATION) out vec2 surfaceDepth;
 void main()
 {
     ivec2 p = ivec2(gl_FragCoord.xy);
-    vec4 material = texelFetch(u_specular, p, 0);
+    vec4 material = sceneGISReadDeferredSpecular(p);
     if (material.a == 0.0 || texelFetch(u_mask, p, 0).r == 0.0) {
         discard;
     }
@@ -38,10 +34,10 @@ void main()
     sceneGISCopyExtensions(p);
     #endif
     #ifndef SCENEGIS_DEFERRED_EXTENSION_ONLY
-    out_FragColor = texelFetch(u_diffuse, p, 0);
-    normal = texelFetch(u_normal, p, 0);
+    out_FragColor = sceneGISReadDeferredDiffuse(p);
+    normal = sceneGISReadDeferredNormal(p);
     specular = material;
-    emission = texelFetch(u_emission, p, 0);
+    emission = sceneGISReadDeferredEmission(p);
     #ifdef SCENEGIS_DEFERRED_VECTOR_OVERLAY_LOCATION
     vectorAlbedo = vec4(0.0);
     #endif

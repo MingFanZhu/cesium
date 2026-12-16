@@ -40,8 +40,13 @@ vec4 sceneGISSSRTrace(vec3 position, vec4 ray, out float hitDistance)
     vec3 end = start + direction * distanceLimit;
     vec4 h0 = czm_projection * vec4(start, 1.0);
     vec4 h1 = czm_projection * vec4(end, 1.0);
-    vec3 origin = h0.xyz / h0.w * 0.5 + 0.5;
-    vec3 delta = h1.xyz / h1.w * 0.5 + 0.5 - origin;
+    bool perspective = czm_projection[3][3] == 0.0;
+    // Perspective window depth is affine in negative reciprocal eye depth.
+    // Compare in that space to avoid subtracting rounded values near 1.0.
+    vec3 origin = vec3(h0.xy / h0.w * 0.5 + 0.5,
+                       perspective ? -1.0 / h0.w : h0.z / h0.w * 0.5 + 0.5);
+    vec3 delta = vec3(h1.xy / h1.w * 0.5 + 0.5,
+                      perspective ? -1.0 / h1.w : h1.z / h1.w * 0.5 + 0.5) - origin;
     vec3 inverse = vec3(delta.x == 0.0 ? 1.0e30 : 1.0 / delta.x,
                         delta.y == 0.0 ? 1.0e30 : 1.0 / delta.y,
                         delta.z == 0.0 ? 1.0e30 : 1.0 / delta.z);
@@ -58,8 +63,15 @@ vec4 sceneGISSSRTrace(vec3 position, vec4 ray, out float hitDistance)
         float scale = exp2(float(level));
         vec2 cell = floor(samplePosition.xy * size / scale);
         float eyeDepth = sceneGISSSRDepth(ivec2(cell), level);
-        vec4 surfaceProjection = czm_projection * vec4(0.0, 0.0, -eyeDepth, 1.0);
-        float surface = eyeDepth > 0.0 && eyeDepth < 1.0e29 ? surfaceProjection.z / surfaceProjection.w * 0.5 + 0.5 : 1.0;
+        float surface = 1.0;
+        if (eyeDepth > 0.0 && eyeDepth < 1.0e29) {
+            if (perspective) {
+                surface = -1.0 / eyeDepth;
+            } else {
+                vec4 surfaceProjection = czm_projection * vec4(0.0, 0.0, -eyeDepth, 1.0);
+                surface = surfaceProjection.z / surfaceProjection.w * 0.5 + 0.5;
+            }
+        }
         vec2 boundary = (cell + floorOffset) * scale / size + epsilon;
         vec3 boundaryT = (vec3(boundary, surface) - origin) * inverse;
         if (delta.z <= 0.0) { boundaryT.z = 1.0e30; }
@@ -82,7 +94,7 @@ vec4 sceneGISSSRTrace(vec3 position, vec4 ray, out float hitDistance)
             confidence *= 1.0 - smoothstep(0.5 * u_maximumRoughness, u_maximumRoughness, ray.w);
             confidence *= 1.0 - smoothstep(0.5 * u_thickness, u_thickness, max(0.0, error));
             float width = ray.w * ray.w * travel * abs(czm_projection[1][1]) * size.y * 0.5;
-            if (czm_projection[3][3] == 0.0) { width /= max(surfaceDepth, 0.001); }
+            if (perspective) { width /= max(surfaceDepth, 0.001); }
             vec4 color = textureLod(u_color, uv, log2(max(1.0, width)));
             hitDistance = travel;
             return vec4(color.rgb / max(color.a, 0.001), confidence * clamp(color.a, 0.0, 1.0));

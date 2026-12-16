@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   Cartesian2,
   Cartesian3,
@@ -226,7 +227,7 @@ describe("SceneGIS/Scene/SceneGISVectorExtrusion", function () {
         });
         target.update(scene.context, 1, 1);
         const copy = scene.context.createViewportQuadCommand(
-          "uniform sampler2D u_texture; uniform vec2 u_pixel; void main() { out_FragColor = texelFetch(u_texture, ivec2(u_pixel), 0); }",
+          textureReadbackSource(texture, "u_pixel", "uniform vec2 u_pixel;"),
           {
             framebuffer: target.framebuffer,
             uniformMap: {
@@ -370,10 +371,10 @@ describe("SceneGIS/Scene/SceneGISVectorExtrusion", function () {
         );
         expect(indirect[0]).toEqualEpsilon(0.35, 0.002);
         expect(indirect.slice(1, 3)).toEqual([0, 0]);
-        const group = renderer._vector;
+        const group = renderer._fixedGroups.get("vector");
         scene.primitives.remove(layer);
         scene.renderForSpecs();
-        expect(renderer._vector).toBeUndefined();
+        expect(renderer._fixedGroups.get("vector")).toBeUndefined();
         expect(renderer._groups).not.toContain(group);
       });
       it("raises the roof on resident terrain without rebuilding the geometry", async function () {

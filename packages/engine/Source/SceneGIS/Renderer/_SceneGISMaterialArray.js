@@ -1,65 +1,86 @@
+import DeveloperError from "../../Core/DeveloperError.js";
 import destroyObject from "../../Core/destroyObject.js";
-import PixelFormat from "../../Core/PixelFormat.js";
+import ContextLimits from "../../Renderer/ContextLimits.js";
 import Framebuffer from "../../Renderer/Framebuffer.js";
+import PixelFormat from "../../Core/PixelFormat.js";
 import PixelDatatype from "../../Renderer/PixelDatatype.js";
+import Sampler from "../../Renderer/Sampler.js";
+import Texture from "../../Renderer/Texture.js";
+import Texture2DArray from "./_SceneGISTexture2DArray.js";
 
 /** RGBA16F material layers with one sampler and borrowed framebuffer views. @private */
 class _SceneGISMaterialArray {
-  constructor(layers) {
+  constructor(layers, { depthStencil = false } = {}) {
+    this._ownsDepthStencil = depthStencil;
     this._colorAttachmentsLength = layers;
     this._views = [];
   }
 
+  isDirty(width, height) {
+    const texture = this.texture;
+    return !texture || texture.width !== width || texture.height !== height;
+  }
+
   update(context, width, height) {
-    if (this.texture?.width === width && this.texture.height === height) {
+    if (!this.isDirty(width, height)) {
       return;
     }
-    this._release();
-    const gl = context._gl;
-    const target = gl.TEXTURE_2D_ARRAY;
-    const handle = gl.createTexture();
     const layers = this._colorAttachmentsLength;
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(target, handle);
-    gl.texStorage3D(target, 1, gl.RGBA16F, width, height, layers);
-    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindTexture(target, null);
-    const texture = (this.texture = {
-      _target: target,
-      _texture: handle,
-      width,
-      height,
-      sizeInBytes: width * height * layers * 8,
-      _destroyed: false,
-      isDestroyed() {
-        return this._destroyed;
-      },
-    });
-    this._gl = gl;
-    this._views = Array.from({ length: layers }, (_, layer) => ({
-      _target: target,
-      _texture: handle,
-      _sceneGISArrayLayer: layer,
-      width,
-      height,
-      pixelFormat: PixelFormat.RGBA,
-      pixelDatatype: PixelDatatype.HALF_FLOAT,
-      isDestroyed: () => texture._destroyed,
-      // Layer views borrow storage, like native cube-map attachment faces.
-      destroy() {},
-    }));
-    this.framebuffer = new Framebuffer({
-      context,
-      colorTextures: this._views,
-      destroyAttachments: false,
-    });
+    // Validate renderability before Framebuffer allocates a GL object.
+    if (!context.colorBufferHalfFloat) {
+      throw new DeveloperError(
+        "Material array targets require half-float color attachments.",
+      );
+    }
+    if (
+      layers > ContextLimits.maximumColorAttachments ||
+      layers > ContextLimits.maximumDrawBuffers
+    ) {
+      throw new DeveloperError(
+        "Material array layers exceed the simultaneous color output limit.",
+      );
+    }
+
+    this._release();
+    const texture = new Texture2DArray({ context, width, height, layers });
+    let depthStencilTexture;
+    try {
+      const views = Array.from({ length: layers }, (_, index) =>
+        texture.getLayerAttachment(index),
+      );
+      if (this._ownsDepthStencil) {
+        depthStencilTexture = new Texture({
+          context,
+          width,
+          height,
+          pixelFormat: PixelFormat.DEPTH_STENCIL,
+          pixelDatatype: PixelDatatype.UNSIGNED_INT_24_8,
+          sampler: Sampler.NEAREST,
+        });
+      }
+      const framebuffer = new Framebuffer({
+        context,
+        colorTextures: views,
+        depthStencilTexture,
+        destroyAttachments: false,
+      });
+      this._depthStencilTexture = depthStencilTexture;
+      this.texture = texture;
+      this.framebuffer = framebuffer;
+      this._views = views;
+    } catch (error) {
+      depthStencilTexture?.destroy();
+      texture.destroy();
+      throw error;
+    }
   }
 
   getColorTexture(index = 0) {
     return this._views[index];
+  }
+
+  getDepthStencilTexture() {
+    return this._depthStencilTexture;
   }
 
   clear(context, command, passState) {
@@ -75,11 +96,8 @@ class _SceneGISMaterialArray {
   _release() {
     this.framebuffer?.destroy();
     this.framebuffer = undefined;
-    if (this.texture) {
-      this._gl.deleteTexture(this.texture._texture);
-      this.texture._destroyed = true;
-      this.texture = undefined;
-    }
+    this._depthStencilTexture = this._depthStencilTexture?.destroy();
+    this.texture = this.texture?.destroy();
     this._views.length = 0;
   }
 

@@ -37,13 +37,13 @@ void sceneGISDeferredGlobeDisplay(inout vec4 color, vec3 positionEC, float flags
 void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    vec4 parameters = texelFetch(u_sceneGISDeferredSpecular, pixel, 0);
+    vec4 parameters = sceneGISReadDeferredSpecular(pixel);
     if (parameters.a != u_sceneGISDeferredGroup) {
         discard;
     }
-    vec4 albedo = texelFetch(u_sceneGISDeferredDiffuse, pixel, 0);
+    vec4 albedo = sceneGISReadDeferredDiffuse(pixel);
     float lightingMode = mod(parameters.x, 4.0);
-    vec4 surface = texelFetch(u_sceneGISDeferredNormal, pixel, 0);
+    vec4 surface = sceneGISReadDeferredNormal(pixel);
     vec3 normalEC = normalize(surface.xyz);
     float depth = texelFetch(u_linearDepth, pixel, 0).r;
     vec3 positionEC = sceneGISAOPosition(gl_FragCoord.xy, depth);
@@ -72,7 +72,7 @@ void main()
         albedo = vec4(alpha > 0.0 ? premultiplied / alpha : vec3(0.0), alpha);
     }
     #endif
-    vec3 geometryNormalEC = normalize(texelFetch(u_sceneGISDeferredEmission, pixel, 0).xyz);
+    vec3 geometryNormalEC = normalize(sceneGISReadDeferredEmission(pixel).xyz);
     float wetness = 0.0;
     #ifdef SCENEGIS_SURFACE_WEATHER
     if (dot(geometryNormalEC, sceneGISWeatherUp(positionEC)) < 0.0) {

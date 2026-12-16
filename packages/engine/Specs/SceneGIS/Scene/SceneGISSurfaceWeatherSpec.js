@@ -6,6 +6,7 @@ import {
   ColorGeometryInstanceAttribute,
   CustomShader,
   DirectionalLight,
+  DrawCommand,
   GeometryInstance,
   Globe,
   ImageBasedLighting,
@@ -409,7 +410,7 @@ describe("SceneGIS/Scene/SceneGISSurfaceWeather", function () {
     pixel();
     expect(ssr._state.mainPass).toBe(true);
     expect(ssr._state.captureDraws).toBe(0);
-    const target = ssr._state.raw.getColorTexture(1);
+    const target = ssr._state.rays.getColorTexture(0);
     quad = scene.context.createViewportQuadCommand(
       "uniform sampler2D u_data; void main() { out_FragColor = vec4(vec3(texture(u_data, vec2(0.5)).a), 1.0); }",
       { uniformMap: { u_data: () => target } },
@@ -427,14 +428,24 @@ describe("SceneGIS/Scene/SceneGISSurfaceWeather", function () {
     );
     quad.execute(scene.context);
     const smooth = Array.from(scene.context.readPixels());
-    const draws = scene.frameState.commandList.length;
+    const renderer = scene._sceneGISDeferred;
+    // Environment compute jobs can also be queued in commandList.
+    const drawCounts = () => ({
+      queued: scene.frameState.commandList.filter(
+        (command) => command instanceof DrawCommand,
+      ).length,
+      geometry: renderer.drawCount,
+      lighting: renderer.lightDrawCount,
+    });
+    const draws = drawCounts();
+    expect(draws.geometry).toBeGreaterThan(0);
     effect.rippleIntensity = 1;
     effect.rippleScale = 8;
     pixel();
     quad.execute(scene.context);
     expect(Array.from(scene.context.readPixels())).not.toEqual(smooth);
-    expect(ssr._state.raw.getColorTexture(1)).toBe(target);
+    expect(ssr._state.rays.getColorTexture(0)).toBe(target);
     expect(ssr._state.captureDraws).toBe(0);
-    expect(scene.frameState.commandList.length).toBe(draws);
+    expect(drawCounts()).toEqual(draws);
   });
 });

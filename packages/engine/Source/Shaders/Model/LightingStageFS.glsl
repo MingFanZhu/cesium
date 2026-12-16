@@ -65,6 +65,12 @@ vec3 addClearcoatReflection(vec3 baseLayerColor, vec3 position, vec3 lightDirect
     float NdotV = clamp(dot(normal, viewDirection), 0.0, 1.0);
     vec3 F = fresnelSchlick2(f0, f90, NdotV);
 
+    // SCENEGIS_PATCH_BEGIN SGP-0079: Start from zero when direct clearcoat was already evaluated.
+    #ifdef SCENEGIS_SPLIT_SPECULAR
+    float roughness = material.clearcoatRoughness;
+    vec3 color = vec3(0.0);
+    #else
+    // SCENEGIS_PATCH_END SGP-0079
     // compute specular reflection from direct lighting
     float roughness = material.clearcoatRoughness;
     float alphaRoughness = roughness * roughness;
@@ -81,6 +87,9 @@ vec3 addClearcoatReflection(vec3 baseLayerColor, vec3 position, vec3 lightDirect
     color += sceneGISLocalClearcoat(material, position);
     #endif
     // SCENEGIS_PATCH_END SGP-0019
+    // SCENEGIS_PATCH_BEGIN SGP-0079: End the direct-light-only portion of clearcoat.
+    #endif
+    // SCENEGIS_PATCH_END SGP-0079
 
     #ifdef SPECULAR_IBL
         // Find the direction in which to sample the environment map

@@ -394,6 +394,31 @@ function captureProbe(collection, probe, frameState) {
   }
 }
 
+function deferredUniforms(frameState, layout) {
+  const uniformMap = {};
+  const collection = () => frameState._sceneGISReflectionProbes;
+  uniformMap.u_sceneGISProbeState = () => collection()._state.controls;
+  for (let i = 0; i < layout.count; ++i) {
+    const slot = (current) => current._state.deferredOffset + i;
+    const probe = () => {
+      const current = collection();
+      return current._probes[slot(current)];
+    };
+    if (layout.radiance) {
+      uniformMap[`u_sceneGISProbe${i}`] = () => probe()._maps.radiance;
+    }
+    if (layout.visibility) {
+      uniformMap[`u_sceneGISVisibility${i}`] = () => probe()._maps.visibility;
+    }
+    uniformMap[`u_sceneGISProbeMatrix${i}`] = () => probe()._eyeToLocal;
+    uniformMap[`u_sceneGISProbeBox${i}`] = () => {
+      const current = collection();
+      return current._state.boxes[slot(current)];
+    };
+  }
+  return uniformMap;
+}
+
 /** Explicit, bounded capture and material integration. @private */
 const SceneGISReflectionProbes = {
   prepare(scene) {
@@ -554,9 +579,54 @@ const SceneGISReflectionProbes = {
     }
   },
 
+  deferredCount(collection, occlusion = collection?.occlusion) {
+    if (
+      !collection?.show ||
+      collection._capturing ||
+      (!collection.reflections && !occlusion)
+    ) {
+      return 0;
+    }
+    // The capture owner publishes complete map pairs before deferred grouping.
+    const probes = collection._probes;
+    return Number(!!probes[0]?._maps) + Number(!!probes[1]?._maps);
+  },
+
+  prepareDeferred(frameState) {
+    const collection = frameState._sceneGISReflectionProbes;
+    const count = SceneGISReflectionProbes.deferredCount(collection);
+    if (count) {
+      collection._state.deferredOffset = collection._probes[0]?._maps ? 0 : 1;
+    }
+    return count;
+  },
+
+  createDeferredVariant(scene, shader, layout) {
+    const fragmentShaderSource = shader.fragmentShaderSource.clone();
+    fragmentShaderSource.defines.push(
+      "SCENEGIS_LOCAL_PROBES",
+      `SCENEGIS_PROBE_COUNT ${layout.count}`,
+    );
+    if (layout.radiance) {
+      fragmentShaderSource.defines.push("SCENEGIS_PROBE_RADIANCE");
+    }
+    if (layout.visibility) {
+      fragmentShaderSource.defines.push("SCENEGIS_PROBE_VISIBILITY");
+    }
+    fragmentShaderSource.sources.push(lighting);
+    const uniforms = deferredUniforms(scene.frameState, layout);
+    const program = ShaderProgram.fromCache({
+      context: scene.context,
+      vertexShaderSource: shader.vertexShaderSource,
+      fragmentShaderSource,
+      attributeLocations: shader._attributeLocations,
+    });
+    return { program, uniforms, command: new DrawCommand() };
+  },
+
   process(renderResources, frameState) {
     const collection = frameState._sceneGISReflectionProbes;
-    if (!collection) {
+    if (!collection || renderResources._sceneGISDeferredLighting) {
       return;
     }
     const { shaderBuilder, uniformMap } = renderResources;

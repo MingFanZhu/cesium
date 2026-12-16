@@ -24,19 +24,16 @@ function allocate(effect, scene, coat) {
         pixelFormat: PixelFormat.RED,
         pixelDatatype: PixelDatatype.FLOAT,
       }),
-      clear: new ClearCommand({
-        color: Color.TRANSPARENT,
-      }),
       clearColor: new ClearCommand({ color: Color.TRANSPARENT }),
     };
   }
   if (s.coat !== coat) {
     ReflectionMrt.destroy(s);
-    s.raw?.destroy();
+    s.rays?.destroy();
     s.result?.destroy();
     s.coat = coat;
-    s.raw = new FramebufferManager({
-      colorAttachmentsLength: coat ? 3 : 2,
+    s.rays = new FramebufferManager({
+      colorAttachmentsLength: coat ? 2 : 1,
       pixelDatatype: PixelDatatype.HALF_FLOAT,
     });
     s.result = new FramebufferManager({
@@ -44,7 +41,7 @@ function allocate(effect, scene, coat) {
       pixelDatatype: PixelDatatype.HALF_FLOAT,
     });
   }
-  for (const f of [s.raw, s.depth, s.result]) {
+  for (const f of [s.rays, s.depth, s.result]) {
     f.update(context, context.drawingBufferWidth, context.drawingBufferHeight);
   }
   ReflectionTracing.allocate(effect, scene, s);
@@ -87,7 +84,6 @@ SceneGISScreenSpaceReflections.execute = function (scene, passState) {
   const s = allocate(effect, scene, selected.coat);
   s.captureDraws = 0;
   s.mainDraws = 0;
-  s.radianceTexture = s.raw.getColorTexture();
   s.mainPass = s.mainActive = ReflectionMrt.begin(
     scene,
     s,
@@ -108,16 +104,18 @@ SceneGISScreenSpaceReflections.resolve = function (scene, passState, frustum) {
   const context = scene.context;
   const original = passState.framebuffer;
   try {
-    ReflectionMrt.resolve(scene, s, passState);
+    ReflectionMrt.resolve(scene, s);
     context.uniformState.updateFrustum(scene.camera.frustum);
-    AmbientOcclusion.resolveShared(scene, passState, s.depth.getColorTexture());
-    IndirectLighting.render(scene, s, s.depth.getColorTexture());
+    AmbientOcclusion.resolveShared(scene, passState, s);
+    const ssil = IndirectLighting.render(scene, s, s.depth.getColorTexture());
+    ReflectionMrt.setIndirect(s, ssil);
     ReflectionMrt.radiance(scene, s);
     ReflectionTracing.execute(scene, s);
     passState.framebuffer = original;
-    ReflectionMrt.composite(scene, s, passState);
+    scene._sceneGISDeferred._composeLighting(s.main, passState);
     effect._ready = true;
   } finally {
+    ReflectionMrt.endComposition(s);
     s.mainActive = false;
     passState.framebuffer = original;
     context.uniformState.updateFrustum(frustum);
@@ -132,7 +130,11 @@ SceneGISScreenSpaceReflections.destroy = function (effect) {
     return;
   }
   ReflectionMrt.destroy(s);
-  s.raw.destroy();
+  s.rays.destroy();
+  const scene = effect._scene;
+  const depth = s.depth.getColorTexture();
+  scene._sceneGISDeferred?._detachLinearDepth(depth);
+  AmbientOcclusion.detachDepth(scene, depth);
   s.depth.destroy();
   s.result.destroy();
   ReflectionTracing.destroy(s);

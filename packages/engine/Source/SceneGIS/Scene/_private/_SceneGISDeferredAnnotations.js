@@ -8,23 +8,24 @@ import RenderState from "../../../Renderer/RenderState.js";
 import Pass from "../../../Renderer/Pass.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import DeferredLayout from "./_SceneGISDeferredLayout.js";
 import DepthFunction from "../../../Scene/DepthFunction.js";
 import BillboardCollection from "../../../Scene/BillboardCollection.js";
 
 const terrainDepthSource = `
-  uniform sampler2D u_sceneGISAnnotationMaterial;
+  ${baseMaterial}
   uniform bool u_sceneGISAnnotationClearTerrain;
   bool sceneGISAnnotationTerrain(vec2 surface) {
     return u_sceneGISAnnotationClearTerrain && surface.y > 0.0
-      && texelFetch(u_sceneGISAnnotationMaterial, ivec2(gl_FragCoord.xy), 0).a == -5.0;
+      && sceneGISReadDeferredSpecular(ivec2(gl_FragCoord.xy)).a == -5.0;
   }
 `;
 
 function terrainDepthUniforms(renderer) {
   const scene = renderer._scene;
   return {
-    u_sceneGISAnnotationMaterial: () => renderer._raw.getColorTexture(2),
+    u_sceneGISDeferredBaseMaterial: () => renderer._raw.texture,
     u_sceneGISAnnotationClearTerrain: () =>
       !scene.globe && scene.world?.depthTestAgainstTerrain === false,
   };

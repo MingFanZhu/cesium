@@ -1424,6 +1424,52 @@ Context.prototype.draw = function (
   continueDraw(this, drawCommand, shaderProgram, uniformMap);
 };
 
+// SCENEGIS_PATCH_BEGIN SGP-0078: Observe draws only while this Context is capturing.
+Context.prototype._beginTextureUnitCapture = function (observe) {
+  const priorEntry = Object.getOwnPropertyDescriptor(this, "draw");
+  const draw = this.draw;
+
+  function report(program, pass, frame, failed, error) {
+    try {
+      observe(program, pass, frame, failed, error);
+    } catch {
+      // Diagnostic failures must not change the native return or exception.
+    }
+  }
+
+  this.draw = function (drawCommand, passState, shaderProgram) {
+    let program;
+    let pass;
+    let frame;
+    try {
+      program = shaderProgram ?? drawCommand?._shaderProgram;
+      pass = drawCommand?._pass ?? this._us.pass;
+      frame = this._us.frameState?.frameNumber;
+    } catch {
+      // Leave invalid inputs to the native path and preserve its exception.
+    }
+
+    let result;
+    try {
+      result = draw.apply(this, arguments);
+    } catch (error) {
+      report(program, pass, frame, true, error);
+      throw error;
+    }
+    report(program, pass, frame, false);
+    return result;
+  };
+
+  return () => {
+    if (priorEntry) {
+      Object.defineProperty(this, "draw", priorEntry);
+    } else {
+      delete this.draw;
+    }
+  };
+};
+// SCENEGIS_PATCH_END SGP-0078
+
 Context.prototype.beginFrame = function () {
   // A no-op. Overridden when drawing to a SharedContext.
 };

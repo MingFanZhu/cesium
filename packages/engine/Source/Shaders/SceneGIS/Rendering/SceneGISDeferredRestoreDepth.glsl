@@ -1,5 +1,4 @@
 uniform sampler2D u_linearDepth;
-uniform sampler2D u_material;
 uniform float u_frustumTag;
 uniform bool u_clearGlobeDepth;
 void main()
@@ -10,7 +9,7 @@ void main()
     bool annotation = surface.y < 0.0;
     surface.y = abs(surface.y);
     if (!annotation && u_clearGlobeDepth) {
-        float group = texelFetch(u_material, pixel, 0).a;
+        float group = sceneGISReadDeferredSpecular(pixel).a;
         if (group == -3.0 || group == -5.0) {
             discard;
         }

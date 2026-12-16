@@ -6,7 +6,6 @@ uniform bool u_symbolAutomaticExposure;
 uniform sampler2D u_symbolExposureHistory;
 #if defined(OPAQUE) || defined(SCENEGIS_VECTOR_ANNOTATION)
 uniform sampler2D u_symbolMaterialDepth;
-uniform sampler2D u_symbolMaterial;
 uniform sampler2D u_symbolExternalDepth;
 uniform bool u_symbolHasExternalDepth;
 uniform vec2 u_sceneGISVectorMapRange;
@@ -30,7 +29,7 @@ void main()
 #if defined(OPAQUE) || defined(SCENEGIS_VECTOR_ANNOTATION)
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float surfaceDepth = texelFetch(u_symbolMaterialDepth, pixel, 0).r;
-    vec4 material = texelFetch(u_symbolMaterial, pixel, 0);
+    vec4 material = sceneGISReadDeferredSpecular(pixel);
     float group = material.a;
     float tag = dot(material.rgb, vec3(1.0, 256.0, 65536.0));
     bool ownBuilding = group == -6.0 && tag > u_sceneGISVectorMapRange.x && tag <= u_sceneGISVectorMapRange.y;

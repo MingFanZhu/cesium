@@ -29,6 +29,7 @@ import {
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
+import observeLightingSnapshot from "./observeLightingSnapshot.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
 describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
@@ -124,9 +125,13 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     render();
     const state = ao._sceneGISAmbientOcclusion;
     expect(state.mainPass).toBe(true);
-    expect(state.raw.getDepthStencilTexture()).toBeUndefined();
+    expect(state.depth.getDepthStencilTexture()).toBeUndefined();
+    expect(state.raw).toBeUndefined();
+    expect(state.main.snapshot).toBeUndefined();
     expect(state.main.framebuffer.numberOfColorAttachments).toBe(2);
     expect(state.rawDepth).toBeUndefined();
+    const gl = scene.context._gl;
+    const snapshotWrites = observeLightingSnapshot(scene, () => state.main);
     const geometry = new Set(
       scene.frameState.commandList.map((c) => c.vertexArray),
     );
@@ -146,6 +151,8 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     ao.enabled = true;
     render();
     expect(pixel(0, -3.5)[0]).toEqual(shaded);
+    expect(state.main.snapshot).toBeUndefined();
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 0 });
     ao.uniforms.ambientOcclusionOnly = true;
     render();
     expect(pixel(0, -3.5)[0]).toBeLessThan(230);
@@ -157,6 +164,13 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     scene.canvas.width = 160;
     render();
     expect(oldTarget.isDestroyed()).toBe(true);
+    ao.uniforms.directionalOcclusion = true;
+    render();
+    expect(state.directionalReady).toBe(true);
+    expect(state.main.mask).toBeUndefined();
+    expect(state.main.snapshot).toBeUndefined();
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 0 });
+    expect(gl.getError()).toBe(gl.NO_ERROR);
     const target = state.main.indirect.getColorTexture();
     scene.destroyForSpecs();
     scene = undefined;
@@ -202,11 +216,20 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     const unlit = pixel(0, -3.5);
     const state = ao._sceneGISAmbientOcclusion;
     const target = state.filtered.getColorTexture();
+    const estimateFbo = state.estimate.framebuffer;
     ao.enabled = false;
+    ao.enabled = true;
+    ao.enabled = false;
+    expect(state.filtered.getColorTexture()).toBe(target);
     render();
     expect(pixel(0, -3.5)).toEqual(unlit);
+    scene.pick(new Cartesian2(64, 64));
+    expect(state.estimatePasses).toBe(0);
+    expect(state.filtered.getColorTexture()).toBe(target);
     ao.enabled = true;
     render();
+    expect(state.estimatePasses).toBe(1);
+    expect(state.estimate.framebuffer).toBe(estimateFbo);
     expect(state.filtered.getColorTexture()).toBe(target);
     scene.canvas.width = 160;
     render();
@@ -215,6 +238,109 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     scene.destroyForSpecs();
     scene = undefined;
     expect(resized.isDestroyed()).toBe(true);
+  });
+  it("retires ordinary idle attachments and reopens with the same estimate commands", function () {
+    setup(true);
+    scene.farToNearRatio = 1e6;
+    render();
+    expect(scene._sceneGISDeferred._multiFrustum).toBe(false);
+    const state = ao._sceneGISAmbientOcclusion;
+    const { estimate, filtered, estimateCommand, filterCommand } = state;
+    const estimateProgram = estimateCommand.shaderProgram;
+    const filterProgram = filterCommand.shaderProgram;
+    const estimateTexture = estimate.getColorTexture();
+    const filteredTexture = filtered.getColorTexture();
+    const linearDepth = state.linearDepth.getColorTexture();
+    const targets = [linearDepth, estimateTexture, filteredTexture];
+    const buffers = [
+      state.linearDepth.framebuffer,
+      estimate.framebuffer,
+      filtered.framebuffer,
+    ];
+    const bytes = (textures) =>
+      textures.reduce((sum, texture) => sum + (texture?.sizeInBytes ?? 0), 0);
+    const aoBytes = () =>
+      bytes([
+        state.linearDepth?.getColorTexture(),
+        estimate.getColorTexture(),
+        filtered.getColorTexture(),
+      ]);
+    expect(aoBytes()).toBe(128 * 128 * 9);
+    const reference = pixel(0, -3.5);
+    const gl = scene.context._gl;
+    const textureHandles = targets.map((texture) => texture._texture);
+    const framebufferHandles = buffers.map((buffer) => buffer._framebuffer);
+    const deleteTexture = spyOn(gl, "deleteTexture").and.callThrough();
+    const deleteFramebuffer = spyOn(gl, "deleteFramebuffer").and.callThrough();
+    const deleted = (spy, handles) =>
+      handles.map(
+        (handle) =>
+          spy.calls
+            .allArgs()
+            .filter(([deletedHandle]) => deletedHandle === handle).length,
+      );
+
+    ao.enabled = false;
+    render();
+    expect(state.ready).toBe(false);
+    expect(state.estimatePasses).toBe(0);
+    expect(state.main).toBeUndefined();
+    expect(state.depth).toBeUndefined();
+    expect(state.linearDepth).toBeUndefined();
+    expect(state.sourceDepth).toBeUndefined();
+    expect(pixel(0, -3.5)[0]).toBeGreaterThan(reference[0]);
+    expect(aoBytes()).toBe(128 * 128 * 5);
+    expect(estimate.getColorTexture()).toBe(estimateTexture);
+    expect(filtered.getColorTexture()).toBe(filteredTexture);
+    expect(deleted(deleteTexture, textureHandles)).toEqual([1, 0, 0]);
+    expect(deleted(deleteFramebuffer, framebufferHandles)).toEqual([1, 0, 0]);
+
+    render();
+    expect(aoBytes()).toBe(0);
+    expect(estimate.framebuffer).toBeUndefined();
+    expect(filtered.framebuffer).toBeUndefined();
+    expect(estimateCommand.framebuffer).toBeUndefined();
+    expect(filterCommand.framebuffer).toBeUndefined();
+    expect(targets.every((target) => target.isDestroyed())).toBe(true);
+    expect(buffers.every((buffer) => buffer.isDestroyed())).toBe(true);
+    render();
+    expect(deleted(deleteTexture, textureHandles)).toEqual([1, 1, 1]);
+    expect(deleted(deleteFramebuffer, framebufferHandles)).toEqual([1, 1, 1]);
+    expect(state.estimate).toBe(estimate);
+    expect(state.filtered).toBe(filtered);
+
+    ao.enabled = true;
+    render();
+    expect(state.estimateCommand).toBe(estimateCommand);
+    expect(state.filterCommand).toBe(filterCommand);
+    expect(state.estimateCommand.shaderProgram).toBe(estimateProgram);
+    expect(state.filterCommand.shaderProgram).toBe(filterProgram);
+    expect(state.estimatePasses).toBe(1);
+    expect(estimate.getColorTexture()).not.toBe(estimateTexture);
+    expect(filtered.getColorTexture()).not.toBe(filteredTexture);
+    expect(state.sourceDepth).toBe(state.linearDepth.getColorTexture());
+    expect(state.sourceDepth).not.toBe(linearDepth);
+    expect(estimateCommand.uniformMap.u_linearDepth()).toBe(state.sourceDepth);
+    expect(pixel(0, -3.5)).toEqual(reference);
+    expect(aoBytes()).toBe(128 * 128 * 9);
+
+    const beforeResize = [
+      estimate.getColorTexture(),
+      filtered.getColorTexture(),
+    ];
+    scene.canvas.width = 160;
+    ao.enabled = false;
+    render();
+    expect(beforeResize.every((texture) => texture.isDestroyed())).toBe(true);
+    expect(aoBytes()).toBe(0);
+    expect(state.estimateCommand).toBe(estimateCommand);
+    ao.enabled = true;
+    render();
+    expect(state.estimatePasses).toBe(1);
+    expect(estimate.getColorTexture().width).toBe(160);
+    expect(filtered.getColorTexture().width).toBe(160);
+    expect(aoBytes()).toBe(160 * 128 * 9);
+    expect(gl.getError()).toBe(gl.NO_ERROR);
   });
   it("combines with native cascaded shadows and excludes picking", function () {
     setup();
@@ -297,9 +423,18 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     directional = true;
     render();
     const disabled = state.filtered.getColorTexture();
+    const depth = state.linearDepth.getColorTexture();
+    const estimate = state.estimate.getColorTexture();
+    const momentBeforeDisable = state.estimate.getColorTexture(1);
     ao.enabled = false;
     render();
     expect(disabled.isDestroyed()).toBe(true);
+    expect(depth.isDestroyed()).toBe(true);
+    expect(estimate.isDestroyed()).toBe(true);
+    expect(momentBeforeDisable.isDestroyed()).toBe(true);
+    expect(state.depth).toBeUndefined();
+    expect(state.linearDepth).toBeUndefined();
+    expect(state.sourceDepth).toBeUndefined();
     ao.enabled = true;
     render();
     const destroyed = state.estimate.getColorTexture(1);
@@ -335,6 +470,38 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     render();
     expect(scene._view.frustumCommandsList.length).toBeGreaterThan(1);
     expect(pixel(0, -3.5)[0]).toBeLessThan(230);
+
+    const renderer = scene._sceneGISDeferred;
+    const state = ao._sceneGISAmbientOcclusion;
+    const depth = state.linearDepth.getColorTexture();
+    const view = renderer._framebuffer;
+    expect(renderer._attachedDepth).toBe(depth);
+    expect(renderer._linearDepth).toBe(depth);
+    expect(state.sourceDepth).toBe(depth);
+    const destroy = depth.destroy;
+    const release = spyOn(depth, "destroy").and.callFake(function () {
+      expect(view.isDestroyed()).toBe(true);
+      expect(renderer._framebuffer).toBeUndefined();
+      expect(renderer._attachedDepth).toBeUndefined();
+      expect(renderer._linearDepth).toBeUndefined();
+      expect(state.sourceDepth).toBeUndefined();
+      return destroy.call(this);
+    });
+
+    ao.enabled = false;
+    render();
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(depth.isDestroyed()).toBe(true);
+    expect(renderer._attachedDepth).toBe(renderer._depth.getColorTexture());
+    ao.enabled = true;
+    render();
+    const next = state.linearDepth.getColorTexture();
+    expect(renderer._attachedDepth).toBe(next);
+    expect(renderer._linearDepth).toBe(next);
+    expect(state.sourceDepth).toBe(next);
+    expect(next.isDestroyed()).toBe(false);
+    expect(pixel(0, -3.5)[0]).toBeLessThan(230);
+    expect(scene.context._gl.getError()).toBe(0);
     world.clippingPlanes = new ClippingPlaneCollection({
       planes: [new ClippingPlane(Cartesian3.UNIT_Z, -1)],
     });
@@ -350,6 +517,14 @@ describe("SceneGIS/Scene/SceneGISAmbientOcclusion", function () {
     it(`occludes model IBL but preserves direct and emissive HDR radiance (directional=${directional})`, async function () {
       setup();
       ao.uniforms.directionalOcclusion = directional;
+      if (directional) {
+        // Exercise cold PBR shader selection without the early collection.
+        const gl = scene.context._gl;
+        const getExtension = gl.getExtension.bind(gl);
+        spyOn(gl, "getExtension").and.callFake((name) =>
+          name === "KHR_parallel_shader_compile" ? null : getExtension(name),
+        );
+      }
       box.show = false;
       scene.highDynamicRange = true;
       const customShader = new CustomShader({

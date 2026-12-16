@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   BoxGeometry,
   CallbackProperty,
@@ -79,7 +80,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
     });
     target.update(scene.context, 1, 1);
     const copy = scene.context.createViewportQuadCommand(
-      "uniform sampler2D u_texture; uniform vec2 u_pixel; void main(){out_FragColor=texelFetch(u_texture,ivec2(u_pixel),0);}",
+      textureReadbackSource(texture, "u_pixel", "uniform vec2 u_pixel;"),
       {
         framebuffer: target.framebuffer,
         uniformMap: {
@@ -194,12 +195,12 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
       render();
       expect(color()).toEqualEpsilon([0.05, 0.1, 0.15, 1], 0.001);
       expect(sample(renderer._raw.getColorTexture(2))[3]).toBe(-4);
-      expect(renderer._phong).toBeUndefined();
-      expect(renderer._sunPhong).toBeDefined();
+      expect(renderer._fixedGroups.get("phong")).toBeUndefined();
+      expect(renderer._fixedGroups.get("sunPhong")).toBeDefined();
       // Native transparency remains a dedicated draw and must not write this material group.
       surface.uniforms.color.alpha = 0.4;
       render();
-      expect(renderer._sunPhong).toBeUndefined();
+      expect(renderer._fixedGroups.get("sunPhong")).toBeUndefined();
       expect(renderer.drawCount).toBe(0);
       expect(scene.pick(new Cartesian2(32, 32)).primitive).toBe(ellipsoid);
       scene.primitives.remove(ellipsoid);
@@ -247,7 +248,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
       translucent: false,
     });
     render();
-    expect(renderer._phong).toBeUndefined();
+    expect(renderer._fixedGroups.get("phong")).toBeUndefined();
     expect(color()).toEqualEpsilon([1, 0, 0, 1], 0.001);
     primitive.appearance = new PerInstanceColorAppearance({
       translucent: true,
@@ -256,7 +257,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
       new Color(0.4, 0.6, 0.8, 0.5),
     );
     render();
-    expect(renderer._phong).toBeUndefined();
+    expect(renderer._fixedGroups.get("phong")).toBeUndefined();
   });
   ["BASIC", "TEXTURED", "ALL"].forEach((support) => {
     it(`preserves ${support} Fabric material values and live uniforms`, function () {
@@ -284,7 +285,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
       expect(renderer.groupCount).toBe(1);
       appearance.material.uniforms.color.alpha = 0.5;
       render();
-      expect(renderer._phong).toBeUndefined();
+      expect(renderer._fixedGroups.get("phong")).toBeUndefined();
     });
   });
   it("qualifies native ellipsoid surface appearance without qualifying custom outer shaders", function () {
@@ -296,14 +297,25 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
     );
     render();
     expect(renderer.groupCount).toBe(1);
+    const nativeAppearance = primitive.appearance;
+    const lightDrawCount = renderer.lightDrawCount;
     primitive.appearance = new PerInstanceColorAppearance({
       translucent: false,
       fragmentShaderSource: "void main(){out_FragColor=vec4(0.2,0.4,0.6,1.0);}",
     });
     render();
-    expect(renderer._phong).toBeUndefined();
-    expect(renderer._hasPassthrough).toBe(true);
+    expect(renderer._fixedGroups.get("phong")).toBeUndefined();
+    const fixed = renderer._fixedGroups;
+    const passthrough = fixed.get("passthrough");
+    expect(fixed.activePassthrough).toBe(passthrough);
+    expect(passthrough.id).toBe(-1);
+    expect(renderer._groups).not.toContain(passthrough);
     expect(color()).toEqualEpsilon([0.2, 0.4, 0.6, 1], 0.001);
+    primitive.appearance = nativeAppearance;
+    render();
+    expect(fixed.get("passthrough")).toBe(passthrough);
+    expect(fixed.activePassthrough).toBeUndefined();
+    expect(renderer.lightDrawCount).toBe(lightDrawCount);
   });
   it("shares one Phong lighting group and the punctual-light table with current-frame AO", function () {
     box();
@@ -402,7 +414,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
     render();
     await update();
     render();
-    expect(renderer._phong).toBeDefined();
+    expect(renderer._fixedGroups.get("phong")).toBeDefined();
     expect(color()).toEqualEpsilon([0, 1, 1, 1], 0.002);
     expect(scene.pick(new Cartesian2(32, 32)).id).toBe(entity);
     entity.box.material = Color.RED;
@@ -416,7 +428,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
     size = 3;
     await update();
     render();
-    expect(renderer._phong).toBeDefined();
+    expect(renderer._fixedGroups.get("phong")).toBeDefined();
     const opaque = scene.frameState.commandList.find(
       (command) =>
         command.owner?.appearance instanceof PerInstanceColorAppearance,
@@ -426,11 +438,11 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
     entity.box.material = new Color(1, 0, 0, 0.4);
     await update();
     render();
-    expect(renderer._phong).toBeUndefined();
+    expect(renderer._fixedGroups.get("phong")).toBeUndefined();
     entity.box.material = Color.CYAN;
     await update();
     render();
-    expect(renderer._phong).toBeDefined();
+    expect(renderer._fixedGroups.get("phong")).toBeDefined();
     entity.show = false;
     await update();
     expect(scene.pick(new Cartesian2(32, 32))).toBeUndefined();
@@ -438,7 +450,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
   it("releases the shared lighting program after removal and on scene destruction", function () {
     const primitive = box();
     render();
-    const group = renderer._phong;
+    const group = renderer._fixedGroups.get("phong");
     const destroy = spyOn(
       group.command.shaderProgram,
       "destroy",
@@ -446,11 +458,11 @@ describe("SceneGIS/Scene/SceneGISDeferredPrimitives", function () {
     scene.primitives.remove(primitive);
     render();
     expect(destroy).toHaveBeenCalled();
-    expect(renderer._phong).toBeUndefined();
+    expect(renderer._fixedGroups.get("phong")).toBeUndefined();
     box();
     render();
     const raw = renderer._raw.getColorTexture();
-    const phong = renderer._phong.command.shaderProgram;
+    const phong = renderer._fixedGroups.get("phong").command.shaderProgram;
     const release = jasmine.isSpy(phong.destroy)
       ? phong.destroy
       : spyOn(phong, "destroy").and.callThrough();

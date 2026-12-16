@@ -27,9 +27,11 @@ import {
   Texture,
   PixelFormat,
   PixelDatatype,
+  _SceneGISWaterFrame as WaterFrame,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
+import observeLightingSnapshot from "./observeLightingSnapshot.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
 describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
@@ -440,6 +442,33 @@ describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
         SceneTransforms.worldToWindowCoordinates(scene, point(5, 0, 4)),
       ).id,
     ).toEqual("box");
+
+    scene.environmentEffects.showAerialPerspective = true;
+    const frame = scene.frameState._sceneGISWater;
+    await pollToPromise(() => {
+      render();
+      return frame.finalDepth?.captured;
+    });
+    const finalDepth = frame.finalDepth;
+    const target = finalDepth.depth.getColorTexture();
+    const view = finalDepth.waterFramebuffer;
+    const renderer = scene._sceneGISDeferred;
+    expect(finalDepth.sourceDepth).toBe(renderer._linearDepth);
+    const prepare = WaterFrame.prepare;
+    const reset = spyOn(WaterFrame, "prepare").and.callFake(function (scene) {
+      prepare.call(this, scene);
+      expect(finalDepth.sourceDepth).toBeUndefined();
+      expect(finalDepth.captured).toBe(false);
+      expect(finalDepth.depth.getColorTexture()).toBe(target);
+      expect(finalDepth.waterFramebuffer).toBe(view);
+    });
+    render();
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(frame.finalDepth).toBe(finalDepth);
+    expect(finalDepth.captured).toBe(true);
+    expect(finalDepth.sourceDepth).toBe(renderer._linearDepth);
+    expect(target.isDestroyed()).toBe(false);
+    expect(scene.context._gl.getError()).toBe(0);
   });
   it("skips unused water color and invisible wave bands while preserving whitecap history", function () {
     borrowedWaves = new SceneGISWindWaves({
@@ -519,13 +548,24 @@ describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
     expect(hit[0]).toBeGreaterThan(pixel(p)[0] + 10);
     water.reflections = true;
     const ssr = new SceneGISScreenSpaceReflections({ scene, enabled: true });
+    const aoStage = scene.postProcessStages.ambientOcclusion;
+    const gl = scene.context._gl;
+    const snapshotWrites = observeLightingSnapshot(
+      scene,
+      () => ssr._state?.main ?? aoStage._sceneGISAmbientOcclusion.main,
+    );
     render();
     const state = scene.frameState._sceneGISWater;
     expect(state.borrowed).toBe(true);
     expect(state.captureDraws).toBe(0);
     expect(state.colorTexture).toBe(ssr._state.radianceTexture);
+    expect(ssr._state.main.snapshot).toBeUndefined();
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 0 });
+    const borrowedColor = ssr._state.main.framebuffer.getColorTexture(0);
+    expect(ssr._state.main.mask.uniformMap.u_color()).toBe(borrowedColor);
     expect(pixel(p)).toEqualEpsilon(hit, 2);
     ssr.destroy();
+    expect(borrowedColor.isDestroyed()).toBe(false);
     render();
     expect(state.borrowed).toBe(true);
     expect(state.colorTexture).toBe(
@@ -541,7 +581,30 @@ describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
     expect(state.borrowed).toBe(true);
     expect(state.captureDraws).toBe(0);
     expect(state.colorTexture).toBe(ao.radianceTexture);
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 1 });
+    expect(ao.main.mask.uniformMap.u_color()).toBe(
+      ao.main.snapshot.getColorTexture(),
+    );
     expect(pixel(p)).toEqualEpsilon(hit, 2);
+    const oldDepth = state.depthTexture;
+    const oldColor = state.colorTexture;
+    expect(oldDepth).toBe(ao.linearDepth.getColorTexture());
+    aoStage.enabled = false;
+    water.show = false;
+    render();
+    expect(state.ready).toBe(false);
+    expect(state.borrowed).toBe(false);
+    expect(state.colorTexture).toBeUndefined();
+    expect(state.depthTexture).toBeUndefined();
+    expect(oldDepth.isDestroyed()).toBe(true);
+    expect(oldColor.isDestroyed()).toBe(true);
+    water.show = true;
+    render();
+    expect(state.borrowed).toBe(true);
+    expect(state.depthTexture).toBe(scene._sceneGISDeferred._linearDepth);
+    expect(state.depthTexture).not.toBe(oldDepth);
+    expect(pixel(p)).toEqualEpsilon(hit, 2);
+    expect(gl.getError()).toBe(gl.NO_ERROR);
   });
   [true, false].forEach(function (planar) {
     [false, true].forEach(function (windy) {
@@ -867,12 +930,14 @@ describe("SceneGIS/Scene/SceneGISWaterSurface", function () {
     expect(state.colorTexture.width).toEqual(96);
     expect(water._command).toBe(command);
     const va = command.vertexArray;
+    const finalTexture = state.colorTexture;
     scene.primitives.remove(water);
     expect(water.isDestroyed()).toBe(true);
     expect(va.isDestroyed()).toBe(true);
     render();
     expect(state.ready).toBe(false);
-    const finalTexture = state.colorTexture;
+    expect(state.colorTexture).toBeUndefined();
+    expect(finalTexture.isDestroyed()).toBe(false);
     scene.destroyForSpecs();
     scene = undefined;
     expect(finalTexture.isDestroyed()).toBe(true);

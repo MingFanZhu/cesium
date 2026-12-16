@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   BillboardCollection,
   BlendOption,
@@ -66,7 +67,10 @@ describe("SceneGIS/Scene/SceneGISDeferredAnnotations", function () {
     });
     target.update(scene.context, width, height);
     const command = scene.context.createViewportQuadCommand(
-      `uniform sampler2D u_texture; void main() { out_FragColor = texelFetch(u_texture, ivec2(gl_FragCoord.xy) + ivec2(${x}, ${y}), 0); }`,
+      textureReadbackSource(
+        texture,
+        `ivec2(gl_FragCoord.xy) + ivec2(${x}, ${y})`,
+      ),
       {
         framebuffer: target.framebuffer,
         uniformMap: { u_texture: () => texture },

@@ -1,3 +1,4 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   Axis,
   Cartesian2,
@@ -109,7 +110,7 @@ describe("SceneGIS/Scene/SceneGISDeferredCustomShader", function () {
     });
     target.update(scene.context, 1, 1);
     const command = scene.context.createViewportQuadCommand(
-      "uniform sampler2D u_texture; uniform vec2 u_pixel; void main(){out_FragColor=texelFetch(u_texture,ivec2(u_pixel),0);}",
+      textureReadbackSource(texture, "u_pixel", "uniform vec2 u_pixel;"),
       {
         framebuffer: target.framebuffer,
         uniformMap: {
@@ -303,7 +304,7 @@ describe("SceneGIS/Scene/SceneGISDeferredCustomShader", function () {
     value.customShader = translucent;
     render();
     expect(renderer.drawCount).toBe(0);
-    expect(renderer._modelGroups.size).toBe(0);
+    expect(renderer._modelGroups._representatives.size).toBe(0);
     expect(renderer._raw.getColorTexture()).toBe(raw);
     expect(sample(renderer._raw.getColorTexture(2))[3]).toBe(0);
     expect(composite()[1]).toBeGreaterThan(0.1);
@@ -372,7 +373,7 @@ describe("SceneGIS/Scene/SceneGISDeferredCustomShader", function () {
     expect(scene.pick(point)).toBe(feature);
     scene.primitives.remove(tileset);
     render();
-    expect(renderer._modelGroups.size).toBe(0);
+    expect(renderer._modelGroups._representatives.size).toBe(0);
     expect(custom.isDestroyed()).toBe(false);
     expect(scene.context._gl.getError()).toBe(0);
   });

@@ -19,6 +19,7 @@ import {
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
+import observeLightingSnapshot from "./observeLightingSnapshot.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
 describe("SceneGIS/Scene/SceneGISDeferredPointCloud", function () {
@@ -211,14 +212,47 @@ describe("SceneGIS/Scene/SceneGISDeferredPointCloud", function () {
     ao.uniforms.lengthCap = 3;
     ao.uniforms.directionCount = 8;
     ao.uniforms.stepCount = 8;
-    render();
+    const gl = scene.context._gl;
     const state = ao._sceneGISAmbientOcclusion;
-    expect(state.mainPass).toBe(true);
     const renderer = scene._sceneGISDeferred;
+    const snapshotWrites = observeLightingSnapshot(scene, () => state.main);
+    const style = tileset.style;
+    tileset.style = undefined;
+    render();
+    expect(state.mainPass).toBe(true);
+    const main = state.main;
+    const framebuffer = main.framebuffer;
+    expect(main.snapshot).toBeUndefined();
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 0 });
+
+    const textures = spyOn(gl, "createTexture").and.callThrough();
+    const framebuffers = spyOn(gl, "createFramebuffer").and.callThrough();
+    tileset.style = style;
+    render();
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 1 });
+    expect(state.main).toBe(main);
+    expect(main.framebuffer).toBe(framebuffer);
+    const snapshot = main.snapshot;
+    const color = snapshot.getColorTexture();
+    const copyTarget = snapshot.framebuffer;
+    expect(copyTarget.numberOfColorAttachments).toBe(1);
+    expect(copyTarget.depthStencilTexture).toBeUndefined();
+    expect(
+      textures.calls
+        .all()
+        .some(({ returnValue }) => returnValue === color._texture),
+    ).toBe(true);
+    expect(
+      framebuffers.calls
+        .all()
+        .some(({ returnValue }) => returnValue === copyTarget._framebuffer),
+    ).toBe(true);
     expect(renderer.colorCorrectionDrawCount).toBe(1);
     expect(renderer.materialExtensionDrawCount).toBe(0);
+    const [{ command: correction }] = main.pointColor._commands.values();
+    expect(correction.uniformMap.u_sceneGISPointLitColor()).toBe(color);
     const actual = hdr(),
-      baseline = pixels(state.main.color),
+      baseline = pixels(color),
       indirect = pixels(state.main.indirect.getColorTexture()),
       visibility = pixels(state.filtered.getColorTexture()),
       mask = coverage();
@@ -271,12 +305,120 @@ describe("SceneGIS/Scene/SceneGISDeferredPointCloud", function () {
     tileset.colorBlendMode = Cesium3DTileColorBlendMode.REPLACE;
     render();
     expect(hdr().every(Number.isFinite)).toBe(true);
-    const old = state.main;
     tileset.style = undefined;
+    snapshotWrites.copies = 0;
     render();
     expect(renderer.colorCorrectionDrawCount).toBe(0);
-    expect(old.pointCommands.size).toBe(0);
+    expect(main.pointColor._commands.size).toBe(0);
+    expect(state.main).toBe(main);
+    expect(main.snapshot).toBe(snapshot);
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 0 });
+
+    tileset.style = style;
+    render();
+    expect(renderer.colorCorrectionDrawCount).toBe(1);
+    expect(state.main).toBe(main);
+    expect(main.framebuffer).toBe(framebuffer);
+    expect(main.snapshot.framebuffer).toBe(copyTarget);
+    expect(main.snapshot.getColorTexture()).toBe(color);
+    expect(snapshotWrites).toEqual({ clears: 0, copies: 1 });
+
+    scene.canvas.width = 80;
+    render();
+    expect(copyTarget.isDestroyed()).toBe(true);
+    expect(color.isDestroyed()).toBe(true);
+    expect(state.main.snapshot.getColorTexture().width).toBe(80);
+    expect(gl.getError()).toBe(gl.NO_ERROR);
   });
+  async function checkCorrectionReplacement(recover) {
+    await tiles("PointCloudNormals");
+    const ao = scene.postProcessStages.ambientOcclusion;
+    ao.enabled = true;
+    render();
+    const context = scene.context;
+    const state = ao._sceneGISAmbientOcclusion;
+    const renderer = scene._sceneGISDeferred;
+    const mrt = state.main;
+    const commands = mrt.pointColor._commands;
+    const [[source, { command }]] = commands;
+    const program = command.shaderProgram;
+    const reference = program._cachedShader;
+    const before = hdr();
+    const lightDraws = renderer.lightDrawCount;
+    expect(reference.count).toBe(1);
+    expect(renderer.colorCorrectionDrawCount).toBe(1);
+
+    const failure = new Error("Point color command creation failed");
+    const createCommand = context.createViewportQuadCommand;
+    const creation = spyOn(context, "createViewportQuadCommand").and.callFake(
+      function (shader, options) {
+        if (
+          shader.defines?.includes("SCENEGIS_POINT_COLOR_CORRECTION") &&
+          shader.defines.includes("SCENEGIS_DEFERRED_DEBUG_TINT")
+        ) {
+          expect(commands.has(source)).toBe(false);
+          expect(reference.count).toBe(0);
+          expect(mrt.composite.uniformMap.u_occlusion()).toBe(
+            state.filtered.getColorTexture(),
+          );
+          throw failure;
+        }
+        return createCommand.call(this, shader, options);
+      },
+    );
+    scene.requestRenderMode = true;
+    scene.debugShowFrustums = true;
+    scene.requestRender();
+    expect(render).toThrow(failure);
+    creation.and.callThrough();
+    expect(state.main).toBe(mrt);
+    expect(state.mainActive).toBe(false);
+    expect(commands.size).toBe(0);
+    expect(mrt.pointColor.sources.length).toBe(0);
+    expect(mrt.composite.uniformMap.u_occlusion()).toBeUndefined();
+    expect(mrt.composite.uniformMap.u_directionalOcclusion()).toBeUndefined();
+    expect(reference.count).toBe(0);
+    expect(renderer.colorCorrectionDrawCount).toBe(0);
+    expect(context._gl.getError()).toBe(0);
+
+    if (!recover) {
+      scene.destroyForSpecs();
+      scene = undefined;
+      expect(reference.count).toBe(0);
+      expect(program.isDestroyed()).toBe(true);
+      return;
+    }
+
+    scene.debugShowFrustums = false;
+    scene.requestRender();
+    render();
+    const current = commands.get(source).command;
+    expect(current).not.toBe(command);
+    expect(current.shaderProgram).toBe(program);
+    expect(reference.count).toBe(1);
+    expect(renderer.colorCorrectionDrawCount).toBe(1);
+    context.shaderCache.destroyReleasedShaderPrograms();
+    const link = spyOn(context._gl, "linkProgram").and.callThrough();
+    scene.requestRender();
+    render();
+    expect(link).not.toHaveBeenCalled();
+    expect(commands.get(source).command).toBe(current);
+    expect(program.isDestroyed()).toBe(false);
+    expect(renderer.lightDrawCount).toBe(lightDraws);
+    expect(renderer.colorCorrectionDrawCount).toBe(1);
+    const after = hdr();
+    expect(after.every((value, index) => value === before[index])).toBe(true);
+    expect(context._gl.getError()).toBe(0);
+  }
+
+  it("reacquires point color after a failed debug variant and explicit redraw", async function () {
+    await checkCorrectionReplacement(true);
+  });
+
+  it("can destroy a scene after point color debug variant creation fails", async function () {
+    await checkCorrectionReplacement(false);
+  });
+
   it("keeps point-center coordinates finite at large view distances", async function () {
     const tileset = await tiles("PointCloudNormals");
     const center = Cartesian3.clone(tileset.boundingSphere.center);
@@ -316,9 +458,95 @@ describe("SceneGIS/Scene/SceneGISDeferredPointCloud", function () {
     expect(renderer.colorCorrectionDrawCount).toBe(1);
     expect(hdr().every(Number.isFinite)).toBe(true);
     const old = ssr._state.main;
+    const oldBinding = old.framebuffer;
+    const [{ command: oldCorrection }] = old.pointColor._commands.values();
+    const [source] = old.pointColor._commands.keys();
+    const aoState =
+      scene.postProcessStages.ambientOcclusion._sceneGISAmbientOcclusion;
+    const maskDraw = old.mask.execute;
+    const mask = spyOn(old.mask, "execute").and.callFake(function (...args) {
+      expect(this.uniformMap.u_occlusion()).toBe(
+        aoState.filtered.getColorTexture(),
+      );
+      expect(this.uniformMap.u_ssil()).toBe(
+        ssil._state.result.getColorTexture(),
+      );
+      return maskDraw.apply(this, args);
+    });
+    const correct = oldCorrection.execute;
+    const correctionDraw = spyOn(oldCorrection, "execute").and.callFake(
+      function (...args) {
+        expect(old.pointColor.sources).toEqual([source]);
+        expect(this.uniformMap.u_occlusion()).toBe(
+          aoState.filtered.getColorTexture(),
+        );
+        expect(this.uniformMap.u_directionalOcclusion()).toBe(false);
+        expect(this.uniformMap.u_ssil()).toBe(
+          ssil._state.result.getColorTexture(),
+        );
+        return correct.apply(this, args);
+      },
+    );
+    render();
+    expect(mask).toHaveBeenCalledTimes(1);
+    expect(correctionDraw).toHaveBeenCalledTimes(1);
+    expect(mask.calls.first().invocationOrder).toBeLessThan(
+      correctionDraw.calls.first().invocationOrder,
+    );
+    expect(old.pointColor.sources.length).toBe(0);
+    expect(old.mask.uniformMap.u_occlusion()).toBeUndefined();
+    expect(old.mask.uniformMap.u_ssil()).toBeUndefined();
+    expect(old.composite.uniformMap.u_directionalOcclusion()).toBeUndefined();
+    expect(oldCorrection.uniformMap.u_ssil()).toBeUndefined();
+    mask.and.callThrough();
+    correctionDraw.and.callThrough();
+    const { weights, radiance, ssil: ssilTargets, snapshot } = old;
+    const indirect = old.indirect.getColorTexture();
+    const snapshotColor = snapshot.getColorTexture();
+    const snapshotFramebuffer = snapshot.framebuffer;
+    const writes = observeLightingSnapshot(scene, () => ssr._state?.main);
+    const gl = scene.context._gl;
+    const request = gl.getExtension("KHR_parallel_shader_compile")
+      ? renderer.prepareLightingPrograms({ debugTint: true })
+      : undefined;
+    if (request) {
+      render();
+      expect(["pending", "ready"]).toContain(request.status);
+      expect(renderer._lightingPreparation).toBe(request);
+      expect(ssr._state.main).toBe(old);
+    }
+
+    writes.copies = 0;
+    scene.postProcessStages.ambientOcclusion.enabled = false;
+    render();
+    const updated = ssr._state.main;
+    expect(updated).not.toBe(old);
+    expect(oldBinding.isDestroyed()).toBe(true);
+    expect(updated.weights).toBe(weights);
+    expect(updated.radiance).toBe(radiance);
+    expect(updated.ssil).toBe(ssilTargets);
+    expect(updated.snapshot).toBe(snapshot);
+    expect(updated.snapshot.framebuffer).toBe(snapshotFramebuffer);
+    expect(indirect.isDestroyed()).toBe(true);
+    expect(old.pointColor._commands.size).toBe(0);
+    const [{ command: correction }] = updated.pointColor._commands.values();
+    expect(correction.shaderProgram).not.toBe(oldCorrection.shaderProgram);
+    expect(correction.uniformMap.u_sceneGISPointLitColor()).toBe(snapshotColor);
+    expect(renderer.colorCorrectionDrawCount).toBe(1);
+    expect(writes).toEqual({ clears: 0, copies: 1 });
+    if (request) {
+      expect(request.status).toBe("released");
+      expect(renderer._lightingPreparation).toBeUndefined();
+    }
+    expect(gl.getError()).toBe(0);
+
     scene.canvas.width = 80;
     render();
-    expect(old.pointCommands.size).toBe(0);
+    expect(updated.pointColor._commands.size).toBe(0);
+    expect(snapshotColor.isDestroyed()).toBe(true);
+    expect(snapshotFramebuffer.isDestroyed()).toBe(true);
+    expect(ssr._state.main.snapshot.getColorTexture().width).toBe(80);
+    scene.postProcessStages.ambientOcclusion.enabled = true;
     ssr.destroy();
     ssil.destroy();
     render();

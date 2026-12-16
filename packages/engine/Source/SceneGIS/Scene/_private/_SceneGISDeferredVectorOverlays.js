@@ -7,6 +7,7 @@ import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import BlendFunction from "../../../Scene/BlendFunction.js";
 import EnvironmentResources from "../../Renderer/_private/_SceneGISVectorEnvironmentResources.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import inputs from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredInputs.js";
 import common from "../../../Shaders/SceneGIS/AmbientOcclusion/SceneGISAOCommon.js";
 import lighting from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredVectorOverlayLighting.js";
@@ -79,7 +80,7 @@ class VectorOverlays {
     const key = defines.join(";");
     if (this.key !== key) {
       this.group?.command.shaderProgram.destroy();
-      const sources = [inputs, common];
+      const sources = [baseMaterial, inputs, common];
       if (defines.includes("SCENEGIS_VECTOR_ENVIRONMENT")) {
         sources.push(
           ...EnvironmentResources.lightingSource(
@@ -119,9 +120,7 @@ class VectorOverlays {
           u_sceneGISVectorAlbedo: () => this.raw.getColorTexture(),
           u_sceneGISClassification: () =>
             renderer._classification.getColorTexture(),
-          u_sceneGISDeferredNormal: () => renderer._raw.getColorTexture(1),
-          u_sceneGISDeferredSpecular: () => renderer._raw.getColorTexture(2),
-          u_sceneGISDeferredEmission: () => renderer._raw.getColorTexture(3),
+          u_sceneGISDeferredBaseMaterial: () => renderer._raw.texture,
           u_linearDepth: () => renderer._linearDepth,
         },
         source.uniformMap,

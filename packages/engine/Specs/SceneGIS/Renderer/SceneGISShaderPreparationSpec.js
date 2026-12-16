@@ -1,4 +1,7 @@
-import { ShaderProgram } from "../../../index.js";
+import {
+  ShaderProgram,
+  _SceneGISShaderPreparation as ShaderPreparation,
+} from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
@@ -141,6 +144,119 @@ describe("SceneGIS/Renderer/SceneGISShaderPreparation", function () {
     expect(command.shaderProgram._pendingLink).toBeUndefined();
     command.execute(context);
     expect(Array.from(context.readPixels())).toEqual([0, 255, 0, 255]);
+  });
+
+  it("submits a batch before waiting, adopting pending programs and restoring the bound draw", function () {
+    command.execute(context);
+    const { shaderProgram: bound } = command;
+    const gl = context._gl;
+    const completion = holdCompletion();
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    const first = context.createViewportQuadCommand(
+      "void main() { out_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }",
+    ).shaderProgram;
+    const second = context.createViewportQuadCommand(
+      "void main() { out_FragColor = vec4(0.0, 0.0, 1.0, 1.0); }",
+    ).shaderProgram;
+
+    try {
+      expect(first._prepare()).toBe(false);
+      const originalPending = first._pendingLink.program;
+      ShaderPreparation.prepareBatch(
+        context,
+        () => new Set([first, bound, second]),
+      );
+
+      expect(link).toHaveBeenCalledTimes(2);
+      const firstWait = completion.query.calls
+        .all()
+        .find(({ args }) => args[1] === gl.LINK_STATUS);
+      expect(link.calls.mostRecent().invocationOrder).toBeLessThan(
+        firstWait.invocationOrder,
+      );
+      expect(first._program).toBe(originalPending);
+      expect(second._program).toBe(link.calls.mostRecent().args[0]);
+      expect(first._pendingLink).toBeUndefined();
+      expect(second._pendingLink).toBeUndefined();
+      expect(gl.getParameter(gl.CURRENT_PROGRAM)).toBe(bound._program);
+
+      completion.query.calls.reset();
+      ShaderPreparation.prepareBatch(context, () => new Set([first, second]));
+      expect(completion.query).not.toHaveBeenCalled();
+      expect(link).toHaveBeenCalledTimes(2);
+      command.execute(context);
+      expect(Array.from(context.readPixels())).toEqual([0, 255, 0, 255]);
+      expect(gl.getError()).toBe(gl.NO_ERROR);
+    } finally {
+      first.destroy();
+      second.destroy();
+    }
+  });
+
+  it("leaves single-program and unsupported batches to ordinary draws", function () {
+    const gl = context._gl;
+    const extension = gl.getExtension("KHR_parallel_shader_compile");
+    const getExtension = gl.getExtension.bind(gl);
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    const collect = jasmine
+      .createSpy("collectPrograms")
+      .and.returnValue(new Set([command.shaderProgram]));
+
+    if (extension) {
+      ShaderPreparation.prepareBatch(context, collect);
+      expect(collect).toHaveBeenCalledTimes(1);
+    }
+    collect.calls.reset();
+    spyOn(gl, "getExtension").and.callFake((name) =>
+      name === "KHR_parallel_shader_compile" ? null : getExtension(name),
+    );
+    ShaderPreparation.prepareBatch(context, collect);
+    expect(collect).not.toHaveBeenCalled();
+    expect(link).not.toHaveBeenCalled();
+    command.execute(context);
+    expect(link).toHaveBeenCalledTimes(1);
+    expect(Array.from(context.readPixels())).toEqual([0, 255, 0, 255]);
+  });
+
+  it("propagates a batch compile failure and leaves the other pending link with its cache owner", function () {
+    command.execute(context);
+    holdCompletion();
+    const gl = context._gl;
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    const deleteProgram = spyOn(gl, "deleteProgram").and.callThrough();
+    const deleteShader = spyOn(gl, "deleteShader").and.callThrough();
+    spyOn(console, "error");
+    const failed = context.createViewportQuadCommand(
+      "void main() { invalid_batch_shader; }",
+    ).shaderProgram;
+    const unfinished = context.createViewportQuadCommand(
+      "void main() { out_FragColor = vec4(0.0, 0.0, 1.0, 1.0); }",
+    ).shaderProgram;
+    try {
+      expect(() =>
+        ShaderPreparation.prepareBatch(
+          context,
+          () => new Set([failed, unfinished]),
+        ),
+      ).toThrowError(/Fragment shader failed to compile/);
+      const [failedLink, unfinishedLink] = link.calls.allArgs().map(([p]) => p);
+      expect(failed._pendingLink).toBeUndefined();
+      expect(unfinished._pendingLink.program).toBe(unfinishedLink);
+      expect(deleteProgram.calls.allArgs()).toEqual([[failedLink]]);
+      expect(deleteShader).toHaveBeenCalledTimes(2);
+      expect(gl.getParameter(gl.CURRENT_PROGRAM)).toBe(
+        command.shaderProgram._program,
+      );
+    } finally {
+      failed.destroy();
+      unfinished.destroy();
+      context.shaderCache.destroyReleasedShaderPrograms();
+    }
+    expect(deleteProgram.calls.allArgs()).toEqual(link.calls.allArgs());
+    expect(deleteShader).toHaveBeenCalledTimes(4);
+    expect(failed.isDestroyed()).toBe(true);
+    expect(unfinished.isDestroyed()).toBe(true);
+    expect(gl.getError()).toBe(gl.NO_ERROR);
   });
 
   it("reports deferred link failure once and deletes pending handles", async function () {

@@ -1,11 +1,11 @@
 void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    if (texelFetch(u_sceneGISDeferredSpecular, pixel, 0).a != u_sceneGISDeferredGroup) {
+    if (sceneGISReadDeferredSpecular(pixel).a != u_sceneGISDeferredGroup) {
         discard;
     }
-    vec3 albedo = texelFetch(u_sceneGISDeferredDiffuse, pixel, 0).rgb;
-    vec3 normalEC = normalize(texelFetch(u_sceneGISDeferredNormal, pixel, 0).xyz);
+    vec3 albedo = sceneGISReadDeferredDiffuse(pixel).rgb;
+    vec3 normalEC = normalize(sceneGISReadDeferredNormal(pixel).xyz);
     float depth = texelFetch(u_linearDepth, pixel, 0).r;
     vec3 positionEC = sceneGISAOPosition(gl_FragCoord.xy, depth);
 #ifdef SCENEGIS_VECTOR_ENVIRONMENT

@@ -33,14 +33,25 @@ function createFragmentShader(
   advancedLighting = false,
   translucent = false,
   clipping = false,
+  imageryLayout,
 ) {
   const declarations = [];
   const composition = [];
   if (layerCount > 0) {
     declarations.push("uniform bool u_sceneGISImageryApplyGamma;");
   }
+  if (imageryLayout) {
+    declarations.push("uniform highp sampler2DArray u_sceneGISImageryPage;");
+    declarations.push("uniform vec2 u_sceneGISImageryPageSize;");
+  }
   for (let i = 0; i < layerCount; ++i) {
-    declarations.push(`uniform sampler2D u_texture${i};`);
+    const layer = imageryLayout?.arrayLayers[i] ?? -1;
+    const paged = layer >= 0;
+    declarations.push(
+      paged
+        ? `uniform vec2 u_sceneGISImagerySize${i};`
+        : `uniform sampler2D u_texture${i};`,
+    );
     declarations.push(`uniform vec4 u_translationScale${i};`);
     declarations.push(`uniform vec4 u_coverage${i};`);
     declarations.push(`uniform float u_alpha${i};`);
@@ -52,12 +63,18 @@ function createFragmentShader(
     declarations.push(`uniform float u_gamma${i};`);
     declarations.push(`uniform vec4 u_colorToAlpha${i};`);
     declarations.push(`uniform float u_colorToAlphaThreshold${i};`);
+    const sample = paged
+      ? `texture(u_sceneGISImageryPage, vec3(
+        clamp(coordinates${i} * u_sceneGISImagerySize${i},
+            vec2(0.5), u_sceneGISImagerySize${i} - vec2(0.5)) /
+        u_sceneGISImageryPageSize, ${layer}.0))`
+      : `texture(u_texture${i}, coordinates${i})`;
     composition.push(`
     vec2 coordinates${i} = clamp(
         u_translationScale${i}.xy + textureCoordinates * u_translationScale${i}.zw,
         vec2(0.0),
         vec2(1.0));
-    vec4 sample${i} = texture(u_texture${i}, coordinates${i});
+    vec4 sample${i} = ${sample};
     vec2 inside${i} = step(u_coverage${i}.xy, textureCoordinates) *
         step(textureCoordinates, u_coverage${i}.zw);
     sample${i}.a *= inside${i}.x * inside${i}.y;

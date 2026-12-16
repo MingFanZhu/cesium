@@ -43,9 +43,13 @@ describe("SceneGIS/Renderer/SceneGISMaterialArray", function () {
       borrowed.destroy();
       borrowed = undefined;
       expect(texture.isDestroyed()).toBe(false);
+      const framebuffer = array.framebuffer;
       array.update(context, 2, 3);
       expect(array.texture).toBe(texture);
+      expect(array.framebuffer).toBe(framebuffer);
+      expect(array.getColorTexture(2)).toBe(layer);
       array.update(context, 4, 2);
+      expect(framebuffer.isDestroyed()).toBeTrue();
       expect(texture.isDestroyed()).toBe(true);
       expect(layer.isDestroyed()).toBe(true);
       const clear = new ClearCommand({ color: Color.RED });
@@ -67,6 +71,41 @@ describe("SceneGIS/Renderer/SceneGISMaterialArray", function () {
         array.destroy();
       }
       output.destroy();
+      context.destroyForSpecs();
+    }
+  });
+
+  it("cleans up backing color and depth when framebuffer creation fails", function () {
+    const context = createContext();
+    const array = new MaterialArray(4, { depthStencil: true });
+    const gl = context._gl;
+    const createTexture = spyOn(gl, "createTexture").and.callThrough();
+    const deleteTexture = spyOn(gl, "deleteTexture").and.callThrough();
+    const failure = new Error("Framebuffer creation failed.");
+    const createFramebuffer = spyOn(gl, "createFramebuffer").and.throwError(
+      failure,
+    );
+
+    try {
+      expect(() => array.update(context, 2, 3)).toThrow(failure);
+      const [color, depth] = createTexture.calls
+        .all()
+        .map(({ returnValue }) => returnValue);
+      expect(createTexture).toHaveBeenCalledTimes(2);
+      expect(deleteTexture.calls.allArgs()).toEqual([[depth], [color]]);
+      expect(gl.isTexture(color)).toBeFalse();
+      expect(gl.isTexture(depth)).toBeFalse();
+      expect(array.texture).toBeUndefined();
+      expect(array.framebuffer).toBeUndefined();
+      expect(array.getDepthStencilTexture()).toBeUndefined();
+      expect(array.getColorTexture()).toBeUndefined();
+
+      createFramebuffer.and.callThrough();
+      array.update(context, 2, 3);
+      expect(gl.isTexture(array.texture._texture)).toBeTrue();
+      expect(array.framebuffer.numberOfColorAttachments).toBe(4);
+    } finally {
+      array.destroy();
       context.destroyForSpecs();
     }
   });

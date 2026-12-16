@@ -2,6 +2,7 @@ import {
   Cartesian3,
   CesiumWidget,
   Color,
+  ContextLimits,
   DirectionalLight,
   Event,
   Material,
@@ -9,6 +10,7 @@ import {
   SceneGISPlanarExtent,
   SceneGISPlanarHeightmapTerrainData,
   SceneGISPlanarWorld,
+  SceneGISTextureUnitInspector,
 } from "../../../index.js";
 import getWebGLStub from "../../../../../Specs/getWebGLStub.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
@@ -177,8 +179,8 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
     const requestImage = jasmine
       .createSpy("requestImage")
       .and.callFake(() => Promise.resolve(createSolidImage("white")));
-    function addImageryLayer() {
-      world.imageryLayers.addImageryProvider({
+    function addImageryLayer(request = requestImage) {
+      return world.imageryLayers.addImageryProvider({
         tilingScheme: world.tilingScheme,
         minimumLevel: 0,
         maximumLevel: 0,
@@ -187,14 +189,14 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
         hasAlphaChannel: true,
         errorEvent: new Event(),
         credit: undefined,
-        requestImage,
+        requestImage: request,
       });
     }
     for (let i = 0; i < maximum - 1; ++i) {
       addImageryLayer();
     }
     const ramp = Material.fromType(Material.ElevationRampType, {
-      image: createRamp(["black", "white"]),
+      image: createRamp(["rgba(255,255,255,0.5)", "rgba(255,255,255,0.5)"]),
       minimumHeight: 0.0,
       maximumHeight: 1.0,
     });
@@ -206,17 +208,108 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
     expect(() => renderFrame()).not.toThrow();
     expect(requestImage).toHaveBeenCalledTimes(maximum - 1);
     const surface = world._surface;
+    const context = widget.scene.context;
+    const pixel = () =>
+      context.readPixels({ x: 32, y: 32, width: 1, height: 1 });
+    const before = pixel();
+    const requestBlue = jasmine
+      .createSpy("requestBlue")
+      .and.resolveTo(createSolidImage("blue"));
+    const extra = addImageryLayer(requestBlue);
+    extra.alpha = 0;
+    await pollToPromise(() => {
+      renderFrame();
+      return world.tilesLoaded;
+    });
+    expect(requestBlue).toHaveBeenCalledTimes(1);
+    expect(pixel()).toEqual(before);
+    const page = surface._imageryPages._pages[0].texture;
     const command = surface._renderCommands[0];
+    const program = command.shaderProgram;
     const shaderMapSize = surface._shaderPrograms.size;
+    const copy = spyOn(surface._imageryPages._copy, "copy").and.callThrough();
+    const inspector = new SceneGISTextureUnitInspector({ scene: widget.scene });
+    try {
+      extra.alpha = 1;
+      inspector.start();
+      renderFrame();
+      const record = inspector
+        .stop()
+        .records.find(({ samplers }) =>
+          samplers.some(({ name }) => name === "u_sceneGISImageryPage"),
+        );
+      expect(record.usage.bindings).toBe(maximum);
+      expect(pixel()).not.toEqual(before);
+      expect(command.shaderProgram).toBe(program);
+      expect(surface._imageryPages._pages[0].texture).toBe(page);
+      expect(copy).not.toHaveBeenCalled();
+    } finally {
+      inspector.destroy();
+    }
 
     const update = spyOn(ramp, "update").and.callThrough();
-    addImageryLayer();
-    expect(() => renderFrame()).toThrowDeveloperError();
+    const limit = ContextLimits._maximumTextureImageUnits;
+    try {
+      ContextLimits._maximumTextureImageUnits = 1;
+      expect(() => renderFrame()).toThrowDeveloperError();
+    } finally {
+      ContextLimits._maximumTextureImageUnits = limit;
+    }
     expect(update).not.toHaveBeenCalled();
     expect(requestImage).toHaveBeenCalledTimes(maximum - 1);
     expect(surface._publishedMaterial).toBe(ramp);
     expect(surface._renderCommands).toEqual([command]);
     expect(surface._shaderPrograms.size).toBe(shaderMapSize);
+    expect(page.isDestroyed()).toBeFalse();
+
+    const contour = Material.fromType(Material.ElevationContourType, {
+      spacing: 0.25,
+      width: 2.0,
+      color: Color.RED,
+    });
+    materials.push(contour);
+    world.material = contour;
+    addImageryLayer().alpha = 0;
+    renderFrame();
+    await pollToPromise(() => {
+      renderFrame();
+      return world.tilesLoaded;
+    });
+    const visibleProgram = surface._renderCommands[0].shaderProgram;
+    const contourPage = surface._imageryPages._pages[0].texture;
+    expect(surface._groupedShaderLayouts.size).toBe(2);
+    const preflightPrograms = [...surface._groupedShaderLayouts.keys()].map(
+      (key) => surface._shaderPrograms.get(key),
+    );
+
+    widget.scene.camera.setView({
+      orientation: { direction: Cartesian3.UNIT_Z, up: Cartesian3.UNIT_Y },
+    });
+    renderFrame();
+    expect(surface._renderCommands.length).toBe(0);
+    expect(surface._imageryPages).toBeUndefined();
+    expect(contourPage.isDestroyed()).toBeTrue();
+    const created = surface._debug.createdShaders;
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    context.shaderCache.destroyReleasedShaderPrograms();
+    renderFrame();
+    expect(surface._renderCommands.length).toBe(0);
+    expect(surface._debug.createdShaders).toBe(created);
+    expect(link).not.toHaveBeenCalled();
+    expect(
+      preflightPrograms.every((shader) => !shader.isDestroyed()),
+    ).toBeTrue();
+
+    widget.scene.camera.setView({
+      orientation: {
+        direction: new Cartesian3(0, 0, -1),
+        up: Cartesian3.UNIT_Y,
+      },
+    });
+    renderFrame();
+    expect(surface._renderCommands[0].shaderProgram).toBe(visibleProgram);
+    expect(surface._imageryPages).toBeDefined();
+    expect(gl.getError()).toBe(0);
   });
 
   it("keeps the published render state atomic when Material shader compilation fails", function () {

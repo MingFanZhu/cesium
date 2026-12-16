@@ -27,8 +27,9 @@ vec4 sceneGISPlanarVectorEye(vec2 pixel, float depth) {
     return vec4(a.xyz + (b.xyz - a.xyz) * ((-eyeDepth - a.z) / (b.z - a.z)), 1.0);
 }`;
 
-function isMap(command, world) {
-  return command.owner?._world === world && !command.owner._globe;
+function isMap(command, surface) {
+  const owner = command.owner;
+  return owner?._world?._surface === surface && !owner?._globe;
 }
 
 function currentCommand(scene, command) {
@@ -69,6 +70,13 @@ class PlanarVectorOverlays {
     };
   }
 
+  static hasMapCandidate(surface, commands) {
+    return commands.some(
+      (command) =>
+        command.pass === Pass.TERRAIN_CLASSIFICATION && isMap(command, surface),
+    );
+  }
+
   static prepare(renderer, passState) {
     const scene = renderer._scene;
     const world = scene.world;
@@ -79,7 +87,7 @@ class PlanarVectorOverlays {
         range.commands[Pass.TERRAIN_CLASSIFICATION].some(
           (command, index) =>
             index < range.indices[Pass.TERRAIN_CLASSIFICATION] &&
-            isMap(command, world),
+            isMap(command, surface),
         ),
       );
     if (!needed) {
@@ -313,7 +321,7 @@ void main() {
     scene.context.uniformState.updatePass(Pass.TERRAIN_CLASSIFICATION);
     for (let i = 0; i < range.indices[Pass.TERRAIN_CLASSIFICATION]; ++i) {
       const source = range.commands[Pass.TERRAIN_CLASSIFICATION][i];
-      if (!isMap(source, scene.world)) {
+      if (!isMap(source, this.surface)) {
         executeCommand(source, scene, passState);
       } else if (picking) {
         const command = this.derive(source, "pick");
@@ -344,7 +352,7 @@ void main() {
     scene.context.uniformState.updatePass(Pass.TERRAIN_CLASSIFICATION);
     for (let i = 0; i < range.indices[Pass.TERRAIN_CLASSIFICATION]; ++i) {
       const source = range.commands[Pass.TERRAIN_CLASSIFICATION][i];
-      if (!isMap(source, scene.world)) {
+      if (!isMap(source, this.surface)) {
         continue;
       }
       const command = this.derive(source, "color");

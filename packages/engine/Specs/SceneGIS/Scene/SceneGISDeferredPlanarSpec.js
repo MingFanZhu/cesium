@@ -1,13 +1,16 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   BoxGeometry,
   Cartesian2,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  ContextLimits,
   DirectionalLight,
   Event,
   FramebufferManager,
   GeometryInstance,
+  JulianDate,
   Material,
   Matrix4,
   OrthographicFrustum,
@@ -28,6 +31,7 @@ import {
   SceneGISScreenSpaceIndirectLighting,
   SceneGISScreenSpaceReflections,
   SceneGISSurfaceWeather,
+  SceneGISTextureUnitInspector,
   ShadowMode,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
@@ -90,7 +94,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
     });
     target.update(scene.context, 1, 1);
     const copy = scene.context.createViewportQuadCommand(
-      "uniform sampler2D u_texture; uniform vec2 u_pixel; void main(){out_FragColor=texelFetch(u_texture,ivec2(u_pixel),0);}",
+      textureReadbackSource(texture, "u_pixel", "uniform vec2 u_pixel;"),
       {
         framebuffer: target.framebuffer,
         uniformMap: {
@@ -172,7 +176,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
       expect(composed()).toEqualEpsilon([0.1, 0.2, 0.8, 1], 0.003);
       expect(command.pass).toBe(Pass.TRANSLUCENT);
       expect(command.renderState.depthMask).toBeFalse();
-      expect(renderer._planar).toBeUndefined();
+      expect(renderer._fixedGroups.get("planar")).toBeUndefined();
       expect(scene.pick(new Cartesian2(32, 32)).id).toBe("box--2");
       expect(scene.pickPosition(new Cartesian2(32, 32)).z).toEqualEpsilon(
         -1.5,
@@ -200,17 +204,26 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
       expect(command.renderState.depthMask).toBeTrue();
       expect(surface._renderCommands[0]).toBe(command);
       expect(command.vertexArray).toBe(geometry);
-      expect(renderer._planar).toBeDefined();
+      expect(renderer._fixedGroups.get("planar")).toBeDefined();
       expect(surface._debug.createdCommands).toBe(1);
       scene.primitives.remove(behind);
     });
   });
 
-  it("reserves a local-light sampler only for lit translucent terrain", async function () {
+  it("groups a local-light overflow only for lit translucent terrain and recovers from a failed copy", async function () {
     const gl = scene.context._gl;
     const limit = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
     const image = document.createElement("canvas");
     image.width = image.height = 1;
+    const painter = image.getContext("2d");
+    painter.fillStyle = "red";
+    painter.fillRect(0, 0, 1, 1);
+    const blue = document.createElement("canvas");
+    blue.width = blue.height = 1;
+    const bluePainter = blue.getContext("2d");
+    bluePainter.fillStyle = "blue";
+    bluePainter.fillRect(0, 0, 1, 1);
+    const requestBlue = jasmine.createSpy("requestBlue").and.resolveTo(blue);
     const provider = {
       tilingScheme: world.tilingScheme,
       minimumLevel: 0,
@@ -223,7 +236,9 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
     };
     let last;
     for (let i = 0; i < limit; i++) {
-      last = world.imageryLayers.addImageryProvider(provider);
+      last = world.imageryLayers.addImageryProvider(
+        i === limit - 1 ? { ...provider, requestImage: requestBlue } : provider,
+      );
     }
     world.opacity = 0.65;
     await pollToPromise(function () {
@@ -238,15 +253,54 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
           range: 20,
         }),
       );
-      expect(render).toThrowError(/fragment texture units .*localLights=1/);
+      last.alpha = 0;
+      expect(render).not.toThrow();
+      const surface = world._surface;
+      const pages = surface._imageryPages;
+      const texture = pages._pages[0].texture;
+      expect(texture.layers).toBe(2);
+      expect(texture.sizeInBytes).toBe(8);
+      expect(requestBlue).toHaveBeenCalledTimes(1);
+      const copyFirst = pages._copy.copy.bind(pages._copy);
+      const copy = spyOn(pages._copy, "copy").and.callThrough();
+      const command = surface._renderCommands[0];
+      const firstProgram = command.shaderProgram;
+      const pixel = () =>
+        scene.context.readPixels({ x: 32, y: 32, width: 1, height: 1 });
+      const red = pixel();
+      last.alpha = 1;
+      render();
+      expect(pixel()).not.toEqual(red);
+      expect(command.shaderProgram).toBe(firstProgram);
+      expect(pages._pages[0].texture).toBe(texture);
+      expect(copy).not.toHaveBeenCalled();
+
+      const failure = new Error("Planar imagery copy failed.");
+      copy.and.callFake((transfers) => {
+        copyFirst([transfers[0]]);
+        throw failure;
+      });
+      world.imageryLayers.raiseToTop(world.imageryLayers.get(0));
+      expect(render).toThrow(failure);
+      expect(surface._renderCommands.length).toBe(0);
+      expect(surface._imageryPages).toBeUndefined();
+      expect(texture.isDestroyed()).toBeTrue();
+      expect(render).not.toThrow();
+      expect(surface._renderCommands.length).toBeGreaterThan(0);
+      expect(surface._imageryPages).toBeDefined();
+
       last.show = false;
       expect(render).not.toThrow();
+      expect(surface._imageryPages).toBeUndefined();
       last.show = true;
       world.enableLighting = false;
       expect(render).not.toThrow();
+      expect(surface._imageryPages).toBeUndefined();
       world.enableLighting = true;
       world.opacity = 1;
       expect(render).not.toThrow();
+      expect(surface._imageryPages).toBeUndefined();
+      expect(gl.getError()).toBe(0);
     } finally {
       lights.destroy();
     }
@@ -318,7 +372,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
     const texture = renderer._raw.getColorTexture();
     world.show = false;
     render();
-    expect(renderer._planar).toBeUndefined();
+    expect(renderer._fixedGroups.get("planar")).toBeUndefined();
     scene.destroyForSpecs();
     scene = undefined;
     expect(texture.isDestroyed()).toBeTrue();
@@ -352,7 +406,7 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
     scene.backgroundColor = Color.LIME;
     world.opacity = 0.5;
     render();
-    expect(renderer._planar).toBeUndefined();
+    expect(renderer._fixedGroups.get("planar")).toBeUndefined();
     // Native OIT retains its coverage alpha over the untouched background.
     expect(composed()).toEqualEpsilon([0.25, 0.5, 0.25, 0.75], 0.001);
     expect(scene.pickPosition(new Cartesian2(32, 32))).toBeUndefined();
@@ -549,10 +603,155 @@ describe("SceneGIS/Scene/SceneGISDeferredPlanar", function () {
     world.opacity = 0.5;
     scene.backgroundColor = Color.BLACK;
     render();
-    expect(renderer._planar).toBeUndefined();
+    expect(renderer._fixedGroups.get("planar")).toBeUndefined();
     expect(composed().slice(0, 3)).toEqualEpsilon(physical.slice(0, 3), 0.004);
     world.opacity = 1;
     render();
     expect(raw(0)).toEqual(albedo);
+  });
+
+  it("renders translucent imagery past the capacity of shared no-cloud aerial samplers", async function () {
+    scene.highDynamicRange = true;
+    scene.logarithmicDepthBuffer = true;
+    scene.camera.frustum = new PerspectiveFrustum({
+      fov: Math.PI / 3,
+      aspectRatio: 1,
+      near: 0.1,
+      far: 30,
+    });
+    world.opacity = 0.4;
+    const time = JulianDate.fromIso8601("2026-06-21T12:00:00Z");
+    environment = new SceneGISPlanarEnvironment({
+      world,
+      showAtmosphere: false,
+      showSun: false,
+      showMoon: false,
+      sunDirection: Cartesian3.UNIT_Z,
+      moonDirection: new Cartesian3(0, 0, -1),
+    });
+    environment.connectedCallback({});
+    environment.firstUpdate(scene, time);
+    effects = new SceneGISEnvironmentEffects({
+      mode: "planar",
+      world,
+      enabled: true,
+      showAerialPerspective: true,
+      showClouds: false,
+      showCloudShadows: false,
+      showCrepuscularRays: false,
+      showBloom: false,
+      showLensFlare: false,
+    });
+    effects.connectedCallback({});
+    effects.firstUpdate(scene, time);
+    await pollToPromise(() => {
+      effects.update(scene, time);
+      return effects.ready;
+    });
+
+    function addImagery(cssColor, alpha) {
+      const image = document.createElement("canvas");
+      image.width = image.height = 1;
+      const context = image.getContext("2d");
+      context.fillStyle = cssColor;
+      context.fillRect(0, 0, 1, 1);
+      const layer = world.imageryLayers.addImageryProvider({
+        tilingScheme: world.tilingScheme,
+        minimumLevel: 0,
+        maximumLevel: 0,
+        tileWidth: 1,
+        tileHeight: 1,
+        hasAlphaChannel: false,
+        errorEvent: new Event(),
+        requestImage: () => Promise.resolve(image),
+      });
+      layer.alpha = alpha;
+      return layer;
+    }
+
+    const awaitTiles = () => {
+      // Submit requests and prepare the new shader before polling tile readiness.
+      scene.renderForSpecs(time);
+      return pollToPromise(() => {
+        scene.renderForSpecs(time);
+        return world.tilesLoaded;
+      });
+    };
+    for (let i = 0; i < 9; ++i) {
+      addImagery("#c02020", 0.5);
+    }
+    await awaitTiles();
+    const inspector = new SceneGISTextureUnitInspector({ scene });
+    function surface(layerCount, grouped = 0) {
+      inspector.start();
+      scene.renderForSpecs(time);
+      const report = inspector.stop();
+      expect(report.lastFailure).toBeNull();
+      const record = report.records.find(
+        ({ samplers }) =>
+          samplers.some(({ name }) => name === "u_texture0") &&
+          samplers.some(({ name }) => name === "u_sgForward_scatteringTexture"),
+      );
+      const names = record.samplers.map(({ name }) => name);
+      const shared = [
+        "u_sceneGISTransmittanceTexture",
+        "u_sceneGISIrradianceTexture",
+        "u_sgForward_scatteringTexture",
+      ];
+      for (const name of shared) {
+        expect(names.filter((candidate) => candidate === name).length).toBe(1);
+      }
+      expect(names).not.toContain("u_sgForward_transmittanceTexture");
+      expect(names).not.toContain("u_sgForward_irradianceTexture");
+      expect(names).not.toContain("u_sgForward_cloudDistanceTexture");
+      expect(names.filter((name) => /^u_texture\d+$/.test(name)).length).toBe(
+        layerCount - grouped,
+      );
+      expect(names.includes("u_sceneGISImageryPage")).toBe(grouped > 0);
+      expect(record.usage.bindings).toBe(
+        layerCount - grouped + Number(grouped > 0) + 4,
+      );
+      return {
+        programId: record.programId,
+        pixel: scene.context.readPixels({ x: 32, y: 32, width: 1, height: 1 }),
+      };
+    }
+
+    try {
+      const nine = surface(9);
+      const tenth = addImagery("#2020e0", 0);
+      const requestImage = spyOn(
+        tenth.imageryProvider,
+        "requestImage",
+      ).and.callThrough();
+      await awaitTiles();
+      expect(tenth.show).toBe(true);
+      expect(requestImage).toHaveBeenCalled();
+      const transparent = surface(10);
+      expect(transparent.pixel).toEqual(nine.pixel);
+      tenth.alpha = 0.5;
+      const visible = surface(10);
+      expect(visible.pixel).not.toEqual(nine.pixel);
+      expect(visible.programId).toBe(transparent.programId);
+      expect(surface(10)).toEqual(visible);
+      const limit = ContextLimits.maximumTextureImageUnits;
+      const capacity = limit - 4;
+      for (let i = 10; i < capacity; ++i) {
+        addImagery("#c02020", 0);
+      }
+      await awaitTiles();
+      expect(surface(capacity).pixel).toEqual(visible.pixel);
+      const overflow = addImagery("#20e020", 0);
+      await awaitTiles();
+      const paged = surface(capacity + 1, 2);
+      expect(paged.pixel).toEqual(visible.pixel);
+      overflow.alpha = 0.5;
+      const pagedVisible = surface(capacity + 1, 2);
+      expect(pagedVisible.pixel).not.toEqual(paged.pixel);
+      expect(pagedVisible.programId).toBe(paged.programId);
+      expect(scene.context._gl.getError()).toBe(0);
+    } finally {
+      inspector.destroy();
+    }
   });
 });

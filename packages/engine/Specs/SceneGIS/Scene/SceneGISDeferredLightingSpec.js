@@ -1,9 +1,12 @@
+import textureReadbackSource from "./textureReadbackSource.js";
 import {
   Axis,
   Cartesian2,
   Cartesian3,
   Color,
   ColorBlendMode,
+  ClassificationPrimitive,
+  ClassificationType,
   ClippingPlane,
   ClippingPlaneCollection,
   BoxGeometry,
@@ -19,6 +22,7 @@ import {
   Matrix4,
   Model,
   OrthographicFrustum,
+  Pass,
   PerspectiveFrustum,
   PerInstanceColorAppearance,
   PixelDatatype,
@@ -35,6 +39,7 @@ import {
   SceneGISScreenSpaceReflections,
   SceneGISScreenSpaceIndirectLighting,
   SceneGISTemporalAntialiasing,
+  _SceneGISGBuffer as GBuffer,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
@@ -127,13 +132,44 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
     render();
     return model;
   }
+  async function setupMultiFrustumModels(logDepth) {
+    setup();
+    const near = await addModel(true);
+    const far = await addModel(true);
+    near.modelMatrix = Matrix4.multiplyByUniformScale(
+      Matrix4.fromTranslation(new Cartesian3(6999998, 0, 980)),
+      3,
+      new Matrix4(),
+    );
+    far.modelMatrix = Matrix4.multiplyByUniformScale(
+      Matrix4.fromTranslation(new Cartesian3(7000000, 0, 0)),
+      300,
+      new Matrix4(),
+    );
+    scene.camera.setView({
+      destination: new Cartesian3(7000000, 0, 1000),
+      orientation: {
+        direction: new Cartesian3(0, 0, -1),
+        up: new Cartesian3(0, 1, 0),
+      },
+    });
+    scene.camera.frustum = new PerspectiveFrustum({
+      near: 1,
+      far: 2000,
+      fov: Math.PI / 3,
+      aspectRatio: 1,
+    });
+    scene.farToNearRatio = scene.logarithmicDepthFarToNearRatio = 10;
+    scene.logarithmicDepthBuffer = logDepth;
+    return near;
+  }
   function sample(texture, x = 32, y = 32) {
     const target = new FramebufferManager({
       pixelDatatype: PixelDatatype.FLOAT,
     });
     target.update(scene.context, 1, 1);
     const command = scene.context.createViewportQuadCommand(
-      "uniform sampler2D u_texture; uniform vec2 u_pixel; void main(){out_FragColor=texelFetch(u_texture,ivec2(u_pixel),0);}",
+      textureReadbackSource(texture, "u_pixel", "uniform vec2 u_pixel;"),
       {
         framebuffer: target.framebuffer,
         uniformMap: {
@@ -232,6 +268,28 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
     expect(renderer.drawCount).toBe(count);
     expect(renderer.groupCount).toBe(1);
     expect(renderer.lightDrawCount).toBe(1);
+    const base = renderer._raw.texture;
+    const light = renderer._groups[0].command;
+    const program = light.shaderProgram;
+    const name = "u_sceneGISDeferredBaseMaterial";
+    expect(program.allUniforms[name]).toBeDefined();
+    const gl = scene.context._gl;
+    const active = Array.from(
+      { length: gl.getProgramParameter(program._program, gl.ACTIVE_UNIFORMS) },
+      (_, index) => gl.getActiveUniform(program._program, index),
+    ).filter((uniform) => uniform.name === name);
+    expect(active.length).toBe(1);
+    expect(active[0].type).toBe(gl.SAMPLER_2D_ARRAY);
+    expect(active[0].size).toBe(1);
+    expect(light.uniformMap.u_sceneGISDeferredBaseMaterial()).toBe(base);
+    expect(base.sizeInBytes).toBe(
+      scene.drawingBufferWidth * scene.drawingBufferHeight * 32,
+    );
+    for (let index = 0; index < 4; ++index) {
+      const attachment = renderer._raw.framebuffer.getColorTexture(index);
+      expect(attachment._texture).toBe(base._texture);
+      expect(attachment._sceneGISArrayLayer).toBe(index);
+    }
     const specular = renderer._raw.getColorTexture(2);
     expect(sample(specular, 9, 9)[3]).toBe(1);
     expect(sample(specular, 33, 53)[3]).toBe(1);
@@ -353,8 +411,251 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
     expect(color(44)).toEqualEpsilon(green, 0.001);
     scene.primitives.remove(model);
     render();
-    expect(renderer._modelGroups.size).toBe(0);
+    expect(renderer._modelGroups._representatives.size).toBe(0);
   });
+  function expectRenderFailure(failure) {
+    let observed;
+    const remove = scene.renderError.addEventListener((_scene, error) => {
+      observed = error;
+    });
+    try {
+      expect(render).toThrow(failure);
+    } finally {
+      remove();
+    }
+    expect(observed).toBe(failure);
+  }
+
+  async function checkModelGroupReplacementFailure(recover) {
+    setup();
+    const model = await addModel();
+    const oldGroup = renderer._groups[0];
+    const groups = renderer._modelGroups._representatives.get(model);
+    const [key] = Array.from(groups.keys());
+    const oldProgram = oldGroup.command.shaderProgram;
+    const oldReference = oldProgram._cachedShader;
+    expect(oldReference.count).toBe(1);
+    const originalUniforms = oldGroup.sourceUniforms;
+    const expectedColor = color();
+    const { drawCount, lightDrawCount } = renderer;
+    scene.requestRenderMode = true;
+
+    const failure = new Error("Model group program acquisition failed");
+    const cache = scene.context.shaderCache;
+    const getProgram = cache.getShaderProgram;
+    let replacing = false;
+    let failures = 0;
+    const get = spyOn(cache, "getShaderProgram").and.callFake(
+      function (options) {
+        if (
+          replacing &&
+          failures === 0 &&
+          options.fragmentShaderSource.defines?.includes(
+            "SCENEGIS_DEFERRED_LIGHTING",
+          )
+        ) {
+          ++failures;
+          expect(groups.has(key)).toBe(false);
+          expect(oldReference.count).toBe(0);
+          expect(cache._shadersToRelease[oldReference.keyword]).toBe(
+            oldReference,
+          );
+          throw failure;
+        }
+        return getProgram.call(this, options);
+      },
+    );
+    const begin = renderer.begin;
+    const replace = spyOn(renderer, "begin").and.callFake(function (passState) {
+      const range = scene._view.frustumCommandsList[0];
+      const command = range.commands[Pass.OPAQUE].find(
+        (command) => command.owner === model,
+      );
+      // Use the retired group's inputs with a temporary object identity.
+      command.uniformMap = { ...originalUniforms };
+      replacing = true;
+      try {
+        return begin.call(this, passState);
+      } finally {
+        replacing = false;
+        command.uniformMap = originalUniforms;
+      }
+    });
+
+    scene.requestRender();
+    expectRenderFailure(failure);
+    replace.and.callThrough();
+    expect(failures).toBe(1);
+    expect(renderer._active).toBe(false);
+    expect(renderer.ready).toBe(false);
+    expect(groups.has(key)).toBe(false);
+    expect(renderer._groups).not.toContain(oldGroup);
+    expect(oldReference.count).toBe(0);
+    expect(scene.context._gl.getError()).toBe(0);
+
+    if (!recover) {
+      scene.destroyForSpecs();
+      scene = undefined;
+      expect(oldReference.count).toBe(0);
+      expect(oldProgram.isDestroyed()).toBe(true);
+      return;
+    }
+
+    scene.requestRender();
+    render();
+    const current = groups.get(key);
+    expect(renderer._groups[0]).toBe(current);
+    expect(current).not.toBe(oldGroup);
+    expect(current.sourceUniforms).toBe(originalUniforms);
+    const program = current.command.shaderProgram;
+    const reference = program._cachedShader;
+    expect(reference.count).toBe(1);
+    expect(cache._shadersToRelease[reference.keyword]).toBeUndefined();
+    expect(color()).toEqual(expectedColor);
+
+    cache.destroyReleasedShaderPrograms();
+    expect(program.isDestroyed()).toBe(false);
+    const gl = scene.context._gl;
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    get.calls.reset();
+    scene.requestRender();
+    render();
+    expect(renderer._groups[0]).toBe(current);
+    expect(current.command.shaderProgram).toBe(program);
+    expect(renderer.drawCount).toBe(drawCount);
+    expect(renderer.lightDrawCount).toBe(lightDrawCount);
+    expect(link).not.toHaveBeenCalled();
+    expect(
+      get.calls
+        .allArgs()
+        .some(([options]) =>
+          options.fragmentShaderSource.defines?.includes(
+            "SCENEGIS_DEFERRED_LIGHTING",
+          ),
+        ),
+    ).toBe(false);
+    expect(color()).toEqual(expectedColor);
+    expect(gl.getError()).toBe(0);
+  }
+
+  [true, false].forEach(function (recover) {
+    const action = recover ? "redraws" : "destroys";
+    it(`${action} after failing to acquire a replacement model group's program`, function () {
+      return checkModelGroupReplacementFailure(recover);
+    });
+  });
+
+  it("retires a representative from an interrupted selection when it leaves before redraw", async function () {
+    setup();
+    const left = await addModel(false, false, -2);
+    const right = await addModel(false, false, 2);
+    left.lightColor = new Cartesian3(2, 0, 0);
+    right.lightColor = new Cartesian3(0, 2, 0);
+    render();
+    expect(renderer.groupCount).toBe(2);
+    const [departing, remaining] = renderer._groups;
+    const { representative: departed } = departing;
+    const { representative: survivor } = remaining;
+    const survivorPixel = survivor === left ? 16 : 48;
+    const expected = color(survivorPixel);
+    const representatives = renderer._modelGroups._representatives;
+    const departedProgram = departing.command.shaderProgram;
+    const survivingProgram = remaining.command.shaderProgram;
+    const departedReference = departedProgram._cachedShader;
+    const survivingReference = survivingProgram._cachedShader;
+    const departedCount = departedReference.count;
+    const survivingCount = survivingReference.count;
+    const context = scene.context;
+    const cache = context.shaderCache;
+    const release = spyOn(cache, "releaseShaderProgram").and.callThrough();
+    const returned = (program) =>
+      release.calls.allArgs().filter(([released]) => released === program)
+        .length;
+
+    const failure = new Error("Later model group program acquisition failed");
+    let replacing = false;
+    let failures = 0;
+    const getProgram = cache.getShaderProgram;
+    const isLighting = (options) =>
+      options.fragmentShaderSource.defines?.includes(
+        "SCENEGIS_DEFERRED_LIGHTING",
+      );
+    const get = spyOn(cache, "getShaderProgram").and.callFake(
+      function (options) {
+        if (replacing && failures === 0 && isLighting(options)) {
+          ++failures;
+          expect(renderer._groups).toEqual([departing]);
+          expect(representatives.get(survivor).size).toBe(0);
+          expect(survivingReference.count).toBe(survivingCount - 1);
+          throw failure;
+        }
+        return getProgram.call(this, options);
+      },
+    );
+    const begin = renderer.begin;
+    const replace = spyOn(renderer, "begin").and.callFake(function (passState) {
+      const range = scene._view.frustumCommandsList[0];
+      const command = range.commands[Pass.OPAQUE].find(
+        (command) => command.owner === survivor,
+      );
+      const uniforms = command.uniformMap;
+      command.uniformMap = { ...uniforms };
+      replacing = true;
+      try {
+        return begin.call(this, passState);
+      } finally {
+        replacing = false;
+        command.uniformMap = uniforms;
+      }
+    });
+    scene.requestRenderMode = true;
+    scene.requestRender();
+    expectRenderFailure(failure);
+    replace.and.callThrough();
+    expect(failures).toBe(1);
+    expect(returned(survivingProgram)).toBe(1);
+    expect(representatives.has(departed)).toBe(true);
+    expect(renderer.ready).toBe(false);
+
+    departed.show = false;
+    release.calls.reset();
+    scene.requestRender();
+    render();
+    const [current] = renderer._groups;
+    expect(current.representative).toBe(survivor);
+    expect(current).not.toBe(remaining);
+    expect(current.command.shaderProgram).toBe(survivingProgram);
+    expect(representatives.has(departed)).toBe(false);
+    expect(returned(departedProgram)).toBe(1);
+    expect(departedReference.count).toBe(departedCount - 1);
+    expect(survivingReference.count).toBe(
+      survivingCount - Number(departedReference === survivingReference),
+    );
+    expect(color(survivorPixel)).toEqual(expected);
+
+    cache.destroyReleasedShaderPrograms();
+    expect(survivingProgram.isDestroyed()).toBe(false);
+    expect(departedProgram.isDestroyed()).toBe(departedReference.count === 0);
+    const gl = context._gl;
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    get.calls.reset();
+    release.calls.reset();
+    scene.requestRender();
+    render();
+    expect(renderer._groups).toEqual([current]);
+    expect(current.command.shaderProgram).toBe(survivingProgram);
+    expect(renderer.groupCount).toBe(1);
+    expect(renderer.drawCount).toBe(1);
+    expect(renderer.lightDrawCount).toBe(1);
+    expect(returned(departedProgram)).toBe(0);
+    expect(get.calls.allArgs().some(([options]) => isLighting(options))).toBe(
+      false,
+    );
+    expect(link).not.toHaveBeenCalled();
+    expect(color(survivorPixel)).toEqual(expected);
+    expect(gl.getError()).toBe(0);
+  });
+
   it("preserves opaque and translucent native silhouettes with deferred model lighting", async function () {
     setup();
     const model = await addModel();
@@ -515,19 +816,7 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
   });
   [false, true].forEach((logDepth) => {
     it(`collects multi-frustum materials before lighting and transparency with log depth ${logDepth}`, async function () {
-      setup();
-      const near = await addModel(true);
-      const far = await addModel(true);
-      near.modelMatrix = Matrix4.multiplyByUniformScale(
-        Matrix4.fromTranslation(new Cartesian3(6999998, 0, 980)),
-        3,
-        new Matrix4(),
-      );
-      far.modelMatrix = Matrix4.multiplyByUniformScale(
-        Matrix4.fromTranslation(new Cartesian3(7000000, 0, 0)),
-        300,
-        new Matrix4(),
-      );
+      const near = await setupMultiFrustumModels(logDepth);
       scene.primitives.add(
         new Primitive({
           asynchronous: false,
@@ -551,21 +840,6 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
           }),
         }),
       );
-      scene.camera.setView({
-        destination: new Cartesian3(7000000, 0, 1000),
-        orientation: {
-          direction: new Cartesian3(0, 0, -1),
-          up: new Cartesian3(0, 1, 0),
-        },
-      });
-      scene.camera.frustum = new PerspectiveFrustum({
-        near: 1,
-        far: 2000,
-        fov: Math.PI / 3,
-        aspectRatio: 1,
-      });
-      scene.farToNearRatio = scene.logarithmicDepthFarToNearRatio = 10;
-      scene.logarithmicDepthBuffer = logDepth;
       render();
       expect(scene._view.frustumCommandsList.length).toBeGreaterThan(1);
       expect(color(27)).toEqualEpsilon([0.2, 0.3, 0.4, 1], 0.002);
@@ -616,6 +890,252 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
       expect(scene.context._gl.getError()).toBe(0);
     });
   });
+  it("assembles only the actual multi-frustum view and detaches its depth before release", async function () {
+    await setupMultiFrustumModels(false);
+    scene.primitives.add(
+      new ClassificationPrimitive({
+        asynchronous: false,
+        classificationType: ClassificationType.CESIUM_3D_TILE,
+        geometryInstances: new GeometryInstance({
+          geometry: BoxGeometry.fromDimensions({
+            dimensions: new Cartesian3(200, 200, 20),
+          }),
+          attributes: {
+            color: ColorGeometryInstanceAttribute.fromColor(Color.RED),
+          },
+          modelMatrix: Matrix4.fromTranslation(new Cartesian3(7000000, 0, 0)),
+        }),
+      }),
+    );
+    const probe = new GBuffer(scene);
+    probe.debugView = 8;
+    probe.enabled = true;
+    const inspectDepth = () =>
+      (probe._debug._uniformMap ?? probe._debug.uniforms).u_depth();
+
+    scene.farToNearRatio = 1000000;
+    render();
+    expect(renderer._multiFrustum).toBe(false);
+    const single = renderer._framebuffer;
+    const raw = renderer._raw.texture;
+    const gl = scene.context._gl;
+    const assemblies = [];
+    const attach = gl.framebufferTextureLayer;
+    spyOn(gl, "framebufferTextureLayer").and.callFake(
+      function (target, attachment, texture, level, layer) {
+        if (
+          attachment === gl.COLOR_ATTACHMENT0 &&
+          texture === raw._texture &&
+          layer === 0
+        ) {
+          assemblies.push(gl.getParameter(gl.FRAMEBUFFER_BINDING));
+        }
+        return attach.apply(this, arguments);
+      },
+    );
+
+    scene.farToNearRatio = 10;
+    render();
+    expect(renderer._multiFrustum).toBe(true);
+    expect(single.isDestroyed()).toBe(true);
+    const independent = renderer._framebuffer;
+    const ownedDepth = renderer._linearDepth;
+    const classificationView = renderer._classificationView;
+    expect(classificationView).toBeDefined();
+    expect(assemblies).toEqual([independent._framebuffer]);
+    expect(independent.getColorTexture(5)).toBe(ownedDepth);
+    expect(ownedDepth).toBe(renderer._depth.getColorTexture());
+    expect(ownedDepth.pixelFormat).toBe(PixelFormat.RG);
+    const pixel = color(27);
+    const nearDepth = sample(ownedDepth, 27);
+    const farDepth = sample(ownedDepth, 36);
+    const { drawCount, lightDrawCount } = renderer;
+    expect(nearDepth[1]).toBeLessThan(farDepth[1]);
+
+    const ssr = new SceneGISScreenSpaceReflections({
+      scene,
+      enabled: true,
+      temporalFiltering: false,
+    });
+    const destroyOwned = ownedDepth.destroy;
+    const ownedRelease = spyOn(ownedDepth, "destroy").and.callFake(function () {
+      expect(independent.isDestroyed()).toBe(true);
+      expect(renderer._framebuffer).toBeUndefined();
+      expect(renderer._attachedDepth).toBeUndefined();
+      return destroyOwned.call(this);
+    });
+    render();
+    expect(ownedRelease).toHaveBeenCalledTimes(1);
+    const shared = renderer._framebuffer;
+    const sharedDepth = ssr._state.depth.getColorTexture();
+    expect(assemblies).toEqual([assemblies[0], shared._framebuffer]);
+    expect(shared.getColorTexture(5)).toBe(sharedDepth);
+    expect(renderer._classificationView).toBe(classificationView);
+    expect(renderer._raw.texture).toBe(raw);
+    expect(probe.ready).toBe(true);
+    expect(inspectDepth()).toBe(sharedDepth);
+
+    const destroyShared = sharedDepth.destroy;
+    const sharedRelease = spyOn(sharedDepth, "destroy").and.callFake(
+      function () {
+        expect(shared.isDestroyed()).toBe(true);
+        expect(renderer._framebuffer).toBeUndefined();
+        expect(renderer._attachedDepth).toBeUndefined();
+        expect(renderer._linearDepth).toBeUndefined();
+        expect(probe.ready).toBe(false);
+        expect(inspectDepth()).toBe(scene.context.defaultTexture);
+        return destroyShared.call(this);
+      },
+    );
+    ssr.destroy();
+    expect(sharedRelease).toHaveBeenCalledTimes(1);
+    expect(sharedDepth.isDestroyed()).toBe(true);
+    expect(renderer._classificationView).toBe(classificationView);
+    expect(classificationView.isDestroyed()).toBe(false);
+    expect(probe.ready).toBe(false);
+    expect(inspectDepth()).toBe(scene.context.defaultTexture);
+
+    render();
+    const restored = renderer._framebuffer;
+    const currentDepth = renderer._linearDepth;
+    expect(assemblies).toEqual([
+      assemblies[0],
+      assemblies[1],
+      restored._framebuffer,
+    ]);
+    expect(restored.getColorTexture(5)).toBe(currentDepth);
+    expect(renderer._classificationView).toBe(classificationView);
+    expect(probe.ready).toBe(true);
+    expect(inspectDepth()).toBe(currentDepth);
+    render();
+    expect(assemblies.length).toBe(3);
+    expect(renderer._framebuffer).toBe(restored);
+    expect(renderer._linearDepth).toBe(currentDepth);
+    expect(renderer.drawCount).toBe(drawCount);
+    expect(renderer.lightDrawCount).toBe(lightDrawCount);
+    expect(color(27)).toEqual(pixel);
+    expect(sample(currentDepth, 27)).toEqual(nearDepth);
+    expect(sample(currentDepth, 36)).toEqual(farDepth);
+    expect(gl.getError()).toBe(0);
+  });
+
+  async function checkFrustumFramebufferReplacementFailure(recover) {
+    await setupMultiFrustumModels(false);
+    render();
+    expect(renderer._multiFrustum).toBe(true);
+    const expectedColor = color(27);
+    expect(expectedColor).toEqualEpsilon([0.2, 0.3, 0.4, 1], 0.002);
+    const { drawCount, lightDrawCount } = renderer;
+    const raw = renderer._raw.texture;
+    const ownedDepth = renderer._depth.getColorTexture();
+    expect(renderer._attachedDepth).toBe(ownedDepth);
+
+    const ssr = new SceneGISScreenSpaceReflections({
+      scene,
+      enabled: true,
+      temporalFiltering: false,
+    });
+    scene.requestRenderMode = true;
+    const failure = new Error("Multi-frustum framebuffer replacement failed");
+    const retired = renderer._framebuffer;
+    let sharedDepth;
+    let insideFirstFrustum = false;
+    let failures = 0;
+    let assemblies = 0;
+    const beginFrustum = renderer.beginFrustum;
+    spyOn(renderer, "beginFrustum").and.callFake(function (index, passState) {
+      insideFirstFrustum = this._multiFrustum && !this._linearDepth;
+      try {
+        return beginFrustum.call(this, index, passState);
+      } finally {
+        insideFirstFrustum = false;
+      }
+    });
+    const gl = scene.context._gl;
+    const create = gl.createFramebuffer;
+    spyOn(gl, "createFramebuffer").and.callFake(function () {
+      if (insideFirstFrustum) {
+        ++assemblies;
+        if (failures === 0) {
+          ++failures;
+          expect(retired.isDestroyed()).toBe(true);
+          sharedDepth = ssr._state.depth.getColorTexture();
+          throw failure;
+        }
+      }
+      return create.call(this);
+    });
+
+    scene.requestRender();
+    expectRenderFailure(failure);
+    expect(failures).toBe(1);
+    expect(assemblies).toBe(1);
+    expect(renderer._active).toBe(false);
+    expect(renderer.ready).toBe(false);
+    expect(renderer._framebuffer).toBeUndefined();
+    expect(renderer._attachedDepth).toBeUndefined();
+    expect(renderer._linearDepth).toBeUndefined();
+    expect(renderer._depth).toBeUndefined();
+    expect(ownedDepth.isDestroyed()).toBe(true);
+    expect(raw.isDestroyed()).toBe(false);
+    expect(sharedDepth.isDestroyed()).toBe(false);
+    expect(gl.getError()).toBe(0);
+
+    if (!recover) {
+      scene.destroyForSpecs();
+      scene = undefined;
+      expect(raw.isDestroyed()).toBe(true);
+      expect(sharedDepth.isDestroyed()).toBe(true);
+      return;
+    }
+
+    scene.requestRender();
+    render();
+    expect(renderer.ready && ssr.ready).toBe(true);
+    expect(assemblies).toBe(2);
+    const framebuffer = renderer._framebuffer;
+    expect(framebuffer.numberOfColorAttachments).toBe(5);
+    expect(framebuffer.getColorTexture(4)).toBe(sharedDepth);
+    expect(framebuffer.depthStencilTexture).toBe(
+      renderer._source.depthStencilTexture,
+    );
+    expect(framebuffer.destroyAttachments).toBe(false);
+    expect(renderer._attachedDepth).toBe(sharedDepth);
+    expect(renderer._linearDepth).toBe(sharedDepth);
+    expect(renderer._raw.texture).toBe(raw);
+    expect(renderer.drawCount).toBe(drawCount);
+    expect(renderer.lightDrawCount).toBe(lightDrawCount);
+    expect(color(27)).toEqual(expectedColor);
+    const nearDepth = sample(sharedDepth, 27);
+    expect(nearDepth[0]).toBeGreaterThan(10);
+    expect(nearDepth[0]).toBeLessThan(30);
+
+    scene.context.shaderCache.destroyReleasedShaderPrograms();
+    const link = spyOn(gl, "linkProgram").and.callThrough();
+    scene.requestRender();
+    render();
+    expect(assemblies).toBe(2);
+    expect(renderer._framebuffer).toBe(framebuffer);
+    expect(renderer._linearDepth).toBe(sharedDepth);
+    expect(renderer.drawCount).toBe(drawCount);
+    expect(renderer.lightDrawCount).toBe(lightDrawCount);
+    expect(link).not.toHaveBeenCalled();
+    expect(color(27)).toEqual(expectedColor);
+    expect(sample(sharedDepth, 27)).toEqual(nearDepth);
+    expect(gl.getError()).toBe(0);
+    renderer.destroy();
+    expect(framebuffer.isDestroyed()).toBe(true);
+    expect(raw.isDestroyed()).toBe(true);
+    expect(sharedDepth.isDestroyed()).toBe(false);
+  }
+
+  [true, false].forEach(function (recover) {
+    const action = recover ? "redraws" : "destroys";
+    it(`${action} after failing to assemble the shared multi-frustum framebuffer`, function () {
+      return checkFrustumFramebufferReplacementFailure(recover);
+    });
+  });
+
   [false, true].forEach((unlit) => {
     it(`evaluates ${unlit ? "unlit" : "PBR"} lighting and retains picking`, async function () {
       setup();
@@ -739,7 +1259,12 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
       const state =
         name === "ao" ? ao._sceneGISAmbientOcclusion : effect._state;
       const before = color(36);
-      expect(state.raw.getDepthStencilTexture()).toBeUndefined();
+      const colorTargets = name === "ssr" ? state.rays : state.main.snapshot;
+      if (name === "ao") {
+        expect(colorTargets).toBeUndefined();
+      } else {
+        expect(colorTargets.getDepthStencilTexture()).toBeUndefined();
+      }
       render();
       expect(renderer._depth).toBeUndefined();
       expect(renderer._linearDepth).toBe(state.depth.getColorTexture());
@@ -798,7 +1323,7 @@ describe("SceneGIS/Scene/SceneGISDeferredLighting", function () {
     expect(depth.isDestroyed()).toBe(true);
     expect(borrowedDepth.isDestroyed()).toBe(false);
     expect(renderer.ready).toBe(false);
-    expect(renderer._modelGroups.size).toBe(0);
+    expect(renderer._modelGroups._representatives.size).toBe(0);
   });
   it("keeps independent Model lightColor, SH and live IBL factors", async function () {
     setup();

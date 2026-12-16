@@ -1,4 +1,3 @@
-uniform sampler2D u_sceneGISDeferredSpecular;
 uniform float u_sceneGISDeferredGroup;
 uniform sampler2D u_sceneGISPointLitColor;
 uniform bool u_sceneGISPointClassified;
@@ -19,7 +18,7 @@ uniform vec4 model_outlineColor;
 
 vec3 sceneGISPointColorCorrection(vec3 correction, ivec2 pixel)
 {
-    if (texelFetch(u_sceneGISDeferredSpecular, pixel, 0).a != u_sceneGISDeferredGroup) {
+    if (sceneGISReadDeferredSpecular(pixel).a != u_sceneGISDeferredGroup) {
         discard;
     }
     // Native post-lighting stages have the affine form A * gamma(color) + C.

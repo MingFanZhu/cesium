@@ -9,19 +9,19 @@ vec3 sceneGISLocalPositionEC()
 void main()
 {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
-    vec4 specular = texelFetch(u_sceneGISDeferredSpecular, pixel, 0);
+    vec4 specular = sceneGISReadDeferredSpecular(pixel);
     if (specular.a != u_sceneGISDeferredGroup) {
         discard;
     }
-    vec4 diffuse = texelFetch(u_sceneGISDeferredDiffuse, pixel, 0);
-    vec4 normal = texelFetch(u_sceneGISDeferredNormal, pixel, 0);
+    vec4 diffuse = sceneGISReadDeferredDiffuse(pixel);
+    vec4 normal = sceneGISReadDeferredNormal(pixel);
     czm_material material;
     material.diffuse = diffuse.rgb;
     material.alpha = diffuse.a;
     material.normal = normalize(normal.xyz);
     material.shininess = normal.w;
     material.specular = specular.r;
-    material.emission = texelFetch(u_sceneGISDeferredEmission, pixel, 0).rgb;
+    material.emission = sceneGISReadDeferredEmission(pixel).rgb;
     #ifdef ONLY_SUN_LIGHTING
     out_FragColor = czm_private_phong(normalize(-sceneGISLocalPositionEC()), material, czm_sunDirectionEC);
     #else

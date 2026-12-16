@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   _SceneGISAtmosphereReferenceFrame as ReferenceFrame,
   _SceneGISGaussianPagedRender as PagedRender,
+  _SceneGISGlobeMaterial,
   BoundingRectangle,
   BoundingSphere,
   Cartesian2,
@@ -10856,6 +10857,7 @@ ${hardCascadeLibrary}`;
       return;
     }
     await publishPlanarResources(true);
+    effects.update(scene, scene.frameState.time);
     const resources = effects._pipeline._resources;
     const command = resources.aerialCommand;
     const input = scene.context.defaultTexture;
@@ -10876,6 +10878,63 @@ ${hardCascadeLibrary}`;
     expect(effects._pipeline._resources).toBe(resources);
     expect(fetch).not.toHaveBeenCalled();
     expect(compile).not.toHaveBeenCalled();
+
+    const lighting = scene.frameState._sceneGISPlanarLighting;
+    const query = lighting.getTranslucentSurfaceAerialTextureCount;
+    const selection = spyOn(
+      effects._pipeline,
+      "currentAerialProgram",
+    ).and.callThrough();
+    const view = scene._environmentState;
+    const previousPostProcess = view.usePostProcess;
+    view.usePostProcess = true;
+    try {
+      expect(effects._pipeline._showClouds).toBe(false);
+      for (const logDepth of [false, true]) {
+        scene.frameState.useLogDepth = logDepth;
+        const program = logDepth
+          ? resources.aerialLogDepthProgram
+          : resources.aerialProgram;
+        expect(program.fragmentShaderSource.defines).not.toContain(
+          "SCENEGIS_NO_CLOUDS",
+        );
+        expect(query()).toBe(3);
+        expect(selection.calls.mostRecent().returnValue).toBe(program);
+      }
+
+      // Feed the actual published program's demand into the Globe budget.
+      const limit = ContextLimits.maximumTextureImageUnits;
+      const budgetFrame = {
+        passes: { render: true },
+        globeTranslucencyState: { translucent: true },
+        shadowState: { shadowsEnabled: true },
+        _sceneGISGlobeLighting: lighting,
+      };
+      const globeCapacity = (afterNative) =>
+        _SceneGISGlobeMaterial(
+          afterNative,
+          undefined,
+          true,
+          false,
+          budgetFrame,
+        );
+      const firstBatch = globeCapacity(limit - 2);
+      expect(firstBatch).toBe(limit - 7);
+      if (limit === 16) {
+        expect([firstBatch, 14 - firstBatch]).toEqual([9, 5]);
+      }
+      budgetFrame.shadowState.shadowsEnabled = false;
+      expect(globeCapacity(limit - 1)).toBe(firstBatch);
+
+      view.usePostProcess = false;
+      expect(query()).toBe(0);
+      budgetFrame.shadowState.shadowsEnabled = true;
+      expect(globeCapacity(limit - 2)).toBe(limit - 5);
+      expect(fetch).not.toHaveBeenCalled();
+      expect(compile).not.toHaveBeenCalled();
+    } finally {
+      view.usePostProcess = previousPostProcess;
+    }
   });
 
   it("reconstructs immutable linear and log depth exactly across both worlds", async function () {
@@ -20616,7 +20675,7 @@ ${hardCascadeLibrary}`;
     if (!SceneGISEnvironmentEffects.isSupported(scene)) {
       return;
     }
-    await publishPlanarResources();
+    await publishPlanarResources(true);
     effects.showAtmosphere = false;
     effects.aerialRadianceScale = 10.0;
     environment.sunDirection = Cartesian3.normalize(
@@ -20624,6 +20683,8 @@ ${hardCascadeLibrary}`;
       new Cartesian3(),
     );
     environment.update(scene, scene.frameState.time);
+    // Publish the current Sun and cloud state before rendering.
+    effects.update(scene, scene.frameState.time);
     scene.canvas.width = 64;
     scene.canvas.height = 64;
     let capturedDepthTexture;

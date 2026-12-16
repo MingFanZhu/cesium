@@ -41,8 +41,12 @@ const SceneGISWaterFrame = {
     state.needsBackground = false;
     state.ready = false;
     state.captureDraws = 0;
+    if (state.borrowed) {
+      state.colorTexture = state.depthTexture = undefined;
+    }
     state.borrowed = false;
     if (state.finalDepth) {
+      state.finalDepth.sourceDepth = undefined;
       state.finalDepth.captured = false;
     }
   },
@@ -200,6 +204,10 @@ const SceneGISWaterFrame = {
       !scene.frameState._sceneGISWater?.drawing
     );
   },
+  prepareDeferredColor(texture) {
+    texture.generateMipmap();
+    texture.sampler = sampler;
+  },
   capture(scene) {
     const s = scene.frameState._sceneGISWater;
     if (!s?.visible || !scene.frameState.passes.render) {
@@ -211,8 +219,6 @@ const SceneGISWaterFrame = {
     }
     if (deferred?.ready && deferred._waterReady) {
       s.colorTexture = deferred._waterColor.getColorTexture();
-      s.colorTexture.generateMipmap();
-      s.colorTexture.sampler = sampler;
       s.depthTexture = deferred._linearDepth;
       s.borrowed = true;
       s.ready = true;

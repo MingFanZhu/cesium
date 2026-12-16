@@ -13,6 +13,7 @@ import {
   PixelFormat,
   SceneGISReflectionProbe,
   SceneGISReflectionProbeCollection,
+  SceneGISTextureUnitInspector,
   SceneGISLightCollection,
   SceneGISPointLight,
   ShaderSource,
@@ -25,7 +26,7 @@ import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
 describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
-  let scene, collection, sky, resources, frame, record, shaders;
+  let scene, collection, sky, resources, frame, record, shaders, drawSpy;
   const time = JulianDate.fromIso8601("2026-06-21T12:00:00Z");
   function render() {
     scene.renderForSpecs(time);
@@ -149,12 +150,12 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
     );
     return value;
   }
-  function addProbe() {
+  function addProbe(offset = new Cartesian3(0, -2, 0)) {
     return collection.add(
       new SceneGISReflectionProbe({
         modelMatrix: Matrix4.multiply(
           frame,
-          Matrix4.fromTranslation(new Cartesian3(0, -2, 0)),
+          Matrix4.fromTranslation(offset),
           new Matrix4(),
         ),
         halfSize: new Cartesian3(8, 8, 8),
@@ -210,10 +211,54 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
       }),
     );
   }
+  function inspectProbes(receiver, inspector) {
+    drawSpy ??= spyOn(scene.context, "draw").and.callThrough();
+    drawSpy.calls.reset();
+    inspector.start();
+    render();
+    const report = inspector.stop();
+    const group = scene._sceneGISDeferred._groups.find(
+      (group) => group.representative === receiver,
+    );
+    const [command, , override] = drawSpy.calls
+      .allArgs()
+      .find(([command, , override]) => {
+        const program = override ?? command.shaderProgram;
+        return (
+          program.fragmentShaderSource.defines.includes(
+            "SCENEGIS_DEFERRED_LIGHTING",
+          ) && command.uniformMap?.u_sceneGISDeferredGroup?.() === group.id
+        );
+      });
+    const program = override ?? command.shaderProgram;
+    const entry = report.records.find(
+      (record) => record.programId === program.id,
+    );
+    expect(entry.role).toBe("main");
+    const probes = entry.samplers.filter((sampler) =>
+      /^u_sceneGIS(?:Probe|Visibility)[01]$/.test(sampler.name),
+    );
+    const units = probes.map((sampler) => sampler.firstUnit);
+    expect(new Set(units).size).toBe(probes.length);
+    const gl = scene.context._gl;
+    for (const sampler of probes) {
+      const location = gl.getUniformLocation(
+        program._program,
+        sampler.bindingName,
+      );
+      expect(gl.getUniform(program._program, location)).toBe(sampler.firstUnit);
+    }
+    return {
+      program,
+      uniformMap: command.uniformMap,
+      names: probes.map((sampler) => sampler.name).sort(),
+    };
+  }
   beforeEach(function () {
     scene = createScene();
     resources = [];
     shaders = [];
+    drawSpy = undefined;
     scene.highDynamicRange = true;
     scene.fog.enabled = false;
     scene.skyAtmosphere = scene.skyBox = scene.sun = scene.moon = undefined;
@@ -327,6 +372,104 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
     });
   });
 
+  it("matches deferred sampler kinds and compact slots to the current capture and material", async function () {
+    setup();
+    const receiver = await model(
+      Cartesian3.ZERO,
+      [0, 0, 0],
+      Cartesian3.ONE,
+      true,
+    );
+    const emitter = await model(
+      new Cartesian3(0, -6, 0),
+      [5, 0.05, 0.01],
+      new Cartesian3(5, 0.5, 5),
+    );
+    receiver.imageBasedLighting.imageBasedLightingFactor = new Cartesian2(
+      0.7,
+      1,
+    );
+    const inspector = new SceneGISTextureUnitInspector({ scene });
+    const inspect = () => inspectProbes(receiver, inspector);
+    const radiance = ["u_sceneGISProbe0", "u_sceneGISProbe1"];
+    const visibility = ["u_sceneGISVisibility0", "u_sceneGISVisibility1"];
+    const full = [...radiance, ...visibility];
+
+    const empty = inspect();
+    expect(empty.names).toEqual([]);
+    const first = addProbe();
+    expect(inspect().program).toBe(empty.program);
+
+    let request = collection.capture([receiver, emitter]);
+    const single = inspect();
+    await request;
+    expect(first.ready).toBe(true);
+    expect(single.names).toEqual([radiance[0], visibility[0]]);
+    expect(single.uniformMap.u_sceneGISProbe0()).toBe(first._maps.radiance);
+
+    const second = addProbe(new Cartesian3(1, -2, 0));
+    expect(second.ready).toBe(false);
+    expect(inspect().program).toBe(single.program);
+
+    request = collection.capture([receiver, emitter]);
+    const both = inspect();
+    await request;
+    expect(both.names).toEqual(full);
+    expect(both.uniformMap.u_sceneGISProbe1()).toBe(second._maps.radiance);
+    const replaced = second._maps.radiance;
+
+    request = collection.capture([receiver, emitter]);
+    const recaptured = inspect();
+    await request;
+    expect(recaptured.program).toBe(both.program);
+    expect(recaptured.uniformMap.u_sceneGISProbe1()).toBe(
+      second._maps.radiance,
+    );
+    expect(second._maps.radiance).not.toBe(replaced);
+    expect(replaced.isDestroyed()).toBe(true);
+
+    collection.reflections = false;
+    expect(inspect().program).toBe(both.program);
+    collection.occlusion = false;
+    expect(inspect().names).toEqual([]);
+    collection.reflections = true;
+    expect(inspect().names).toEqual(radiance);
+    collection.show = false;
+    expect(inspect().names).toEqual([]);
+    collection.occlusion = true;
+    collection.show = true;
+
+    const released = first._maps.radiance;
+    collection.remove(first);
+    const compact = inspect();
+    expect(released.isDestroyed()).toBe(true);
+    expect(compact.names).toEqual([radiance[0], visibility[0]]);
+    expect(compact.uniformMap.u_sceneGISProbe0()).toBe(second._maps.radiance);
+    expect(compact.uniformMap.u_sceneGISVisibility0()).toBe(
+      second._maps.visibility,
+    );
+    expect(compact.uniformMap.u_sceneGISProbeMatrix0()).toBe(
+      second._eyeToLocal,
+    );
+    expect(compact.uniformMap.u_sceneGISProbeBox0()).toBe(
+      collection._state.boxes[0],
+    );
+
+    const ibl = receiver.imageBasedLighting;
+    ibl.specularEnvironmentMaps =
+      "./Data/EnvironmentMap/kiara_6_afternoon_2k_ibl.ktx2";
+    await pollToPromise(() => {
+      render();
+      return ibl.specularEnvironmentCubeMap?.ready;
+    });
+    expect(inspect().names).toEqual([]);
+    const authored = pixel();
+    collection.show = false;
+    expect(pixel()).toEqual(authored);
+    expect(scene.context._gl.getError()).toBe(0);
+    inspector.destroy();
+  });
+
   it("shares 256 tiled lights with cube cameras and restores the main-camera table", async function () {
     setup();
     scene.canvas.width = 128;
@@ -408,14 +551,25 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
     await first;
     const occluded = pixel();
     expect(occluded[0]).toBeLessThan(original[0] - 5);
+    const inspector = new SceneGISTextureUnitInspector({ scene });
+    expect(inspectProbes(receiver, inspector).names).toEqual([
+      "u_sceneGISVisibility0",
+    ]);
     receiver.imageBasedLighting.sphericalHarmonicCoefficients = Array.from(
       { length: 9 },
       (_, i) =>
         new Cartesian3(i === 0 ? 0.8 : 0, i === 0 ? 0.8 : 0, i === 0 ? 0.8 : 0),
     );
     const authored = pixel();
+    expect(inspectProbes(receiver, inspector).names).toEqual([]);
+    receiver.imageBasedLighting.imageBasedLightingFactor = new Cartesian2(1, 1);
+    expect(inspectProbes(receiver, inspector).names).toEqual([
+      "u_sceneGISProbe0",
+    ]);
+    receiver.imageBasedLighting.imageBasedLightingFactor = new Cartesian2(1, 0);
     collection.show = false;
     expect(pixel()).toEqualEpsilon(authored, 1);
+    inspector.destroy();
     collection.show = true;
     receiver.imageBasedLighting.sphericalHarmonicCoefficients = undefined;
     receiver.imageBasedLighting.imageBasedLightingFactor = Cartesian2.ZERO;
@@ -441,10 +595,21 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
 
   it("retains published maps and restores state on capture failure without retrying", async function () {
     setup();
-    const source = await model(new Cartesian3(0, 0, 0), [1, 0, 0]);
+    const receiver = await model(
+      Cartesian3.ZERO,
+      [0, 0, 0],
+      Cartesian3.ONE,
+      true,
+    );
+    receiver.imageBasedLighting.imageBasedLightingFactor = new Cartesian2(
+      0.7,
+      1,
+    );
+    const source = await model(new Cartesian3(0, -6, 0), [1, 0, 0]);
     const probe = addProbe();
+    const inspector = new SceneGISTextureUnitInspector({ scene });
     const first = collection.capture([source]);
-    render();
+    const published = inspectProbes(receiver, inspector);
     await first;
     const maps = probe._maps;
     const camera = scene.frameState.camera;
@@ -452,8 +617,13 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
     const pending = collection.capture([source]);
     const failure = pending.catch((error) => error);
     scene.primitives.remove(source);
-    render();
+    const retained = inspectProbes(receiver, inspector);
     expect((await failure).message).toContain("removed or destroyed");
+    expect(retained.program).toBe(published.program);
+    expect(retained.names).toEqual(published.names);
+    expect(retained.uniformMap.u_sceneGISProbe0()).toBe(maps.radiance);
+    expect(retained.uniformMap.u_sceneGISVisibility0()).toBe(maps.visibility);
+    inspector.destroy();
     expect(scene.frameState.camera).toBe(camera);
     expect(scene.frameState.commandList).toBe(commandList);
     expect(probe._maps).toBe(maps);

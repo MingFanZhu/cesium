@@ -237,6 +237,9 @@ SceneGISReflectionProbeCollection.prototype.isDestroyed = function () {
  * @returns {undefined}
  */
 SceneGISReflectionProbeCollection.prototype.destroy = function () {
+  this._scene._sceneGISDeferred?._lightingPreparation?.releaseProbeCollection(
+    this,
+  );
   this._pending?.reject(
     new RuntimeError("Probe collection destroyed before capture."),
   );

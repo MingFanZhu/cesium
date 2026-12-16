@@ -12,6 +12,7 @@ import shadows from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudS
 import lighting from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISModelEnvironmentLighting.js";
 import planarLighting from "./_SceneGISPlanarEnvironmentLighting.js";
 import localProbes from "./_SceneGISReflectionProbes.js";
+import DeferredProbeLayout from "./_SceneGISDeferredProbeLayout.js";
 
 const uniforms = {
   u_sceneGISCloudShadowAtlas: "atlasTexture",
@@ -43,6 +44,14 @@ const globeDefines = {
   IRRADIANCE_TEXTURE_WIDTH: 64,
   IRRADIANCE_TEXTURE_HEIGHT: 16,
 };
+
+function receivesProbes(model, frameState) {
+  return (
+    model.environmentMapManager.enabled &&
+    !defined(model.imageBasedLighting.specularEnvironmentMaps) &&
+    !defined(frameState.specularEnvironmentMaps)
+  );
+}
 
 /**
  * Borrows the active world lighting record for native model PBR.
@@ -175,6 +184,29 @@ const SceneGISModelEnvironmentLighting = {
       );
   },
 
+  deferredProbeLayout(
+    model,
+    frameState,
+    count,
+    hasSpecular,
+    hasSkyDiffuse,
+    occlusion = frameState._sceneGISReflectionProbes?.occlusion,
+  ) {
+    if (
+      count === 0 ||
+      model._sceneGISEnvironmentLighting !== true ||
+      !receivesProbes(model, frameState)
+    ) {
+      return DeferredProbeLayout.empty;
+    }
+    const factor = model.imageBasedLighting.imageBasedLightingFactor;
+    return DeferredProbeLayout.select(
+      count,
+      !!hasSpecular && factor.y > 0,
+      occlusion && !!hasSkyDiffuse && factor.x > 0,
+    );
+  },
+
   process(renderResources, frameState) {
     const { model, lightingOptions, shaderBuilder, uniformMap } =
       renderResources;
@@ -187,11 +219,7 @@ const SceneGISModelEnvironmentLighting = {
     const fragment = ShaderDestination.FRAGMENT;
     shaderBuilder.addDefine("SCENEGIS_MODEL_LIGHTING", undefined, fragment);
     const ibl = model.imageBasedLighting;
-    if (
-      model.environmentMapManager.enabled &&
-      !defined(ibl.specularEnvironmentMaps) &&
-      !defined(frameState.specularEnvironmentMaps)
-    ) {
+    if (receivesProbes(model, frameState)) {
       localProbes.process(renderResources, frameState);
     }
     if (

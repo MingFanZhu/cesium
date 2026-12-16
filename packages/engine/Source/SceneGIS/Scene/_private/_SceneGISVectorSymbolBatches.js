@@ -158,8 +158,8 @@ function command(runtime, batch, frameState) {
         frameState.context.defaultTexture,
       u_symbolMaterialDepth: () =>
         runtime.owner._scene._sceneGISDeferred._linearDepth,
-      u_symbolMaterial: () =>
-        runtime.owner._scene._sceneGISDeferred._raw.getColorTexture(2),
+      u_sceneGISDeferredBaseMaterial: () =>
+        runtime.owner._scene._sceneGISDeferred._raw.texture,
       u_symbolDepthRange: () => {
         const far = frameState.context.uniformState.currentFrustum.y;
         const index = frameState.frustumSplits.indexOf(far);

@@ -666,9 +666,12 @@ UNAVAILABLE；其他失败维持 error/retry 通道。必要 fallback pending �
 缺图记录沿用已有缓存和 generation 生命周期，不建立全局负缓存。TMS metadata 可从真实
 非零 canonical level 开始，Origin 仍为全球原点；SingleTile 保持全世界 Level 0。
 
-图层按 collection 的 bottom-to-top 顺序在每个 ideal tile 的单个 opaque command 中合成。
-shown layer 数超过 `ContextLimits.maximumTextureImageUnits` 时必须在 request、selection 或 GPU
-mutation 前原子失败；P5 不使用 multipass，也不改变 P3 geometry/SSE/selection。
+平面地表按图层集合自底向上的原始顺序，在每个实际绘制瓦片的一条地表命令内合成影像。
+按 [ADR-0252](Decisions/ADR-0252-planar-imagery-pages.md) 为绘制、材质预检和拾取重放预留固定输入。
+容量足够时直接采样二维纹理。超量时仅将必要的图层合用一个数组采样器，保留每层的原始采样和滤镜。
+固定需求或数组层数确实超出设备限制时，须在材质更新、选瓦片、影像请求和 GPU 资源变更前原子失败。
+原图归影像缓存，数组归地表。仅为当前绘制和重放保留数组，同一组源纹理共享存储。
+整批复制成功后才能发布命令，部分写入失败的数组不得进入重放。保持原几何、SSE 和瓦片选择。
 
 每个shown layer固定携带brightness、contrast、hue、saturation、gamma与color-to-alpha完整uniform shape；
 filter mutation只在下一次normal render发布到per-tile slot，depth/pick replay继续读取最后发布快照。

@@ -1,7 +1,19 @@
 import destroyObject from "../../../Core/destroyObject.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
 import PostProcessStage from "../../../Scene/PostProcessStage.js";
+import Texture2DArray from "../../Renderer/_SceneGISTexture2DArray.js";
+import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import debugShader from "../../../Shaders/SceneGIS/Rendering/SceneGISGBufferDebug.js";
+
+function emptyMaterialArray(context) {
+  return (context.cache.sceneGISGBufferEmptyMaterialArray ??=
+    new Texture2DArray({
+      context,
+      width: 1,
+      height: 1,
+      layers: 1,
+    }));
+}
 
 /** Read-only inspector of the Scene's deferred material targets. @private */
 class _SceneGISGBuffer {
@@ -19,18 +31,15 @@ class _SceneGISGBuffer {
     this._scene = scene;
     this._enabled = false;
     this.debugView = 0;
-    const texture = (index) =>
-      this.ready
-        ? scene._sceneGISDeferred._raw.getColorTexture(index)
-        : scene.context.defaultTexture;
     this._debug = scene.postProcessStages.add(
       new PostProcessStage({
-        fragmentShader: debugShader,
+        fragmentShader: `${baseMaterial}
+${debugShader}`,
         uniforms: {
-          u_diffuse: () => texture(0),
-          u_normal: () => texture(1),
-          u_specular: () => texture(2),
-          u_emission: () => texture(3),
+          u_sceneGISDeferredBaseMaterial: () =>
+            this.ready
+              ? scene._sceneGISDeferred._raw.texture
+              : emptyMaterialArray(scene.context),
           u_depth: () =>
             this.ready
               ? scene._sceneGISDeferred._linearDepth
