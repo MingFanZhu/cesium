@@ -4,17 +4,17 @@
 
 - Extension slug: `planar-content`
 - Status: `completed`
-- Planning model: `extension`
-- Active extension plan:
+- Planning model: `extension`，C12 维护
+- Completed extension plan:
   [SceneGIS 平面内容总体计划](plans/2026-08-08-planar-content-extension.md)
 - Current phase: None
 - Active phase plan: None
 - Latest completed phase:
-  [C11 Planar Depth/Stencil Ground Rendering](plans/2026-08-10-phase-c11-planar-depth-stencil-ground-rendering.md)
+  [C12 平面几何更新](plans/2026-12-16-phase-c12-geometry-updates.md)
 - Active standalone plan: None
 - Architecture contact: Architecture Agent
-- Execution contact: Execution Agent task `019fcff7-3313-7d03-b970-57b3d08e3a32`
-- Last updated: `2026-08-10`
+- Execution contact: 当前维护任务
+- Last updated: `2026-12-16`
 
 允许的扩展状态为 `proposed`、`active`、`paused`、`completed` 或 `retired`。
 
@@ -68,6 +68,12 @@
   hunks
 
 ## Current handoff
+
+C12 在 `codex/planar-entity-refactor` 完成。六个几何可视化器共享更新与实例生命周期，保持
+球面 Entity 与平面普通、贴地 Primitive 的职责对应。见 [ADR-0269](../../Documentation/SceneGIS/Decisions/ADR-0269-planar-entity-geometry-updates.md)
+及[最近评审](reviews/2026-12-16-c12-geometry-updates.md)。无未决讨论、未关闭评审项或新增 SGP。
+
+## C11 handoff
 
 - Current state: C1-C11均已完成；C11以单一planar depth/stencil backend替换C9 actual-mesh runtime，
   C11-R001～C11-R008全部关闭，Architecture review与项目负责人真实浏览器/GPU人工验收均已通过。

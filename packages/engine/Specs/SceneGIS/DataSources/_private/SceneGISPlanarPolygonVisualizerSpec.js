@@ -1,6 +1,7 @@
 import ArcType from "../../../../Source/Core/ArcType.js";
 import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
+import CallbackProperty from "../../../../Source/DataSources/CallbackProperty.js";
 import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
 import Color from "../../../../Source/Core/Color.js";
 import ColorMaterialProperty from "../../../../Source/DataSources/ColorMaterialProperty.js";
@@ -10,6 +11,8 @@ import JulianDate from "../../../../Source/Core/JulianDate.js";
 import PolygonGraphics from "../../../../Source/DataSources/PolygonGraphics.js";
 import PolygonHierarchy from "../../../../Source/Core/PolygonHierarchy.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";
+import TimeInterval from "../../../../Source/Core/TimeInterval.js";
+import TimeIntervalCollection from "../../../../Source/Core/TimeIntervalCollection.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarPolygonGeometry from "../../../../Source/SceneGIS/Core/SceneGISPlanarPolygonGeometry.js";
@@ -85,6 +88,82 @@ describe("SceneGIS/DataSources/SceneGISPlanarPolygonVisualizer", function () {
     expect(owner.fillPrimitive.geometry.positions.length).toBe(4);
     expect(owner.fillPrimitive.geometry.holes.length).toBe(1);
     expect(scene.primitives.contains(owner.fillPrimitive)).toBeTrue();
+  });
+
+  it("skips static evaluation, but tracks edits inside a constant hierarchy", function () {
+    const hierarchy = new PolygonHierarchy(square(), [
+      new PolygonHierarchy(square(-5, 5)),
+    ]);
+    const entity = addPolygon({ hierarchy });
+    const other = addPolygon({ id: "other" });
+    visualizer.update(time);
+    const owner = visualizer._items.get(entity.id).owner;
+    const bounds = spyOn(BoundingSphere, "fromPoints").and.callThrough();
+    other.show = false;
+    visualizer.update(JulianDate.addSeconds(time, 1, new JulianDate()));
+    expect(bounds).not.toHaveBeenCalled();
+    hierarchy.holes[0].positions[0].x = -7;
+    visualizer.update(time);
+    expect(owner.destroyed).toBeTrue();
+    expect(
+      visualizer._items.get(entity.id).owner.fillPrimitive.geometry.holes[0][0]
+        .x,
+    ).toBe(-7);
+  });
+
+  it("retains the previous shape after a failed edit and rechecks a reused callback result", function () {
+    const hierarchy = new PolygonHierarchy(square());
+    const entity = addPolygon({
+      hierarchy: new CallbackProperty(() => hierarchy, false),
+    });
+    visualizer.update(time);
+    const current = visualizer._items.get(entity.id).owner;
+    hierarchy.positions[0].x = 40;
+    expect(() => visualizer.update(time)).toThrowDeveloperError();
+    expect(() => visualizer.update(time)).toThrowDeveloperError();
+    expect(current.destroyed).toBeFalse();
+    hierarchy.positions[0].x = -18;
+    visualizer.update(time);
+    expect(current.destroyed).toBeTrue();
+  });
+
+  it("tracks availability across rewind and transitions between dynamic and static height", function () {
+    const entity = addPolygon();
+    const later = JulianDate.addSeconds(time, 2, new JulianDate());
+    entity.availability = new TimeIntervalCollection([
+      new TimeInterval({ start: time, stop: later, isStopIncluded: false }),
+    ]);
+    visualizer.update(time);
+    const owner = visualizer._items.get(entity.id).owner;
+    visualizer.update(later);
+    expect(owner.fillPrimitive.show).toBeFalse();
+    visualizer.update(time);
+    expect(owner.fillPrimitive.show).toBeTrue();
+    expect(visualizer._items.get(entity.id).owner).toBe(owner);
+    let height = 7;
+    entity.polygon.height = new CallbackProperty(() => height, false);
+    visualizer.update(time);
+    height = 10;
+    visualizer.update(time);
+    const current = visualizer._items.get(entity.id).owner;
+    expect(current.fillPrimitive.geometry.positions[0].z).toBe(10);
+    entity.polygon.height = 10;
+    visualizer.update(time);
+    expect(visualizer._items.get(entity.id).owner).toBe(current);
+  });
+
+  it("releases the old id and preserves the new entity after suspended collection events", function () {
+    const first = addPolygon();
+    visualizer.update(time);
+    const old = visualizer._items.get(first.id).owner;
+    collection.suspendEvents();
+    collection.remove(first);
+    const second = addPolygon();
+    collection.resumeEvents();
+    visualizer.update(time);
+    expect(old.destroyed).toBeTrue();
+    expect(scene.primitives.length).toBe(1);
+    expect(scene.primitives.get(0).id).toBe(second);
   });
 
   it("creates extrusion fill and exact fractional wide outlines", function () {

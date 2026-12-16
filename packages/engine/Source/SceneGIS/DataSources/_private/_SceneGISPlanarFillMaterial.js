@@ -1,3 +1,7 @@
+import Color from "../../../Core/Color.js";
+import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
+import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
+import SceneGISPlanarDistanceDisplayCondition from "./_SceneGISPlanarDistanceDisplayCondition.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
 import MaterialProperty from "../../../DataSources/MaterialProperty.js";
 import Material from "../../../Scene/Material.js";
@@ -40,9 +44,73 @@ export function updatePlanarFillMaterial(owner, state) {
 }
 
 /** @private */
+export function initializePlanarFillState(owner, state) {
+  owner.materialType = state.material?.type;
+  owner.stRotation = state.stRotation;
+  owner.closeTop = state.closeTop;
+  owner.closeBottom = state.closeBottom;
+  owner.outlineWidth = state.outline ? state.outlineWidth : 0;
+  owner.fillColor = Color.clone(state.fillColor);
+  owner.outlineColor = Color.clone(state.outlineColor);
+  owner.distanceDisplayCondition = DistanceDisplayCondition.clone(
+    state.condition,
+  );
+}
+
+/** Updates compatible instances only after the native attribute table is ready. @private */
+export function applyPlanarFillState(owner, state) {
+  // Color changes within the same render pass use the existing batch table.
+  if (
+    !!owner.fillPrimitive !== state.fill ||
+    (state.fill &&
+      (owner.materialType !== state.material?.type ||
+        owner.stRotation !== state.stRotation ||
+        owner.closeTop !== state.closeTop ||
+        owner.closeBottom !== state.closeBottom ||
+        owner.fillColor.alpha < 1 !== state.fillColor.alpha < 1)) ||
+    owner.outlineWidth !== (state.outline ? state.outlineWidth : 0) ||
+    (state.outline &&
+      owner.outlineColor.alpha < 1 !== state.outlineColor.alpha < 1) ||
+    (owner.distanceDisplayCondition === undefined) !==
+      (state.condition === undefined)
+  ) {
+    return false;
+  }
+  const recolor =
+    owner.fillPrimitive && !Color.equals(owner.fillColor, state.fillColor);
+  if (
+    (recolor && !owner.fillPrimitive.ready) ||
+    !SceneGISPlanarDistanceDisplayCondition.update(owner, state.condition)
+  ) {
+    return false;
+  }
+  updatePlanarFillMaterial(owner, state);
+  if (recolor) {
+    const attributes = owner.fillPrimitive.getGeometryInstanceAttributes();
+    attributes.color = ColorGeometryInstanceAttribute.toValue(
+      state.fillColor,
+      attributes.color,
+    );
+    Color.clone(state.fillColor, owner.fillColor);
+  }
+  if (!Color.equals(owner.outlineColor, state.outlineColor)) {
+    for (const primitive of owner.outlinePrimitives ?? []) {
+      const uniforms = primitive.appearance.material.uniforms;
+      uniforms.color = Color.clone(state.outlineColor, uniforms.color);
+    }
+    Color.clone(state.outlineColor, owner.outlineColor);
+  }
+  owner.setShow(true);
+  owner.setShadows(state.shadows);
+  owner.shown = true;
+  return true;
+}
+
+/** @private */
 const SceneGISPlanarFillMaterial = {
   getPlanarFillMaterial,
   createPlanarFillAppearance,
-  updatePlanarFillMaterial,
+  initializePlanarFillState,
+  applyPlanarFillState,
 };
 export default SceneGISPlanarFillMaterial;

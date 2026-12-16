@@ -125,6 +125,52 @@ describe("SceneGIS/DataSources/SceneGISPlanarEntityDistance", function () {
     expect(pixel[channel] > 100).toBe(visible);
   }
 
+  it("updates picking when the same vertex stream changes ring boundaries", function () {
+    const entity = addGraphic("polygon", false);
+    const points = [
+      [-10, -10],
+      [10, -10],
+      [10, 10],
+      [-10, 10],
+      [-6, 0],
+      [0, 2],
+      [3, -2],
+      [0, -3],
+    ].map(([x, y]) => new Cartesian3(4 * x, 4 * y, 4));
+    const split = (n) =>
+      new PolygonHierarchy(points.slice(0, n), [
+        new PolygonHierarchy(points.slice(n)),
+      ]);
+    entity.polygon.outline = false;
+    entity.polygon.hierarchy = split(4);
+    render();
+    const sample = new Cartesian3(-12, 0, 4);
+    verifySample(entity, sample, false, 0);
+    entity.polygon.hierarchy = split(5);
+    render();
+    verifySample(entity, sample, true, 0);
+  });
+
+  for (const ground of [false, true]) {
+    it(`updates polygon color and outline without replacing ready primitives (ground=${ground})`, function () {
+      const entity = addGraphic("polygon", ground);
+      render();
+      const initial = owner(entity);
+      const color = new CallbackProperty(() => Color.GREEN, false);
+      entity.polygon.material.color = color;
+      entity.polygon.outlineColor = Color.RED;
+      render();
+      expect(owner(entity)).toBe(initial);
+      expect(
+        initial.outlinePrimitives[0].appearance.material.uniforms.color,
+      ).toEqual(Color.RED);
+      verifySample(entity, new Cartesian3(0, 0, ground ? 0 : 4), true, 1);
+      entity.polygon.material.color = Color.BLUE.withAlpha(0.4);
+      render();
+      expect(initial.destroyed).toBeTrue();
+    });
+  }
+
   ["polyline", "polygon"].forEach(function (kind) {
     [false, true].forEach(function (ground) {
       it(`renders and picks ${ground ? "ground" : "ordinary"} ${kind} with dynamic distance conditions`, function () {

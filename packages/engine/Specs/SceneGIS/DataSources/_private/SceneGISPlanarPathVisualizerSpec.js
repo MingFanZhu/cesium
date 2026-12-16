@@ -126,6 +126,7 @@ describe("SceneGIS/DataSources/SceneGISPlanarPathVisualizer", function () {
     visualizer.update(time);
     const owner = visualizer._items.get(entity.id).owner;
     const primitive = owner.primitive;
+    const material = primitive.appearance.material;
 
     const stationary = new SampledPositionProperty(ReferenceFrame.FIXED);
     stationary.addSample(
@@ -154,5 +155,6 @@ describe("SceneGIS/DataSources/SceneGISPlanarPathVisualizer", function () {
     expect(owner.shown).toBeTrue();
     collection.remove(entity);
     expect(owner.destroyed).toBeTrue();
+    expect(material.isDestroyed()).toBeTrue();
   });
 });

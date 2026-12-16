@@ -1,5 +1,6 @@
+import inputs from "./_SceneGISPlanarGeometryInputs.js";
+import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
-import AssociativeArray from "../../../Core/AssociativeArray.js";
 import BoundingSphere from "../../../Core/BoundingSphere.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
@@ -11,17 +12,15 @@ import CesiumMath from "../../../Core/Math.js";
 import Matrix4 from "../../../Core/Matrix4.js";
 import Plane from "../../../Core/Plane.js";
 import Rectangle from "../../../Core/Rectangle.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
-import EntityCollection from "../../../DataSources/EntityCollection.js";
 import Property from "../../../DataSources/Property.js";
 import HeightReference from "../../../Scene/HeightReference.js";
 import Material from "../../../Scene/Material.js";
 import {
   getPlanarFillMaterial,
   createPlanarFillAppearance,
-  updatePlanarFillMaterial,
+  initializePlanarFillState,
+  applyPlanarFillState as applyState,
 } from "./_SceneGISPlanarFillMaterial.js";
 import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
@@ -29,8 +28,6 @@ import SceneGISPlanarPolygonGeometry from "../../Core/SceneGISPlanarPolygonGeome
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
 import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
 import SceneGISPlanarGroundPrimitive from "../../Scene/SceneGISPlanarGroundPrimitive.js";
-import getSceneGISPlanarGroundBounds from "./_SceneGISPlanarGroundBounds.js";
-import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 import SceneGISPlanarEntityTransform from "./_SceneGISPlanarEntityTransform.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
 import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
@@ -45,13 +42,6 @@ function value(property, time, defaultValue, result) {
 }
 function optional(property, time, result) {
   return Property.getValueOrUndefined(property, time, result);
-}
-function matrixKey(matrix) {
-  const values = new Array(16);
-  for (let i = 0; i < 16; i++) {
-    values[i] = matrix[i];
-  }
-  return values.join(",");
 }
 function finiteColor(color, name) {
   if (
@@ -282,13 +272,9 @@ function rectangleVertices(rectangle, height, rotation) {
     return new Cartesian3(cx + rotated.x, cy + rotated.y, height);
   });
 }
-function computeState(visualizer, item, name, time) {
+function resolveArea(visualizer, item, name, time) {
   const entity = item.entity;
-  const graphic = entity[`_${name}`];
-  if (graphic === undefined) {
-    return { missing: true };
-  }
-  const common = validateCommon(graphic, time);
+  const graphic = entity[name];
   let topSource;
   let modelMatrix = Matrix4.clone(Matrix4.IDENTITY);
   let origin;
@@ -298,7 +284,7 @@ function computeState(visualizer, item, name, time) {
   if (name === "plane") {
     const position = optional(entity._position, time, scratchPosition);
     if (position === undefined) {
-      return { shown: false };
+      return undefined;
     }
     const resolved = SceneGISPlanarPositionResolver.resolve(
       visualizer._world,
@@ -307,7 +293,7 @@ function computeState(visualizer, item, name, time) {
       scratchResolved,
     );
     if (resolved === undefined) {
-      return { shown: false };
+      return undefined;
     }
     const planeState = planeGeometryState(
       resolved,
@@ -322,7 +308,7 @@ function computeState(visualizer, item, name, time) {
     const position = optional(entity._position, time, scratchPosition);
     const height = value(graphic._height, time, 0.0);
     if (position === undefined || !Number.isFinite(height)) {
-      return { shown: false };
+      return undefined;
     }
     heightReference = value(
       graphic._heightReference,
@@ -336,7 +322,7 @@ function computeState(visualizer, item, name, time) {
       scratchResolved,
     );
     if (anchor === undefined) {
-      return { shown: false };
+      return undefined;
     }
     topSource = ellipseVertices(
       new Cartesian3(position.x, position.y, height),
@@ -389,7 +375,7 @@ function computeState(visualizer, item, name, time) {
         scratchResolved,
       ) === undefined
     ) {
-      return { shown: false };
+      return undefined;
     }
     const extruded = optional(graphic._extrudedHeight, time);
     if (extruded !== undefined) {
@@ -436,11 +422,46 @@ function computeState(visualizer, item, name, time) {
     top === undefined ||
     (bottomSource !== undefined && bottom === undefined)
   ) {
-    return { shown: false };
+    return undefined;
   }
   origin = origin ?? Cartesian3.clone(top[0]);
   if (bottom !== undefined && bottom.some((p, i) => p.z > top[i].z)) {
     throw new DeveloperError("extrudedHeight must not exceed top height.");
+  }
+  const previous = item.geometry;
+  if (
+    previous &&
+    previous.numberOfVerticalLines === numberOfVerticalLines &&
+    previous.heightReference === heightReference &&
+    previous.extrudedHeightReference === extrudedHeightReference &&
+    Matrix4.equals(previous.modelMatrix, modelMatrix) &&
+    Cartesian3.equals(previous.origin, origin) &&
+    inputs.samePositions(top, previous.top) &&
+    inputs.samePositions(bottom, previous.bottom)
+  ) {
+    return previous;
+  }
+  return {
+    top,
+    bottom,
+    modelMatrix,
+    origin,
+    heightReference,
+    extrudedHeightReference,
+    ground,
+    numberOfVerticalLines,
+  };
+}
+
+function computeState(visualizer, item, name, time) {
+  const entity = item.entity;
+  const graphic = entity[name];
+  const common = validateCommon(graphic, time);
+  if (item.dirty || item.dynamicGeometry) {
+    item.geometry = resolveArea(visualizer, item, name, time);
+  }
+  if (!item.geometry) {
+    return { shown: false };
   }
   const fill = value(graphic._fill, time, true);
   const outline = value(graphic._outline, time, false);
@@ -461,27 +482,6 @@ function computeState(visualizer, item, name, time) {
   if (!shown) {
     return { shown: false };
   }
-  const outlinePositions = [];
-  const outlineReferences = [];
-  if (outline && common.outlineWidth > 0 && outlineColor.alpha > 0) {
-    outlinePositions.push([...top, top[0]]);
-    outlineReferences.push(heightReference);
-    if (bottom !== undefined) {
-      outlinePositions.push([...bottom, bottom[0]]);
-      outlineReferences.push(extrudedHeightReference);
-      const verticalCount =
-        name === "ellipse"
-          ? Math.min(numberOfVerticalLines, top.length)
-          : top.length;
-      for (let i = 0; i < verticalCount; i++) {
-        const index = Math.floor((i * top.length) / verticalCount);
-        if (!Cartesian3.equals(top[index], bottom[index])) {
-          outlinePositions.push([top[index], bottom[index]]);
-          outlineReferences.push([heightReference, extrudedHeightReference]);
-        }
-      }
-    }
-  }
   const effectiveFill = fill && color.alpha > 0;
   const effectiveOutline =
     outline && common.outlineWidth > 0 && outlineColor.alpha > 0;
@@ -497,42 +497,19 @@ function computeState(visualizer, item, name, time) {
     shadows: validatePlanarShadowMode(
       value(graphic._shadows, time, ShadowMode.DISABLED),
     ),
-    top,
-    bottom,
-    ground,
-    heightReference,
-    extrudedHeightReference,
-    modelMatrix,
-    origin,
+    name,
+    geometryKey: item.geometry,
+    outline: effectiveOutline,
     fill: effectiveFill,
-    color,
-    outlinePositions,
-    outlineReferences,
+    fillColor: color,
     outlineColor,
     outlineWidth: common.outlineWidth,
     condition: common.condition,
-    signature: [
-      stRotation,
-      material === undefined ? "color" : `fabric:${material.type}`,
-      name,
-      top.map((p) => `${p.x},${p.y},${p.z}`).join(";"),
-      bottom?.map((p) => `${p.x},${p.y},${p.z}`).join(";"),
-      matrixKey(modelMatrix),
-      effectiveFill,
-      color.alpha < 1,
-      effectiveOutline,
-      outlineColor.alpha < 1,
-      common.outlineWidth,
-      common.condition !== undefined,
-      outlinePositions.map((positions) => positions.length).join(","),
-      heightReference,
-      extrudedHeightReference,
-    ].join("|"),
   };
 }
 function attributes(state) {
   const result = {
-    color: ColorGeometryInstanceAttribute.fromColor(state.color),
+    color: ColorGeometryInstanceAttribute.fromColor(state.fillColor),
   };
   if (state.condition !== undefined) {
     result.distanceDisplayCondition =
@@ -554,38 +531,70 @@ function outlineAttributes(state) {
   };
 }
 function createOwner(visualizer, item, state) {
+  const {
+    top,
+    bottom,
+    modelMatrix,
+    origin,
+    heightReference,
+    extrudedHeightReference,
+    ground,
+    numberOfVerticalLines,
+  } = state.geometryKey;
+  const outlinePositions = [];
+  const outlineReferences = [];
+  if (state.outline) {
+    outlinePositions.push([...top, top[0]]);
+    outlineReferences.push(heightReference);
+    if (bottom !== undefined) {
+      outlinePositions.push([...bottom, bottom[0]]);
+      outlineReferences.push(extrudedHeightReference);
+      const verticalCount =
+        state.name === "ellipse"
+          ? Math.min(numberOfVerticalLines, top.length)
+          : top.length;
+      for (let i = 0; i < verticalCount; i++) {
+        const index = Math.floor((i * top.length) / verticalCount);
+        if (!Cartesian3.equals(top[index], bottom[index])) {
+          outlinePositions.push([top[index], bottom[index]]);
+          outlineReferences.push([heightReference, extrudedHeightReference]);
+        }
+      }
+    }
+  }
+
   const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
   try {
     if (state.fill) {
-      const PrimitiveType = state.ground
+      const PrimitiveType = ground
         ? SceneGISPlanarGroundPrimitive
         : SceneGISPlanarPrimitive;
       const primitive = new PrimitiveType({
-        ...(state.ground
+        ...(ground
           ? {
               world: visualizer._world,
             }
           : {}),
         geometry: new SceneGISPlanarPolygonGeometry({
           stRotation: state.stRotation,
-          positions: state.top,
-          bottomPositions: state.bottom,
-          origin: state.origin,
+          positions: top,
+          bottomPositions: bottom,
+          origin,
         }),
         appearance: createPlanarFillAppearance(owner, state, {
           flat: true,
-          translucent: state.color.alpha < 1,
+          translucent: state.fillColor.alpha < 1,
         }),
         attributes: attributes(state),
-        ...(state.ground ? {} : { modelMatrix: state.modelMatrix }),
+        ...(ground ? {} : { modelMatrix }),
         id: item.entity,
       });
       owner.add(primitive);
       owner.fillPrimitive = primitive;
     }
-    for (let i = 0; i < state.outlinePositions.length; i++) {
-      const positions = state.outlinePositions[i];
-      const groundReference = state.outlineReferences[i];
+    for (let i = 0; i < outlinePositions.length; i++) {
+      const positions = outlinePositions[i];
+      const groundReference = outlineReferences[i];
       const endpointReferences = Array.isArray(groundReference)
         ? groundReference
         : undefined;
@@ -606,7 +615,7 @@ function createOwner(visualizer, item, state) {
         geometry: new SceneGISPlanarPolylineGeometry({
           positions,
           width: state.outlineWidth,
-          origin: state.origin,
+          origin,
         }),
         appearance: new PolylineMaterialAppearance({
           material: owner.ownMaterial(
@@ -617,18 +626,13 @@ function createOwner(visualizer, item, state) {
           translucent: state.outlineColor.alpha < 1,
         }),
         attributes: outlineAttributes(state),
-        ...(groundReference !== HeightReference.NONE
-          ? {}
-          : { modelMatrix: state.modelMatrix }),
+        ...(groundReference !== HeightReference.NONE ? {} : { modelMatrix }),
         id: item.entity,
       });
       owner.add(primitive);
       (owner.outlinePrimitives ??= []).push(primitive);
     }
-    owner.signature = state.signature;
-    owner.fillColor = Color.clone(state.color);
-    owner.outlineColor = Color.clone(state.outlineColor);
-    owner.condition = cloneCondition(state.condition);
+    initializePlanarFillState(owner, state);
     owner.setShadows(state.shadows);
     owner.shown = true;
     owner.boundingSphere = new BoundingSphere();
@@ -652,221 +656,41 @@ function createOwner(visualizer, item, state) {
     throw error;
   }
 }
-function sameCondition(left, right) {
-  return (
-    left === right ||
-    (left !== undefined &&
-      right !== undefined &&
-      left.near === right.near &&
-      left.far === right.far)
-  );
-}
-function cloneCondition(condition) {
-  return condition === undefined
-    ? undefined
-    : { near: condition.near, far: condition.far };
-}
-function applyState(owner, state) {
-  updatePlanarFillMaterial(owner, state);
-  const changed =
-    !Color.equals(owner.fillColor, state.color) ||
-    !Color.equals(owner.outlineColor, state.outlineColor) ||
-    !sameCondition(owner.condition, state.condition);
-  if (changed && owner.primitives.some((primitive) => !primitive.ready)) {
-    return false;
-  }
-  if (changed) {
-    if (owner.fillPrimitive !== undefined) {
-      const values = owner.fillPrimitive.getGeometryInstanceAttributes();
-      values.color = ColorGeometryInstanceAttribute.toValue(
-        state.color,
-        values.color,
-      );
-      if (state.condition !== undefined) {
-        values.distanceDisplayCondition =
-          DistanceDisplayConditionGeometryInstanceAttribute.toValue(
-            state.condition,
-            values.distanceDisplayCondition,
-          );
-      }
-    }
-    for (const primitive of owner.outlinePrimitives ?? []) {
-      primitive.appearance.material.uniforms.color = Color.clone(
-        state.outlineColor,
-        primitive.appearance.material.uniforms.color,
-      );
-      if (state.condition !== undefined) {
-        const values = primitive.getGeometryInstanceAttributes();
-        values.distanceDisplayCondition =
-          DistanceDisplayConditionGeometryInstanceAttribute.toValue(
-            state.condition,
-            values.distanceDisplayCondition,
-          );
-      }
-    }
-    Color.clone(state.color, owner.fillColor);
-    Color.clone(state.outlineColor, owner.outlineColor);
-    owner.condition = cloneCondition(state.condition);
-  }
-  owner.setShow(true);
-  owner.setShadows(state.shadows);
-  owner.shown = true;
-  return true;
-}
-function releaseOwner(item, name) {
-  if (item.owners[name] !== undefined) {
-    item.owners[name].destroy();
-    item.owners[name] = undefined;
-  }
-}
+const adapter = {
+  names: ["plane", "ellipse", "rectangle"],
+  geometryProperties: [
+    "classificationType",
+    "coordinates",
+    "dimensions",
+    "extrudedHeight",
+    "extrudedHeightReference",
+    "granularity",
+    "height",
+    "heightReference",
+    "numberOfVerticalLines",
+    "plane",
+    "rotation",
+    "semiMajorAxis",
+    "semiMinorAxis",
+    "zIndex",
+  ],
+  isDynamic(entity, graphic, name) {
+    return (
+      (name !== "rectangle" && !Property.isConstant(entity.position)) ||
+      (name === "plane" && !Property.isConstant(entity.orientation))
+    );
+  },
+  groundBounds: true,
+  computeState,
+  createOwner,
+  applyState,
+};
 
-/**
- * Visualizes planar Plane, Ellipse, and Rectangle graphics.
- *
- * @alias SceneGISPlanarAreaVisualizer
- * @constructor
- * @private
- */
-function SceneGISPlanarAreaVisualizer(
-  world,
-  scene,
-  entityCollection,
-  primitiveCollection,
-) {
-  if (!(world instanceof SceneGISPlanarWorld) || world.isDestroyed()) {
-    throw new DeveloperError("world must be a live SceneGISPlanarWorld.");
+/** @private */
+class SceneGISPlanarAreaVisualizer extends SceneGISPlanarGeometryVisualizer {
+  constructor(world, scene, entityCollection, primitiveCollection) {
+    super(world, scene, entityCollection, primitiveCollection, adapter);
   }
-  if (!(entityCollection instanceof EntityCollection)) {
-    throw new DeveloperError("entityCollection is required.");
-  }
-  this._world = world;
-  this._scene = scene;
-  this._primitives = primitiveCollection ?? scene.primitives;
-  this._entityCollection = entityCollection;
-  this._items = new AssociativeArray();
-  entityCollection.collectionChanged.addEventListener(
-    SceneGISPlanarAreaVisualizer.prototype._onCollectionChanged,
-    this,
-  );
-  this._onCollectionChanged(entityCollection, entityCollection.values, [], []);
 }
-SceneGISPlanarAreaVisualizer.prototype.update = function (time) {
-  if (time === undefined) {
-    throw new DeveloperError("time is required.");
-  }
-  const names = ["plane", "ellipse", "rectangle"];
-  const evaluated = this._items.values.map((item) => ({
-    item,
-    states: names.map((name) => computeState(this, item, name, time)),
-  }));
-  for (const entry of evaluated) {
-    for (let i = 0; i < names.length; i++) {
-      const item = entry.item;
-      const name = names[i];
-      const state = entry.states[i];
-      if (state.missing) {
-        releaseOwner(item, name);
-      } else if (!state.shown) {
-        item.owners[name]?.setShow(false);
-        if (item.owners[name]) {
-          item.owners[name].shown = false;
-        }
-      } else if (
-        item.owners[name]?.signature === state.signature &&
-        applyState(item.owners[name], state)
-      ) {
-        // Reused current owner.
-      } else {
-        const candidate = createOwner(this, item, state);
-        candidate.insert();
-        releaseOwner(item, name);
-        item.owners[name] = candidate;
-      }
-    }
-  }
-  return true;
-};
-SceneGISPlanarAreaVisualizer.prototype.getBoundingSphere = function (
-  entity,
-  result,
-) {
-  if (entity === undefined || result === undefined) {
-    throw new DeveloperError("entity and result are required.");
-  }
-  let found = false;
-  let pending = false;
-  for (const owner of Object.values(this._items.get(entity.id)?.owners ?? {})) {
-    if (owner?.shown) {
-      const state = getSceneGISPlanarGroundBounds(owner, scratchSphere);
-      if (state === BoundingSphereState.PENDING) {
-        pending = true;
-        continue;
-      }
-      if (state === BoundingSphereState.DONE) {
-        if (!found) {
-          BoundingSphere.clone(scratchSphere, result);
-        } else {
-          BoundingSphere.union(result, scratchSphere, result);
-        }
-        found = true;
-      }
-    }
-  }
-  return pending
-    ? BoundingSphereState.PENDING
-    : found
-      ? BoundingSphereState.DONE
-      : BoundingSphereState.FAILED;
-};
-SceneGISPlanarAreaVisualizer.prototype.isDestroyed = function () {
-  return false;
-};
-SceneGISPlanarAreaVisualizer.prototype.destroy = function () {
-  this._entityCollection.collectionChanged.removeEventListener(
-    SceneGISPlanarAreaVisualizer.prototype._onCollectionChanged,
-    this,
-  );
-  for (const item of this._items.values) {
-    for (const name of ["plane", "ellipse", "rectangle"]) {
-      releaseOwner(item, name);
-    }
-  }
-  this._items.removeAll();
-  return destroyObject(this);
-};
-SceneGISPlanarAreaVisualizer.prototype._onCollectionChanged = function (
-  collection,
-  added,
-  removed,
-  changed,
-) {
-  const hasGraphic = (entity) =>
-    entity._plane !== undefined ||
-    entity._ellipse !== undefined ||
-    entity._rectangle !== undefined;
-  const add = (entity) => {
-    const previous = this._items.get(entity.id);
-    if (previous !== undefined && previous.entity !== entity) {
-      remove(entity);
-    }
-    if (hasGraphic(entity) && !this._items.contains(entity.id)) {
-      this._items.set(entity.id, { entity, owners: {} });
-    }
-  };
-  const remove = (entity) => {
-    const item = this._items.get(entity.id);
-    if (item !== undefined) {
-      for (const name of ["plane", "ellipse", "rectangle"]) {
-        releaseOwner(item, name);
-      }
-      this._items.remove(entity.id);
-    }
-  };
-  added.forEach(add);
-  changed.forEach((entity) =>
-    hasGraphic(entity) ? add(entity) : remove(entity),
-  );
-  removed.forEach(remove);
-};
 
 export default SceneGISPlanarAreaVisualizer;

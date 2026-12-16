@@ -1,21 +1,18 @@
-import AssociativeArray from "../../../Core/AssociativeArray.js";
+import inputs from "./_SceneGISPlanarGeometryInputs.js";
+import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import BoundingSphere from "../../../Core/BoundingSphere.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Color from "../../../Core/Color.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
 import DistanceDisplayConditionGeometryInstanceAttribute from "../../../Core/DistanceDisplayConditionGeometryInstanceAttribute.js";
 import JulianDate from "../../../Core/JulianDate.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
-import EntityCollection from "../../../DataSources/EntityCollection.js";
 import PathMode from "../../../DataSources/PathMode.js";
 import Property from "../../../DataSources/Property.js";
 import Material from "../../../Scene/Material.js";
 import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
 import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
-import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 import SceneGISPlanarPathSampler from "./_SceneGISPlanarPathSampler.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
 import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
@@ -70,10 +67,10 @@ function computeInterval(entity, graphic, time) {
     ? { start: JulianDate.clone(start), stop: JulianDate.clone(stop) }
     : undefined;
 }
-function computeState(visualizer, item, time) {
+function computeState(visualizer, item, name, time) {
   const entity = item.entity;
-  const graphic = entity._path;
-  if (graphic === undefined || entity._position === undefined) {
+  const graphic = entity[name];
+  if (entity._position === undefined) {
     return { missing: true };
   }
   const relativeTo = optional(graphic._relativeTo, time);
@@ -101,7 +98,7 @@ function computeState(visualizer, item, time) {
     interval.stop,
     time,
     resolution,
-    item.sampled,
+    (item.sampled ??= []),
   );
   const positions = [];
   for (let i = 0; i < sampled.length; i++) {
@@ -162,6 +159,9 @@ function computeState(visualizer, item, time) {
   if (!shown) {
     return { shown: false };
   }
+  if (!inputs.samePositions(positions, item.geometry)) {
+    item.geometry = positions;
+  }
   return {
     shown: true,
     positions,
@@ -171,7 +171,7 @@ function computeState(visualizer, item, time) {
       condition === undefined
         ? undefined
         : { near: condition.near, far: condition.far },
-    signature: `${positions.map((position) => `${position.x},${position.y},${position.z}`).join(";")}|${width}|${color.alpha < 1.0}|${condition !== undefined}`,
+    geometryKey: item.geometry,
   };
 }
 function createOwner(visualizer, item, state) {
@@ -182,29 +182,36 @@ function createOwner(visualizer, item, state) {
         state.condition,
       );
   }
-  const primitive = new SceneGISPlanarPrimitive({
-    geometry: new SceneGISPlanarPolylineGeometry({
-      positions: state.positions,
-      width: state.width,
-    }),
-    appearance: new PolylineMaterialAppearance({
-      material: Material.fromType(Material.ColorType, {
-        color: Color.clone(state.color),
-      }),
-      translucent: state.color.alpha < 1.0,
-    }),
-    attributes,
-    id: item.entity,
-  });
   const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
-  owner.add(primitive);
-  owner.primitive = primitive;
-  owner.signature = state.signature;
-  owner.color = Color.clone(state.color);
-  owner.condition = state.condition;
-  owner.boundingSphere = BoundingSphere.fromPoints(state.positions);
-  owner.shown = true;
-  return owner;
+  try {
+    const primitive = new SceneGISPlanarPrimitive({
+      geometry: new SceneGISPlanarPolylineGeometry({
+        positions: state.positions,
+        width: state.width,
+      }),
+      appearance: new PolylineMaterialAppearance({
+        material: owner.ownMaterial(
+          Material.fromType(Material.ColorType, {
+            color: Color.clone(state.color),
+          }),
+        ),
+        translucent: state.color.alpha < 1.0,
+      }),
+      attributes,
+      id: item.entity,
+    });
+    owner.add(primitive);
+    owner.width = state.width;
+    owner.primitive = primitive;
+    owner.color = Color.clone(state.color);
+    owner.condition = state.condition;
+    owner.boundingSphere = BoundingSphere.fromPoints(state.positions);
+    owner.shown = true;
+    return owner;
+  } catch (error) {
+    owner.destroy();
+    throw error;
+  }
 }
 function sameCondition(a, b) {
   return (
@@ -213,6 +220,13 @@ function sameCondition(a, b) {
   );
 }
 function applyState(owner, state) {
+  if (
+    owner.width !== state.width ||
+    owner.color.alpha < 1 !== state.color.alpha < 1 ||
+    (owner.condition === undefined) !== (state.condition === undefined)
+  ) {
+    return false;
+  }
   const changed =
     !Color.equals(owner.color, state.color) ||
     !sameCondition(owner.condition, state.condition);
@@ -239,130 +253,20 @@ function applyState(owner, state) {
   owner.shown = true;
   return true;
 }
-function release(item) {
-  item.owner?.destroy();
-  item.owner = undefined;
-}
+const adapter = {
+  names: ["path"],
+  geometryProperties: [],
+  isDynamic: () => true,
+  computeState,
+  createOwner,
+  applyState,
+};
 
 /** @private */
-function SceneGISPlanarPathVisualizer(
-  world,
-  scene,
-  entityCollection,
-  primitiveCollection,
-) {
-  if (!(world instanceof SceneGISPlanarWorld) || world.isDestroyed()) {
-    throw new DeveloperError("world must be a live SceneGISPlanarWorld.");
+class SceneGISPlanarPathVisualizer extends SceneGISPlanarGeometryVisualizer {
+  constructor(world, scene, entityCollection, primitiveCollection) {
+    super(world, scene, entityCollection, primitiveCollection, adapter);
   }
-  if (scene === undefined || scene.isDestroyed?.() === true) {
-    throw new DeveloperError("scene must be a live Scene.");
-  }
-  if (!(entityCollection instanceof EntityCollection)) {
-    throw new DeveloperError("entityCollection is required.");
-  }
-  this._world = world;
-  this._scene = scene;
-  this._primitives = primitiveCollection ?? scene.primitives;
-  if (
-    typeof this._primitives.add !== "function" ||
-    typeof this._primitives.remove !== "function" ||
-    typeof this._primitives.contains !== "function"
-  ) {
-    throw new DeveloperError("primitiveCollection must own primitives.");
-  }
-  this._entityCollection = entityCollection;
-  this._items = new AssociativeArray();
-  entityCollection.collectionChanged.addEventListener(
-    SceneGISPlanarPathVisualizer.prototype._onCollectionChanged,
-    this,
-  );
-  this._onCollectionChanged(entityCollection, entityCollection.values, [], []);
 }
-SceneGISPlanarPathVisualizer.prototype.update = function (time) {
-  if (time === undefined) {
-    throw new DeveloperError("time is required.");
-  }
-  const evaluated = this._items.values.map((item) => ({
-    item,
-    state: computeState(this, item, time),
-  }));
-  for (const { item, state } of evaluated) {
-    if (state.missing) {
-      release(item);
-    } else if (!state.shown) {
-      item.owner?.setShow(false);
-      if (item.owner) {
-        item.owner.shown = false;
-      }
-    } else if (
-      item.owner?.signature === state.signature &&
-      applyState(item.owner, state)
-    ) {
-      // Reused current owner.
-    } else {
-      const candidate = createOwner(this, item, state);
-      candidate.insert();
-      release(item);
-      item.owner = candidate;
-    }
-  }
-  return true;
-};
-SceneGISPlanarPathVisualizer.prototype.getBoundingSphere = function (
-  entity,
-  result,
-) {
-  if (entity === undefined || result === undefined) {
-    throw new DeveloperError("entity and result are required.");
-  }
-  const owner = this._items.get(entity.id)?.owner;
-  if (owner === undefined || !owner.shown) {
-    return BoundingSphereState.FAILED;
-  }
-  BoundingSphere.clone(owner.boundingSphere, result);
-  return BoundingSphereState.DONE;
-};
-SceneGISPlanarPathVisualizer.prototype.isDestroyed = function () {
-  return false;
-};
-SceneGISPlanarPathVisualizer.prototype.destroy = function () {
-  this._entityCollection.collectionChanged.removeEventListener(
-    SceneGISPlanarPathVisualizer.prototype._onCollectionChanged,
-    this,
-  );
-  for (const item of this._items.values) {
-    release(item);
-  }
-  this._items.removeAll();
-  return destroyObject(this);
-};
-SceneGISPlanarPathVisualizer.prototype._onCollectionChanged = function (
-  collection,
-  added,
-  removed,
-  changed,
-) {
-  const add = (entity) => {
-    const previous = this._items.get(entity.id);
-    if (previous !== undefined && previous.entity !== entity) {
-      remove(entity);
-    }
-    if (entity._path !== undefined && !this._items.contains(entity.id)) {
-      this._items.set(entity.id, { entity, owner: undefined, sampled: [] });
-    }
-  };
-  const remove = (entity) => {
-    const item = this._items.get(entity.id);
-    if (item !== undefined) {
-      release(item);
-      this._items.remove(entity.id);
-    }
-  };
-  added.forEach(add);
-  changed.forEach((entity) =>
-    entity._path !== undefined ? add(entity) : remove(entity),
-  );
-  removed.forEach(remove);
-};
 
 export default SceneGISPlanarPathVisualizer;

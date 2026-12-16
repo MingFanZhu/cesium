@@ -43,10 +43,18 @@ function getDataSourceName(dataSource) {
   return dataSource.name ?? "CustomDataSource";
 }
 
-function validateEntityProfile(dataSource) {
-  const entities = dataSource.entities.values;
-  for (let i = 0; i < entities.length; i++) {
-    const entity = entities[i];
+function validateProfiles(gate) {
+  const source = gate._dataSource;
+  const checked = gate._checked;
+  if (!gate._activated) {
+    checked.clear();
+  }
+  let replacements;
+  for (const entity of source.entities.values) {
+    const previous = checked.get(entity.id);
+    if (entity === previous) {
+      continue;
+    }
     const propertyNames = entity.propertyNames;
     for (let j = 0; j < propertyNames.length; j++) {
       const propertyName = propertyNames[j];
@@ -56,9 +64,29 @@ function validateEntityProfile(dataSource) {
         defined(entity[propertyName])
       ) {
         throw new DeveloperError(
-          `Data source ${getDataSourceName(dataSource)} entity ${entity.id} has unsupported planar property ${propertyName}.`,
+          `Data source ${getDataSourceName(source)} entity ${entity.id} has unsupported planar property ${propertyName}.`,
         );
       }
+    }
+    if (previous) {
+      (replacements ??= []).push(entity);
+    } else {
+      checked.set(entity.id, entity);
+    }
+  }
+  // A suspended remove/add with the same id emits no collection event.
+  // Reconcile all graphic kinds only after every new profile passed validation.
+  if (replacements) {
+    for (let i = 1; i < gate._visualizers.length; i++) {
+      gate._visualizers[i]._onCollectionChanged(
+        source.entities,
+        [],
+        [],
+        replacements,
+      );
+    }
+    for (const entity of replacements) {
+      checked.set(entity.id, entity);
     }
   }
 }
@@ -93,7 +121,7 @@ function validateGate(gate) {
   if (entityCluster._scene !== scene) {
     throw new DeveloperError("entityCluster must belong to scene.");
   }
-  validateEntityProfile(dataSource);
+  validateProfiles(gate);
 }
 
 function destroyCandidates(candidates) {
@@ -126,6 +154,7 @@ function SceneGISPlanarVisualizersGate(
   this._dataSource = dataSource;
   this._visualizers = visualizers;
   this._activated = false;
+  this._checked = new Map();
 }
 
 SceneGISPlanarVisualizersGate.prototype.update = function (time) {
@@ -205,6 +234,17 @@ SceneGISPlanarVisualizersGate.prototype.update = function (time) {
         dataSource._primitives,
       ),
     );
+    const checked = this._checked;
+    this._unsubscribe = entities.collectionChanged.addEventListener(
+      (collection, added, removed, changed) => {
+        for (const entity of removed) {
+          checked.delete(entity.id);
+        }
+        for (const entity of changed) {
+          checked.delete(entity.id);
+        }
+      },
+    );
   } catch (error) {
     destroyCandidates(candidates);
     throw error;
@@ -220,6 +260,8 @@ SceneGISPlanarVisualizersGate.prototype.isDestroyed = function () {
 };
 
 SceneGISPlanarVisualizersGate.prototype.destroy = function () {
+  this._unsubscribe?.();
+  this._checked.clear();
   this._visualizers = undefined;
   return destroyObject(this);
 };

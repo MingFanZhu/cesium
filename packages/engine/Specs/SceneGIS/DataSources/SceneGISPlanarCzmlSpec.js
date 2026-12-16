@@ -278,7 +278,7 @@ describe("SceneGIS/DataSources/SceneGISPlanarCzml", function () {
     expect(visualizers[0].update(time)).toBe(false);
     expect(visualizers.length).toBe(9);
     source.clustering.enabled = true;
-    expect(() => visualizers[0].update(time)).toThrowDeveloperError();
+    expect(visualizers[0].update(time)).toBe(true);
     source.clustering.enabled = false;
     const other = createWorld();
     const wrong = createVisualizers(other)(

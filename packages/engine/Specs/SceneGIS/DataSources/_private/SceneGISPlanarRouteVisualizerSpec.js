@@ -156,6 +156,25 @@ describe("SceneGIS/DataSources/SceneGISPlanarRouteVisualizer", function () {
     expect(visualizer._items.get(entity.id).owners.corridor).toBe(owner);
   });
 
+  it("detects in-place wall height changes without depending on a property notification", function () {
+    const maximumHeights = [8, 10];
+    const entity = collection.add({
+      wall: {
+        positions: [Cartesian3.ZERO, new Cartesian3(20, 0, 0)],
+        maximumHeights,
+      },
+    });
+    visualizer.update(time);
+    const owner = visualizer._items.get(entity.id).owners.wall;
+    maximumHeights[1] = 15;
+    visualizer.update(time);
+    expect(owner.destroyed).toBeTrue();
+    expect(
+      visualizer._items.get(entity.id).owners.wall.fillPrimitive.geometry
+        .maximumHeights[1],
+    ).toBe(15);
+  });
+
   it("updates style in place and replaces dynamic topology atomically", function () {
     const entity = collection.add({
       id: "dynamic",

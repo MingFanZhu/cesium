@@ -360,7 +360,7 @@ describe("SceneGIS/DataSources/SceneGISPlanarGeoJson", function () {
     expect(source.entities.values.length).toBe(0);
   });
 
-  it("admits only GeoJSON bound to the display world and retains clustering checks", async function () {
+  it("admits only GeoJSON bound to the display world and allows native clustering", async function () {
     const source = await GeoJsonDataSource.load(collection([]), { planar });
     source._primitives = new PrimitiveCollection();
     const scene = {
@@ -378,7 +378,7 @@ describe("SceneGIS/DataSources/SceneGISPlanarGeoJson", function () {
     expect(visualizers[0].update(time)).toBe(false);
     expect(visualizers.length).toBe(9);
     source.clustering.enabled = true;
-    expect(() => visualizers[0].update(time)).toThrowDeveloperError();
+    expect(visualizers[0].update(time)).toBe(true);
     source.clustering.enabled = false;
     const other = createWorld();
     const wrong = createVisualizers(other)(

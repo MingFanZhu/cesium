@@ -8,10 +8,13 @@
 - 架构评审（Architecture review）：`confirmed`
 - 架构评审人（Architecture reviewer）：项目负责人
 - 创建日期（Created）：`2026-08-08`
-- 更新日期（Updated）：`2026-08-10`
+- 更新日期（Updated）：`2026-12-16`
 - 基线（Base checkpoint）：`23d06ad14c79825f680e9397c6f4a8fa70a0f008`
 - 继续规划基线（Continuation checkpoint）：`884831a2641e370d1b104a7cf2bd7e5ca14a1fbc`
 - 分支（Branch）：`feature/planar-content`
+- 后续维护：[C12 平面几何增量更新](2026-12-16-phase-c12-geometry-updates.md) 已完成。依赖 C11、
+  ADR-0168 与既有材质适配。保持 Entity 到普通及贴地 Primitive 的对应关系，按几何正确性、
+  动态属性更新、静态开销和生命周期回归验收。[C12 评审](../reviews/2026-12-16-c12-geometry-updates.md)已完成。
 - 相关讨论（Related discussions）：项目负责人与 Architecture Agent 已确认总体边界；未创建独立
   discussion
 - 相关评审（Related reviews）：

@@ -1,35 +1,31 @@
+import inputs from "./_SceneGISPlanarGeometryInputs.js";
+import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
 import ArcType from "../../../Core/ArcType.js";
-import AssociativeArray from "../../../Core/AssociativeArray.js";
 import BoundingSphere from "../../../Core/BoundingSphere.js";
-import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Color from "../../../Core/Color.js";
 import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
-import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
-import EntityCollection from "../../../DataSources/EntityCollection.js";
 import HeightReference from "../../../Scene/HeightReference.js";
 import Material from "../../../Scene/Material.js";
 import {
   getPlanarFillMaterial,
   createPlanarFillAppearance,
-  updatePlanarFillMaterial,
+  initializePlanarFillState,
+  applyPlanarFillState as applyState,
 } from "./_SceneGISPlanarFillMaterial.js";
 import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 import Property from "../../../DataSources/Property.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
-import destroyObject from "../../../Core/destroyObject.js";
 import SceneGISPlanarPolygonGeometry from "../../Core/SceneGISPlanarPolygonGeometry.js";
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
 import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
 import SceneGISPlanarGroundPrimitive from "../../Scene/SceneGISPlanarGroundPrimitive.js";
-import getSceneGISPlanarGroundBounds from "./_SceneGISPlanarGroundBounds.js";
 import SceneGISPlanarDistanceDisplayCondition from "./_SceneGISPlanarDistanceDisplayCondition.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
 import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
-import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 
 const scratchColor = new Color();
 const scratchResolved = new Cartesian3();
@@ -208,7 +204,7 @@ function pointInRing(point, ring) {
   return inside;
 }
 
-function getRings(hierarchy) {
+function snapshotHierarchy(hierarchy) {
   if (
     hierarchy === undefined ||
     hierarchy === null ||
@@ -248,7 +244,13 @@ function getRings(hierarchy) {
       }
     }
   }
-  return [outer, ...holes];
+  const snapshot = inputs.cloneHierarchy(hierarchy);
+  const rings = [snapshot.positions, ...snapshot.holes];
+  snapshot.rings = rings.map((ring, i) => {
+    const length = i === 0 ? outer.length : holes[i - 1].length;
+    return ring.length === length ? ring : ring.slice(0, length);
+  });
+  return snapshot;
 }
 
 function resolveHeights(visualizer, rings, options) {
@@ -304,9 +306,71 @@ function resolveHeights(visualizer, rings, options) {
   return { top, bottom, outside };
 }
 
-function computeState(visualizer, item, time) {
+function inputsChanged(item) {
+  return (
+    item.source !== undefined &&
+    !inputs.sameHierarchy(item.source, item.geometry.snapshot)
+  );
+}
+
+function resolveGeometry(visualizer, item, hierarchy, options) {
+  const previous = item.geometry;
+  item.source = hierarchy;
+  const sameTopology =
+    previous && inputs.sameHierarchy(hierarchy, previous.snapshot);
+  if (
+    sameTopology &&
+    previous.height === options.height &&
+    previous.extrudedHeight === options.extrudedHeight &&
+    previous.perPositionHeight === options.perPositionHeight &&
+    previous.heightReference === options.heightReference &&
+    previous.extrudedHeightReference === options.extrudedHeightReference
+  ) {
+    return previous;
+  }
+  // Height animation does not change ring intersections or containment.
+  const snapshot = sameTopology
+    ? previous.snapshot
+    : snapshotHierarchy(hierarchy);
+  const rings = snapshot.rings;
+  const resolved = resolveHeights(visualizer, rings, options);
+  const geometry = {
+    ...options,
+    snapshot,
+    outside: resolved.outside,
+  };
+  if (!resolved.outside) {
+    const allWorldPositions =
+      resolved.bottom === undefined
+        ? resolved.top
+        : [...resolved.top, ...resolved.bottom];
+    const boundingSphere = BoundingSphere.fromPoints(allWorldPositions);
+    if (
+      !Number.isFinite(boundingSphere.center.x) ||
+      !Number.isFinite(boundingSphere.center.y) ||
+      !Number.isFinite(boundingSphere.center.z) ||
+      !Number.isFinite(boundingSphere.radius)
+    ) {
+      throw new DeveloperError("The derived bounding sphere must be finite.");
+    }
+    const topRings = [];
+    let offset = 0;
+    for (let i = 0; i < rings.length; i++) {
+      topRings.push(resolved.top.slice(offset, offset + rings[i].length));
+      offset += rings[i].length;
+    }
+
+    geometry.topRings = topRings;
+    geometry.bottomPositions = resolved.bottom;
+    geometry.boundingSphere = boundingSphere;
+  }
+  item.geometry = geometry;
+  return geometry;
+}
+
+function computeState(visualizer, item, name, time) {
   const entity = item.entity;
-  const graphic = entity._polygon;
+  const graphic = entity[name];
   validateUnsupported(graphic, time);
   const distanceDisplayCondition =
     SceneGISPlanarDistanceDisplayCondition.getValue(
@@ -315,9 +379,10 @@ function computeState(visualizer, item, time) {
     );
   const hierarchy = optional(graphic._hierarchy, time);
   if (hierarchy === undefined) {
+    item.source = undefined;
+    item.geometry = undefined;
     return { missing: true };
   }
-  const rings = getRings(hierarchy);
   const perPositionHeight = value(graphic._perPositionHeight, time, false);
   const height = value(graphic._height, time, 0.0);
   const heightReference = value(
@@ -380,7 +445,7 @@ function computeState(visualizer, item, time) {
       "outlineWidth must be a finite nonnegative number.",
     );
   }
-  const resolved = resolveHeights(visualizer, rings, {
+  const geometry = resolveGeometry(visualizer, item, hierarchy, {
     perPositionHeight,
     height,
     heightReference,
@@ -389,61 +454,18 @@ function computeState(visualizer, item, time) {
     extrudedHeightReference,
     ground: usesGround,
   });
-  const shown =
-    entity.isShowing &&
-    entity.isAvailable(time) &&
-    value(graphic._show, time, true) &&
-    !resolved.outside &&
-    ((fill && fillColor.alpha > 0.0) ||
-      (outline && outlineWidth > 0.0 && outlineColor.alpha > 0.0));
-  if (!shown) {
+  const effectiveFill = fill && fillColor.alpha > 0;
+  const effectiveOutline =
+    outline && outlineWidth > 0 && outlineColor.alpha > 0;
+  if (
+    !entity.isShowing ||
+    !entity.isAvailable(time) ||
+    !value(graphic._show, time, true) ||
+    geometry.outside ||
+    !(effectiveFill || effectiveOutline)
+  ) {
     return { shown: false };
   }
-  const allWorldPositions =
-    resolved.bottom === undefined
-      ? resolved.top
-      : [...resolved.top, ...resolved.bottom];
-  const boundingSphere = BoundingSphere.fromPoints(allWorldPositions);
-  if (
-    !Number.isFinite(boundingSphere.center.x) ||
-    !Number.isFinite(boundingSphere.center.y) ||
-    !Number.isFinite(boundingSphere.center.z) ||
-    !Number.isFinite(boundingSphere.radius)
-  ) {
-    throw new DeveloperError("The derived bounding sphere must be finite.");
-  }
-  const topRings = [];
-  let offset = 0;
-  for (let i = 0; i < rings.length; i++) {
-    topRings.push(resolved.top.slice(offset, offset + rings[i].length));
-    offset += rings[i].length;
-  }
-  const outlinePositions = [];
-  const outlineReferences = [];
-  if (outline && outlineWidth > 0.0) {
-    offset = 0;
-    for (let i = 0; i < rings.length; i++) {
-      const length = rings[i].length;
-      const topRing = resolved.top.slice(offset, offset + length);
-      outlinePositions.push([...topRing, topRing[0]]);
-      outlineReferences.push(heightReference);
-      if (resolved.bottom !== undefined) {
-        const bottomRing = resolved.bottom.slice(offset, offset + length);
-        outlinePositions.push([...bottomRing, bottomRing[0]]);
-        outlineReferences.push(extrudedHeightReference);
-        for (let j = 0; j < length; j++) {
-          if (!Cartesian3.equals(topRing[j], bottomRing[j])) {
-            outlinePositions.push([topRing[j], bottomRing[j]]);
-            outlineReferences.push([heightReference, extrudedHeightReference]);
-          }
-        }
-      }
-      offset += length;
-    }
-  }
-  const geometryKey = allWorldPositions
-    .map((p) => `${p.x},${p.y},${p.z}`)
-    .join(";");
   const stRotation = value(graphic._stRotation, time, 0);
   if (!Number.isFinite(stRotation)) {
     throw new DeveloperError("stRotation must be finite.");
@@ -456,51 +478,58 @@ function computeState(visualizer, item, time) {
     shadows: validatePlanarShadowMode(
       value(graphic._shadows, time, ShadowMode.DISABLED),
     ),
-    boundingSphere,
-    fill: fill && fillColor.alpha > 0.0,
+    geometryKey: geometry,
+    boundingSphere: geometry.boundingSphere,
+    fill: effectiveFill,
+    outline: effectiveOutline,
     fillColor,
-    distanceDisplayCondition,
-    ground:
-      heightReference !== HeightReference.NONE ||
-      (extrudedHeight !== undefined &&
-        extrudedHeightReference !== HeightReference.NONE),
+    condition: distanceDisplayCondition,
+    ground: usesGround,
     heightReference,
     extrudedHeightReference,
-    topRings,
-    bottomPositions: resolved.bottom,
     closeTop,
     closeBottom,
-    outlinePositions,
-    outlineReferences,
     outlineColor,
     outlineWidth,
-    signature: [
-      stRotation,
-      material === undefined ? "color" : `fabric:${material.type}`,
-      distanceDisplayCondition !== undefined,
-      geometryKey,
-      fill,
-      fillColor.toRgba(),
-      outline,
-      outlineColor.toRgba(),
-      outlineWidth,
-      closeTop,
-      closeBottom,
-      heightReference,
-      extrudedHeightReference,
-    ].join("|"),
   };
 }
 
 function createOwner(visualizer, item, state) {
+  const { topRings, bottomPositions } = state.geometryKey;
+  const { heightReference, extrudedHeightReference, outline, outlineWidth } =
+    state;
+  const outlinePositions = [];
+  const outlineReferences = [];
+  if (outline && outlineWidth > 0.0) {
+    let offset = 0;
+    for (let i = 0; i < topRings.length; i++) {
+      const topRing = topRings[i];
+      const length = topRing.length;
+      outlinePositions.push([...topRing, topRing[0]]);
+      outlineReferences.push(heightReference);
+      if (bottomPositions !== undefined) {
+        const bottomRing = bottomPositions.slice(offset, offset + length);
+        outlinePositions.push([...bottomRing, bottomRing[0]]);
+        outlineReferences.push(extrudedHeightReference);
+        for (let j = 0; j < length; j++) {
+          if (!Cartesian3.equals(topRing[j], bottomRing[j])) {
+            outlinePositions.push([topRing[j], bottomRing[j]]);
+            outlineReferences.push([heightReference, extrudedHeightReference]);
+          }
+        }
+      }
+      offset += length;
+    }
+  }
+
   const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
   const distanceAttributes =
-    state.distanceDisplayCondition === undefined
+    state.condition === undefined
       ? {}
       : {
           distanceDisplayCondition:
             SceneGISPlanarDistanceDisplayCondition.createAttribute(
-              state.distanceDisplayCondition,
+              state.condition,
             ),
         };
   let fillPrimitive;
@@ -517,9 +546,9 @@ function createOwner(visualizer, item, state) {
           : {}),
         geometry: new SceneGISPlanarPolygonGeometry({
           stRotation: state.stRotation,
-          positions: state.topRings[0],
-          holes: state.topRings.slice(1),
-          bottomPositions: state.bottomPositions,
+          positions: topRings[0],
+          holes: topRings.slice(1),
+          bottomPositions: bottomPositions,
           closeTop: state.closeTop,
           closeBottom: state.closeBottom,
         }),
@@ -537,13 +566,13 @@ function createOwner(visualizer, item, state) {
       owner.add(fillPrimitive);
     }
     const outlinePrimitives = [];
-    for (let i = 0; i < state.outlinePositions.length; i++) {
+    for (let i = 0; i < outlinePositions.length; i++) {
       const material = owner.ownMaterial(
         Material.fromType(Material.ColorType, {
           color: Color.clone(state.outlineColor),
         }),
       );
-      const groundReference = state.outlineReferences[i];
+      const groundReference = outlineReferences[i];
       const endpointReferences = Array.isArray(groundReference)
         ? groundReference
         : undefined;
@@ -562,7 +591,7 @@ function createOwner(visualizer, item, state) {
             }
           : {}),
         geometry: new SceneGISPlanarPolylineGeometry({
-          positions: state.outlinePositions[i],
+          positions: outlinePositions[i],
           width: state.outlineWidth,
         }),
         appearance: new PolylineMaterialAppearance({
@@ -577,10 +606,7 @@ function createOwner(visualizer, item, state) {
     }
     owner.fillPrimitive = fillPrimitive;
     owner.outlinePrimitives = outlinePrimitives;
-    owner.signature = state.signature;
-    owner.distanceDisplayCondition = DistanceDisplayCondition.clone(
-      state.distanceDisplayCondition,
-    );
+    initializePlanarFillState(owner, state);
     owner.boundingSphere = BoundingSphere.clone(state.boundingSphere);
     owner.setShadows(state.shadows);
     owner.shown = true;
@@ -591,179 +617,35 @@ function createOwner(visualizer, item, state) {
   }
 }
 
-function boundingSphereEquals(left, right) {
-  return (
-    Cartesian3.equals(left.center, right.center) && left.radius === right.radius
-  );
+const adapter = {
+  names: ["polygon"],
+  geometryProperties: [
+    "arcType",
+    "classificationType",
+    "closeBottom",
+    "closeTop",
+    "extrudedHeight",
+    "extrudedHeightReference",
+    "granularity",
+    "height",
+    "heightReference",
+    "hierarchy",
+    "perPositionHeight",
+    "textureCoordinates",
+    "zIndex",
+  ],
+  inputsChanged,
+  groundBounds: true,
+  computeState,
+  createOwner,
+  applyState,
+};
+
+/** @private */
+class SceneGISPlanarPolygonVisualizer extends SceneGISPlanarGeometryVisualizer {
+  constructor(world, scene, entityCollection, primitiveCollection) {
+    super(world, scene, entityCollection, primitiveCollection, adapter);
+  }
 }
-
-function applyState(owner, state) {
-  updatePlanarFillMaterial(owner, state);
-  if (
-    !SceneGISPlanarDistanceDisplayCondition.update(
-      owner,
-      state.distanceDisplayCondition,
-    )
-  ) {
-    return false;
-  }
-  if (!boundingSphereEquals(owner.boundingSphere, state.boundingSphere)) {
-    BoundingSphere.clone(state.boundingSphere, owner.boundingSphere);
-  }
-  owner.setShow(true);
-  owner.setShadows(state.shadows);
-  owner.shown = true;
-  return true;
-}
-
-function releaseOwner(item) {
-  if (item.owner !== undefined) {
-    item.owner.destroy();
-    item.owner = undefined;
-  }
-}
-
-/**
- * Visualizes simple planar PolygonGraphics with public planar primitives.
- *
- * @alias SceneGISPlanarPolygonVisualizer
- * @constructor
- * @private
- */
-function SceneGISPlanarPolygonVisualizer(
-  world,
-  scene,
-  entityCollection,
-  primitiveCollection,
-) {
-  if (!(world instanceof SceneGISPlanarWorld) || world.isDestroyed()) {
-    throw new DeveloperError("world must be a live SceneGISPlanarWorld.");
-  }
-  if (scene === undefined || scene.isDestroyed?.() === true) {
-    throw new DeveloperError("scene must be a live Scene.");
-  }
-  if (!(entityCollection instanceof EntityCollection)) {
-    throw new DeveloperError("entityCollection is required.");
-  }
-  this._world = world;
-  this._scene = scene;
-  this._primitives = primitiveCollection ?? scene.primitives;
-  if (
-    typeof this._primitives.add !== "function" ||
-    typeof this._primitives.remove !== "function" ||
-    typeof this._primitives.contains !== "function"
-  ) {
-    throw new DeveloperError("primitiveCollection must own primitives.");
-  }
-  this._entityCollection = entityCollection;
-  this._items = new AssociativeArray();
-  entityCollection.collectionChanged.addEventListener(
-    SceneGISPlanarPolygonVisualizer.prototype._onCollectionChanged,
-    this,
-  );
-  this._onCollectionChanged(entityCollection, entityCollection.values, [], []);
-}
-
-SceneGISPlanarPolygonVisualizer.prototype.update = function (time) {
-  if (time === undefined) {
-    throw new DeveloperError("time is required.");
-  }
-  const items = this._items.values;
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const state = computeState(this, item, time);
-    if (state.missing) {
-      releaseOwner(item);
-      continue;
-    }
-    if (!state.shown) {
-      item.owner?.setShow(false);
-      if (item.owner !== undefined) {
-        item.owner.shown = false;
-      }
-      continue;
-    }
-    if (
-      item.owner !== undefined &&
-      item.owner.signature === state.signature &&
-      applyState(item.owner, state)
-    ) {
-      continue;
-    }
-    const candidate = createOwner(this, item, state);
-    candidate.insert();
-    releaseOwner(item);
-    item.owner = candidate;
-  }
-  return true;
-};
-
-SceneGISPlanarPolygonVisualizer.prototype.getBoundingSphere = function (
-  entity,
-  result,
-) {
-  if (entity === undefined || result === undefined) {
-    throw new DeveloperError("entity and result are required.");
-  }
-  const owner = this._items.get(entity.id)?.owner;
-  if (owner === undefined || !owner.shown) {
-    return BoundingSphereState.FAILED;
-  }
-  return getSceneGISPlanarGroundBounds(owner, result);
-};
-
-SceneGISPlanarPolygonVisualizer.prototype.isDestroyed = function () {
-  return false;
-};
-
-SceneGISPlanarPolygonVisualizer.prototype.destroy = function () {
-  this._entityCollection.collectionChanged.removeEventListener(
-    SceneGISPlanarPolygonVisualizer.prototype._onCollectionChanged,
-    this,
-  );
-  const items = this._items.values;
-  for (let i = items.length - 1; i >= 0; i--) {
-    releaseOwner(items[i]);
-  }
-  this._items.removeAll();
-  return destroyObject(this);
-};
-
-SceneGISPlanarPolygonVisualizer.prototype._onCollectionChanged = function (
-  entityCollection,
-  added,
-  removed,
-  changed,
-) {
-  const add = (entity) => {
-    const previous = this._items.get(entity.id);
-    if (previous !== undefined && previous.entity !== entity) {
-      remove(entity);
-    }
-    if (entity._polygon !== undefined && !this._items.contains(entity.id)) {
-      this._items.set(entity.id, { entity, owner: undefined });
-    }
-  };
-  const remove = (entity) => {
-    const item = this._items.get(entity.id);
-    if (item !== undefined) {
-      releaseOwner(item);
-      this._items.remove(entity.id);
-    }
-  };
-  for (let i = added.length - 1; i >= 0; i--) {
-    add(added[i]);
-  }
-  for (let i = changed.length - 1; i >= 0; i--) {
-    if (changed[i]._polygon !== undefined) {
-      add(changed[i]);
-    } else {
-      remove(changed[i]);
-    }
-  }
-  for (let i = removed.length - 1; i >= 0; i--) {
-    remove(removed[i]);
-  }
-};
 
 export default SceneGISPlanarPolygonVisualizer;

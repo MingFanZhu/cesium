@@ -114,6 +114,16 @@ describe("SceneGIS/DataSources/SceneGISPlanarSolidVisualizer", function () {
       visualizer._items.get(entity.id).owners.cylinder.primitives[0].geometry
         .center.z,
     ).toBe(16);
+    const initial = visualizer._items.get(entity.id).owners.cylinder;
+    visualizer.update(time);
+    expect(visualizer._items.get(entity.id).owners.cylinder).toBe(initial);
+    world.getTerrainHeight.and.returnValue(20);
+    visualizer.update(time);
+    expect(initial.destroyed).toBeTrue();
+    expect(
+      visualizer._items.get(entity.id).owners.cylinder.fillPrimitive.geometry
+        .center.z,
+    ).toBe(24);
     entity.cylinder.numberOfVerticalLines = 2.5;
     const owner = visualizer._items.get(entity.id).owners.cylinder;
     expect(function () {
@@ -262,6 +272,7 @@ describe("SceneGIS/DataSources/SceneGISPlanarSolidVisualizer", function () {
     expect(Array.from(records[0].values.distanceDisplayCondition)).toEqual([
       25, 500,
     ]);
-    expect(owner.condition).not.toBe(condition);
+    expect(owner.distanceDisplayCondition).toEqual(condition);
+    expect(owner.distanceDisplayCondition).not.toBe(condition);
   });
 });

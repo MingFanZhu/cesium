@@ -281,6 +281,7 @@ describe("SceneGIS/DataSources/SceneGISPlanarAreaVisualizer", function () {
     expect(Array.from(records[0].values.distanceDisplayCondition)).toEqual([
       25, 500,
     ]);
-    expect(owner.condition).not.toBe(condition);
+    expect(owner.distanceDisplayCondition).toEqual(condition);
+    expect(owner.distanceDisplayCondition).not.toBe(condition);
   });
 });

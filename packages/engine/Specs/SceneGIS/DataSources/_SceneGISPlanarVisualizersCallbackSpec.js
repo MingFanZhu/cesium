@@ -110,7 +110,7 @@ describe("SceneGIS/DataSources/_SceneGISPlanarVisualizersCallback", function () 
     expect(visualizers[0].update(time)).toBe(true);
     expect(visualizers.length).toBe(9);
     expect(dataSource.entities.collectionChanged.numberOfListeners).toBe(
-      listenerBaseline + 8,
+      listenerBaseline + 9,
     );
 
     visualizers[0].destroy();
@@ -123,6 +123,46 @@ describe("SceneGIS/DataSources/_SceneGISPlanarVisualizersCallback", function () 
     expect(dataSource.entities.collectionChanged.numberOfListeners).toBe(
       listenerBaseline,
     );
+  });
+
+  it("preflights silent same-id replacements and switches graphic kinds", function () {
+    const visualizers = createCallbackState();
+    const entities = dataSource.entities;
+    const first = entities.add({
+      id: "parcel",
+      polygon: {
+        hierarchy: [Cartesian3.ZERO, Cartesian3.UNIT_X, Cartesian3.UNIT_Y],
+      },
+    });
+    const update = () => {
+      for (let i = 0, count = visualizers.length; i < count; i++) {
+        visualizers[i].update(time);
+      }
+    };
+    update();
+    update();
+    const original = dataSource._primitives.get(0);
+    expect(original.id).toBe(first);
+    const swap = (graphics) => {
+      entities.suspendEvents();
+      entities.removeById(first.id);
+      const next = entities.add({ id: first.id, ...graphics });
+      entities.resumeEvents();
+      return next;
+    };
+    swap({ tileset: new Cesium3DTilesetGraphics({ uri: "local.json" }) });
+    expect(update).toThrowDeveloperError();
+    expect(original.isDestroyed()).toBeFalse();
+    const line = swap({
+      polyline: { positions: [Cartesian3.ZERO, Cartesian3.UNIT_X] },
+    });
+    update();
+    expect(original.isDestroyed()).toBeTrue();
+    expect(dataSource._primitives.length).toBe(1);
+    expect(dataSource._primitives.get(0).id).toBe(line);
+    for (let i = visualizers.length - 1; i >= 0; i--) {
+      visualizers[i].destroy();
+    }
   });
 
   it("rejects unsupported standard graphics but allows custom business properties", function () {
@@ -300,8 +340,8 @@ describe("SceneGIS/DataSources/_SceneGISPlanarVisualizersCallback", function () 
     visualizers[0].destroy();
   });
 
-  it("rolls back existing children when the seventh or eighth constructor fails", function () {
-    for (const failAt of [7, 8]) {
+  it("rolls back existing children when a late listener registration fails", function () {
+    for (const failAt of [7, 8, 9]) {
       const source = new CustomDataSource(`failure-${failAt}`);
       const visualizers = createCallbackState(source);
       const event = source.entities.collectionChanged;
@@ -348,6 +388,9 @@ describe("SceneGIS/DataSources/_SceneGISPlanarVisualizersCallback", function () 
     for (let i = 0; i < childUpdates.length; i++) {
       expect(childUpdates[i]).not.toHaveBeenCalled();
     }
+    expect(() => visualizers[0].update(time)).toThrowDeveloperError();
+    dataSource.entities.remove(invalid);
+    expect(visualizers[0].update(time)).toBeTrue();
     for (let i = visualizers.length - 1; i >= 0; i--) {
       visualizers[i].destroy();
     }

@@ -67,6 +67,25 @@ describe("SceneGIS/DataSources/SceneGISPlanarPolylineVisualizer", function () {
     });
   }
 
+  it("reuses static positions and picks up in-place edits without replacing an unrelated line", function () {
+    const positions = [new Cartesian3(0, 0, 0), new Cartesian3(10, 0, 0)];
+    const entity = addPolyline({ positions });
+    const other = addPolyline({ id: "unrelated" });
+    visualizer.update(time);
+    const initial = visualizer._items.get(entity.id).owner;
+    const untouched = spyOn(
+      other.polyline.positions,
+      "getValue",
+    ).and.callThrough();
+    positions[1].x = 15;
+    visualizer.update(time);
+    expect(initial.destroyed).toBeTrue();
+    expect(
+      visualizer._items.get(entity.id).owner.primitive.geometry.positions[1].x,
+    ).toBe(15);
+    expect(untouched).not.toHaveBeenCalled();
+  });
+
   [false, true].forEach(function (ground) {
     it(`updates nonconstant uniforms at frozen time and owns derived materials (ground=${ground})`, function () {
       let type = Material.PolylineArrowType;
