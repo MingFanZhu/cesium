@@ -556,8 +556,26 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
     const renderer = effects._pipeline;
     const frame = scene.frameState;
     const publish = spyOn(ReferenceFrame, "publish").and.callThrough();
+    const computeSun = spyOn(
+      Simon1994PlanetaryPositions,
+      "computeSunPositionInEarthInertialFrame",
+    ).and.callThrough();
+    const computeMoon = spyOn(
+      Simon1994PlanetaryPositions,
+      "computeMoonPositionInEarthInertialFrame",
+    ).and.callThrough();
+    const previousMoon = Cartesian3.clone(renderer._moonDirection);
     scene.camera.setView({ destination: Cartesian3.fromDegrees(12, 30, 5000) });
     renderer.prepareGlobeLighting(frame, time);
+    expect(renderer._moonDirection).not.toEqual(previousMoon);
+    expect(renderer.getPrimaryLightState().moonContribution).toBeGreaterThan(
+      0.0,
+    );
+    effects.moonlightIntensity = 0;
+    renderer.prepareGlobeLighting(frame, time);
+    expect(renderer.getPrimaryLightState().moonContribution).toBe(0);
+    expect(computeMoon).not.toHaveBeenCalled();
+    expect(computeSun).not.toHaveBeenCalled();
     const sun = Cartesian3.clone(renderer._sunDirection);
     const frustum = Cartesian4.clone(renderer._frustum);
     scene.context.uniformState._sceneGISProjectionJitter = new Cartesian2(
@@ -571,6 +589,8 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
       JulianDate.addHours(time, 2, new JulianDate()),
     );
     expect(renderer._sunDirection).not.toEqual(sun);
+    expect(computeMoon).toHaveBeenCalledTimes(1);
+    expect(computeSun).toHaveBeenCalledTimes(1);
     expect(publish).toHaveBeenCalledTimes(1);
     scene.camera.setView({ destination: Cartesian3.fromDegrees(45, 30, 5000) });
     renderer.prepareGlobeLighting(frame, time);

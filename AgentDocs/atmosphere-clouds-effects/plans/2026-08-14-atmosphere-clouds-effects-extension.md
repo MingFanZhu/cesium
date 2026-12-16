@@ -2,6 +2,8 @@
 
 ## Metadata
 
+- 2026-12-16 完成[光照、云影与异步资源准备](2026-12-16-environment-lighting-preparation.md)，保持双世界光照、光学和渲染顺序，减少同帧计算和级联临时分配。
+
 - 2026-12-16 在既有双世界光学与深度契约下完成[环境资源与合成阶段](2026-12-16-environment-render-targets.md)，
   验收目标为共享目标管理、阶段隔离、换代安全与去除无贡献绘制。
 
@@ -15,7 +17,7 @@
 - Maintenance branch: `feature/atmosphere-clouds-effects-refactor`
 - Historical branch: `feature/atmosphere-clouds-effects`
 - Current maintenance phase: None
-- Latest completed phase plan: [环境资源与合成](2026-12-16-environment-render-targets.md)
+- Latest completed phase plan: [光照、云影与异步资源准备](2026-12-16-environment-lighting-preparation.md)
 - Original roadmap: `P14 completed — Planar Nanjing public data sample`
 - P14 gate: P14 public data, offline E2E, live view and self-review accepted; local checkpoint.
 - Original P14 plan: [P14 Nanjing data](2026-09-12-phase-p14-planar-nanjing-data.md)

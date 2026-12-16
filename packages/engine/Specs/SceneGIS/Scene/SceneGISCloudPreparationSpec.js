@@ -256,6 +256,31 @@ describe("SceneGIS/Scene/SceneGISCloudPreparation", function () {
     expect(() => effects.ready).not.toThrow();
   }, 120000);
 
+  it("cancels an unfinished depth switch when returning to published clouds", async function () {
+    await initialize();
+    await startClouds();
+    held = false;
+    await waitForAtmosphere();
+    const pipeline = effects._pipeline;
+    const resources = pipeline._resources;
+    const shape = resources.cloudShapeTexture;
+    const program = resources.cloudLogDepthProgram;
+    held = true;
+    scene.frameState.useLogDepth = false;
+    update();
+    expect(effects.ready).toBe(false);
+    const pending = Object.values(pipeline._pendingCloudResources.resources);
+    scene.frameState.useLogDepth = true;
+    update();
+    expect(effects.ready).toBe(true);
+    expect(pipeline._pendingCloudResources === undefined).toBe(true);
+    scene.context.shaderCache.destroyReleasedShaderPrograms();
+    expect(pending.every((candidate) => candidate.isDestroyed())).toBe(true);
+    expect(resources.cloudShapeTexture).toBe(shape);
+    expect(resources.cloudLogDepthProgram).toBe(program);
+    expect(program.isDestroyed()).toBe(false);
+  }, 120000);
+
   it("cancels pending references on hide and disable, and reports preparation failure once", async function () {
     await initialize();
     const pipeline = effects._pipeline;
