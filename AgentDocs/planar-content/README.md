@@ -4,13 +4,13 @@
 
 - Extension slug: `planar-content`
 - Status: `completed`
-- Planning model: `extension`，C12 维护
+- Planning model: `extension`，C13 维护
 - Completed extension plan:
   [SceneGIS 平面内容总体计划](plans/2026-08-08-planar-content-extension.md)
 - Current phase: None
 - Active phase plan: None
 - Latest completed phase:
-  [C12 平面几何更新](plans/2026-12-16-phase-c12-geometry-updates.md)
+  [C13 自动合批](plans/2026-12-16-phase-c13-static-batches.md)
 - Active standalone plan: None
 - Architecture contact: Architecture Agent
 - Execution contact: 当前维护任务
@@ -69,9 +69,15 @@
 
 ## Current handoff
 
+C13 已完成。数据源内的兼容静态几何自动合批，保留原始 Entity 拾取、逐成员显隐和距离属性。
+见 [ADR-0270](../../Documentation/SceneGIS/Decisions/ADR-0270-planar-entity-batching.md)
+及[C13 评审与实测](reviews/2026-12-16-c13-static-batches.md)。无未决讨论、未关闭评审项或新增 SGP。
+
+## C12 handoff
+
 C12 在 `codex/planar-entity-refactor` 完成。六个几何可视化器共享更新与实例生命周期，保持
 球面 Entity 与平面普通、贴地 Primitive 的职责对应。见 [ADR-0269](../../Documentation/SceneGIS/Decisions/ADR-0269-planar-entity-geometry-updates.md)
-及[最近评审](reviews/2026-12-16-c12-geometry-updates.md)。无未决讨论、未关闭评审项或新增 SGP。
+及[C12 评审](reviews/2026-12-16-c12-geometry-updates.md)。无未决讨论、未关闭评审项或新增 SGP。
 
 ## C11 handoff
 

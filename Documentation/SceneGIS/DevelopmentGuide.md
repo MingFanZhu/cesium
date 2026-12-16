@@ -674,7 +674,9 @@ window anchor 解算。惯性、再次 press、外部 pose、非 identity transf
   `dataSource._primitives`，显式private构造省略target时仍使用`scene.primitives`；两种路径都不拥有caller
   collection。
 - C5先以固定moderate profile验证initial/warm/local mutation/remove/destroy；Anchor仍使用Cesium pool，
-  Model逐实例，Polyline/Polygon保持per-Entity owner。没有可复核热点时不得为了“批量”重写runtime。
+  Model 逐实例，Polyline/Polygon 的逐实体 owner 为历史基线。
+- C13 以后检查静态 Entity 的实际命令与 VA 数、局部重建和动态隔离，按成员验证颜色、显隐、
+  距离、拾取与包围球。分批留在数据源层，复用普通和贴地 Primitive 的实例入口，见 ADR-0270。
 - Content timing固定对象数、viewport、build、warmup和样本协议，分开记录display update与render
   median/P95；timing不是跨机器hard assertion。Hard gate是slot/owner/command/VA identity、dirty/copy、
   persistent resource与exactly-once lifecycle收敛。

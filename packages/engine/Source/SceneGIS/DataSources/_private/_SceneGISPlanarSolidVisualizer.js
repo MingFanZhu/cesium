@@ -1,11 +1,8 @@
 import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
-import DistanceDisplayConditionGeometryInstanceAttribute from "../../../Core/DistanceDisplayConditionGeometryInstanceAttribute.js";
 import CesiumMath from "../../../Core/Math.js";
 import Matrix4 from "../../../Core/Matrix4.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
@@ -13,8 +10,6 @@ import Property from "../../../DataSources/Property.js";
 import HeightReference from "../../../Scene/HeightReference.js";
 import {
   getPlanarFillMaterial,
-  createPlanarFillAppearance,
-  initializePlanarFillState,
   applyPlanarFillState as applyState,
 } from "./_SceneGISPlanarFillMaterial.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
@@ -22,18 +17,13 @@ import SceneGISPlanarBoxGeometry from "../../Core/SceneGISPlanarBoxGeometry.js";
 import SceneGISPlanarCylinderGeometry from "../../Core/SceneGISPlanarCylinderGeometry.js";
 import SceneGISPlanarEllipsoidGeometry from "../../Core/SceneGISPlanarEllipsoidGeometry.js";
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
-import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
 import SceneGISPlanarEntityTransform from "./_SceneGISPlanarEntityTransform.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
-import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
-import Material from "../../../Scene/Material.js";
-import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 
 const scratchPosition = new Cartesian3();
 const scratchResolved = new Cartesian3();
 const scratchColor = new Color();
 const scratchMatrix = new Matrix4();
-const scratchSphere = new BoundingSphere();
 
 function value(property, time, defaultValue, result) {
   return Property.getValueOrDefault(property, time, defaultValue, result);
@@ -399,95 +389,22 @@ function computeState(visualizer, item, name, time) {
     modelMatrix,
   };
 }
-function createAttributes(state, color) {
-  const attributes = {
-    color: ColorGeometryInstanceAttribute.fromColor(color),
-  };
-  if (state.condition !== undefined) {
-    attributes.distanceDisplayCondition =
-      DistanceDisplayConditionGeometryInstanceAttribute.fromDistanceDisplayCondition(
-        state.condition,
-      );
-  }
-  return attributes;
-}
-function createOutlineAttributes(state) {
-  if (state.condition === undefined) {
-    return undefined;
-  }
+function createGeometry(state) {
   return {
-    distanceDisplayCondition:
-      DistanceDisplayConditionGeometryInstanceAttribute.fromDistanceDisplayCondition(
-        state.condition,
-      ),
+    main: state.fill ? state.geometry : undefined,
+    outlines: state.outline
+      ? state.outlines.map(
+          (positions) =>
+            new SceneGISPlanarPolylineGeometry({
+              positions,
+              width: state.outlineWidth,
+              origin: state.origin,
+            }),
+        )
+      : [],
   };
 }
-function createOwner(visualizer, item, state) {
-  const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
-  try {
-    if (state.fill) {
-      const primitive = new SceneGISPlanarPrimitive({
-        geometry: state.geometry,
-        appearance: createPlanarFillAppearance(owner, state, {
-          flat: false,
-          closed: true,
-          translucent: state.fillColor.alpha < 1,
-        }),
-        attributes: createAttributes(state, state.fillColor),
-        modelMatrix: state.modelMatrix,
-        id: item.entity,
-      });
-      owner.add(primitive);
-      owner.fillPrimitive = primitive;
-    }
-    if (state.outline) {
-      for (const positions of state.outlines) {
-        const primitive = new SceneGISPlanarPrimitive({
-          geometry: new SceneGISPlanarPolylineGeometry({
-            positions,
-            width: state.outlineWidth,
-            origin: state.origin,
-          }),
-          appearance: new PolylineMaterialAppearance({
-            material: owner.ownMaterial(
-              Material.fromType(Material.ColorType, {
-                color: Color.clone(state.outlineColor),
-              }),
-            ),
-            translucent: state.outlineColor.alpha < 1,
-          }),
-          attributes: createOutlineAttributes(state),
-          modelMatrix: state.modelMatrix,
-          id: item.entity,
-        });
-        owner.add(primitive);
-        (owner.outlinePrimitives ??= []).push(primitive);
-      }
-    }
-    initializePlanarFillState(owner, state);
-    owner.setShadows(state.shadows);
-    owner.shown = true;
-    owner.boundingSphere = new BoundingSphere();
-    let hasSphere = false;
-    for (const primitive of owner.primitives) {
-      const sphere = primitive.getBoundingSphere(scratchSphere);
-      if (!hasSphere) {
-        BoundingSphere.clone(sphere, owner.boundingSphere);
-      } else {
-        BoundingSphere.union(
-          owner.boundingSphere,
-          sphere,
-          owner.boundingSphere,
-        );
-      }
-      hasSphere = true;
-    }
-    return owner;
-  } catch (error) {
-    owner.destroy();
-    throw error;
-  }
-}
+
 const adapter = {
   names: ["box", "cylinder", "ellipsoid"],
   geometryProperties: [
@@ -518,7 +435,7 @@ const adapter = {
     );
   },
   computeState,
-  createOwner,
+  createGeometry,
   applyState,
 };
 

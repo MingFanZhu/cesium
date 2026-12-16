@@ -71,10 +71,13 @@ SceneGISPlanarPrimitiveOwner.prototype.ownMaterial = function (material) {
   return material;
 };
 
-SceneGISPlanarPrimitiveOwner.prototype.insert = function () {
+SceneGISPlanarPrimitiveOwner.prototype.insert = function (index) {
   try {
     for (let i = 0; i < this.primitives.length; i++) {
-      this.primitiveCollection.add(this.primitives[i]);
+      this.primitiveCollection.add(
+        this.primitives[i],
+        index === undefined ? undefined : index + i,
+      );
     }
   } catch (error) {
     try {

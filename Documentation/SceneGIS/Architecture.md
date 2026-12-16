@@ -809,11 +809,13 @@ clusterEvent 和 Entity 拾取。实例策略统一三种 anchor 的屏幕坐标
 历史复用；投影/视口、解析位置、显隐与屏幕尺寸改变才重新聚类，静态帧不重建索引。
 聚类表示屏幕布局，不提供地形遮挡分析、跨 DataSource 合并或稳定 cluster ID；默认球面算法不变。
 
-C5的批量边界保持C1-C4 ownership：Anchor继续使用Cesium pool，Model逐实例，Polyline/Polygon继续
-per-Entity owner；“批量性能”是固定moderate profile资格，不自动引入第二套batch scene graph。先建立
+C5 以 C1-C4 的逐实体线面、Anchor pool 和逐实例 Model 为基线，采用固定 moderate profile。先建立
 C4 baseline与persistent resource hard gates，只有可重复热点才允许在现有private visualizer内消除静态CPU
 重复计算；不得改变dynamic/terrain、pick、bounds或lifecycle语义。单机timing只用于同环境调查，Sandcastle
 公网服务只作人工best-effort展示，本地E2E不得访问公网。完整决定见ADR-0017。
+
+C13 在数据源的平面几何可视化器内对兼容静态成员自动合批。每批复用公开普通或贴地 Primitive，
+保留单个 Entity 的拾取、范围、显隐与属性语义。分批限制局部重建范围，动态几何独立更新。详见 ADR-0270。
 
 C6建立public `SceneGISPlanarPrimitive`、`SceneGISPlanarPolylineGeometry`与
 `SceneGISPlanarPolygonGeometry`。Public Geometry接收米制world Cartesian3 snapshot，自动以完整XYZ local

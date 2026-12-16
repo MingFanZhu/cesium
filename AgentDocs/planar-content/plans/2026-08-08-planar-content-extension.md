@@ -12,6 +12,8 @@
 - 基线（Base checkpoint）：`23d06ad14c79825f680e9397c6f4a8fa70a0f008`
 - 继续规划基线（Continuation checkpoint）：`884831a2641e370d1b104a7cf2bd7e5ca14a1fbc`
 - 分支（Branch）：`feature/planar-content`
+- [C13 平面 Entity 自动合批](2026-12-16-phase-c13-static-batches.md) 已完成。依赖 C12 与 ADR-0168 的公开批次能力。
+  按真实命令和 VA 数、逐实例行为、动态隔离、局部重建与销毁验收。[C13 评审](../reviews/2026-12-16-c13-static-batches.md)已完成。
 - 后续维护：[C12 平面几何增量更新](2026-12-16-phase-c12-geometry-updates.md) 已完成。依赖 C11、
   ADR-0168 与既有材质适配。保持 Entity 到普通及贴地 Primitive 的对应关系，按几何正确性、
   动态属性更新、静态开销和生命周期回归验收。[C12 评审](../reviews/2026-12-16-c12-geometry-updates.md)已完成。

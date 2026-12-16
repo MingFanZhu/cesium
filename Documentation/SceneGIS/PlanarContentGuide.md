@@ -120,11 +120,24 @@ nonnegative number。宽度`0`隐藏对应线条；positive fractional与大于2
 Ordinary路径按source geometry插值；批准的non-extruded CLAMP组合使用C11 GPU area backend。C3 vertex-only与C9
 actual-cover CPU drape均是历史实现。
 
-两类visualizer都是public `SceneGISPlanarPrimitive`与对应Geometry的per-Entity adapter：顶点以local
-DOUBLE geometry保存，world origin通过translation恢复，bounds显式保留world坐标，pick id保留original
-Entity。拓扑变化使用candidate/current原子替换；warm更新复用wrapper、standard Primitive、DrawCommand与
-VertexArray；replacement、removal与destroy成对释放。它们不跨Entity batch，也不拥有World、Scene或
-EntityCollection。
+两类可视化器复用公开平面几何和普通或贴地 Primitive，顶点保留局部双精度坐标。
+Entity 仍是拾取 id，包围球使用世界坐标。可视化器只管理自己创建的资源，
+World、Scene 和 EntityCollection 由调用方管理。
+
+## 静态 Entity 自动合批
+
+同一数据源中的兼容静态 Polyline、Polygon、Box、Cylinder、Ellipsoid、Plane、Ellipse、Rectangle、
+Corridor、Wall 和 PolylineVolume 自动分批。继续使用原生 Entity 与 Graphics 即可。
+普通和贴地使用各自的 Primitive。几何、阴影、透明通道、实例属性布局和材质必须兼容。
+不同纯色可以合批。贴地、半透明颜色和带轮廓的对象按追加顺序分组。
+
+当前按几何原点划分边长 2048 米的网格，每批最多 256 个同类成员。批次就绪后，
+显隐、同通道纯色及已有距离条件的数值可逐实例更新。新增、移除、改拓扑、跨网格、
+改变透明通道或增删距离条件可能重建关联批次。多个轮廓单独分批。
+拾取和包围球仍对应单个 Entity。重叠贴地面、透明和索引拆分等情况会增加命令数。
+
+动态几何、动态布局、动态非纯色材质与 Path 独立更新。Point、Billboard、Label 沿用集合，
+Model 按实例管理。批次大小与网格为内部策略，详见 [ADR-0270](Decisions/ADR-0270-planar-entity-batching.md)。
 
 ## C6 public Primitive 与 Geometry
 
@@ -197,7 +210,7 @@ scene.primitives.remove(batch);
   `getGeometryInstanceAttributes(id)` 的 id 在数组模式必需，未知 id 返回 undefined。
 - 按空间区域、Appearance、透明性及更新频率组织批次，不要把全部城市图形塞进一个批次。
   原生索引拆分与透明 pass 可能产生多个 VA/command；目标是资源随批次增长，而非随业务对象增长。
-  初次构建仍同步，当前没有新增 Worker 或自动 Entity 合批。
+  初次构建仍同步。直接使用 Primitive 时由调用方指定实例分组。
 - 原生 Point/Billboard/Label collection 已有共享渲染路径，Model 不属于此几何合批入口。
 
 贴地线和非拉伸面使用相同的描述数组，但传给 `SceneGISPlanarGroundPrimitive`，并提供 live `world`：
@@ -397,7 +410,7 @@ Graphics 已能绘制而视为全部兼容：例如缺省 orientation 的 `Entit
 10%局部更新和三个 Widget/DataSource lifecycle cycles；它用于发现 O(N²)、重复GPU重建和ownership泄漏，
 不是公开最大容量承诺。
 
-Moderate-profile warm gate要求slot、Model、per-Entity owner、render context、DrawCommand和VertexArray
+C5 的 moderate-profile warm gate要求slot、Model、当时的逐实体 owner、render context、DrawCommand和VertexArray
 identity稳定。C6迁移后Polyline/Polygon由standard Primitive提供command/VA复用，不再依赖experimental Buffer
 dirty range。C5另用小型三轮Point+Polyline fixture直接验证
 DataSource remove后的listener/per-DataSource primitive container，以及Widget destroy后的ControllerHost/DOM
@@ -405,8 +418,7 @@ DataSource remove后的listener/per-DataSource primitive container，以及Widge
 late settlement继续由已批准的C2 Anchor/Model与C4 automatic integration Specs提供契约证据，本轮product runtime
 未修改且没有把这些既有cases冒充为C5 direct cases。单机 `DataSourceDisplay.update` 和 Scene render 的
 median/P95只是调查证据，不是跨机器CI阈值。
-当前qualification没有定位到可重复的SceneGIS private热点，因此C5不修改product runtime，也不引入跨Entity
-batching、Worker或public batch API。
+C5 记录的是当时的逐实体基线。C13 的静态几何自动合批和命令对照见上文及 ADR-0270。
 
 稳定人工示例位于`scenegis-planar-content` Sandcastle：它展示全部16类automatic Graphics、direct ordinary/
 Ground Primitive、absolute/anchor-level/continuous-ground高度、original Entity selection、有限动态更新和代表性
@@ -464,10 +476,9 @@ roles，不是 supported public API。C4 接入点由 `SGP-0001` 追踪；升级
   这是平面 adapter 的局部解释，不改原生 Rectangle 类，也不扩展 Camera 的 Rectangle 入口。
 - 在应用边界保留 finite meter-based Cartesian3，并显式记录所使用的 planar CRS。
 - 对需要确定 terrain 高度的离线或批处理流程，先使用显式 sampler，再写入 absolute position。
-- 大量普通或贴地静态线面/体优先使用上面的公开 `geometryInstances` 入口。`CustomDataSource` 只组织生命周期，
-  不会自动把现有逐 Entity 的线面/体合批；不要依赖 private visualizer、Buffer owner 或 underscore root export。
-- 动态更新只修改实际变化的Property；需要百万级专题数据、跨Entity geometry merge或空间索引时，应建立独立
-  扩展，而不是继续扩大首版Entity compatibility adapter。
+- 需要 Entity 的属性、时序和拾取时，直接使用数据源内的自动合批。需要自行决定区域和重建时机时，
+  使用公开的 `geometryInstances`。不要依赖私有可视化器或下划线导出。
+- 动态更新只修改实际变化的 Property。百万级专题数据或专用空间索引需要单独评估。
 - 不要使用 `Scene.getHeight/updateHeight`、`scene.pickPosition` 或 `world.pickTerrain` 替代 Entity
   HeightReference；它们的数据来源和生命周期不同。
 

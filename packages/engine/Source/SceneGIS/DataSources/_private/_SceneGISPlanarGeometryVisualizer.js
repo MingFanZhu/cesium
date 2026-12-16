@@ -1,3 +1,4 @@
+import SceneGISPlanarStaticBatches from "./_SceneGISPlanarStaticBatches.js";
 import AssociativeArray from "../../../Core/AssociativeArray.js";
 import BoundingSphere from "../../../Core/BoundingSphere.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
@@ -9,14 +10,16 @@ import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 import getSceneGISPlanarGroundBounds from "./_SceneGISPlanarGroundBounds.js";
 
 const scratchSphere = new BoundingSphere();
-const styleProperties = [
+const instanceProperties = [
   "show",
   "material",
   "distanceDisplayCondition",
+  "outlineColor",
+];
+const layoutProperties = [
   "shadows",
   "fill",
   "outline",
-  "outlineColor",
   "outlineWidth",
   "stRotation",
 ];
@@ -25,7 +28,11 @@ function varies(graphic, properties) {
   return properties.some((field) => !Property.isConstant(graphic[field]));
 }
 
-function release(updater) {
+function release(visualizer, updater, destroying = false) {
+  if (visualizer._batches) {
+    visualizer._batches.remove(updater, destroying);
+    return;
+  }
   const { owners, key } = updater;
   owners[key]?.destroy();
   owners[key] = undefined;
@@ -33,7 +40,7 @@ function release(updater) {
 
 function remove(visualizer, item) {
   for (const updater of item.updaters) {
-    release(updater);
+    release(visualizer, updater);
   }
   visualizer._items.remove(item.entity.id);
 }
@@ -100,8 +107,11 @@ function evaluate(visualizer, updater, time) {
     updater.dynamicGeometry =
       adapter.isDynamic?.(entity, graphic, name, time) ||
       varies(graphic, adapter.geometryProperties);
+    updater.dynamicLayout = varies(graphic, layoutProperties);
     updater.dynamic =
-      updater.dynamicGeometry || varies(graphic, styleProperties);
+      updater.dynamicGeometry ||
+      updater.dynamicLayout ||
+      varies(graphic, instanceProperties);
   }
   return adapter.computeState(visualizer, updater, name, time);
 }
@@ -110,7 +120,7 @@ function commit(visualizer, updater, state) {
   const { owners, key } = updater;
   const current = owners[key];
   if (state.missing) {
-    release(updater);
+    release(visualizer, updater);
     return;
   }
   if (!state.shown) {
@@ -131,13 +141,13 @@ function commit(visualizer, updater, state) {
   const candidate = adapter.createOwner(visualizer, updater, state);
   candidate.geometryKey = state.geometryKey;
   candidate.insert();
-  release(updater);
+  release(visualizer, updater);
   owners[key] = candidate;
 }
 
 /**
  * Tracks native Entity changes and publishes planar geometry through the
- * data source's primitive collection. Each graphic has one independent owner.
+ * data source's primitive collection. Static geometry shares compatible primitive owners.
  * @alias SceneGISPlanarGeometryVisualizer
  * @constructor
  * @private
@@ -170,6 +180,9 @@ function SceneGISPlanarGeometryVisualizer(
   }
   this._entityCollection = entityCollection;
   this._adapter = adapter;
+  this._batches = adapter.createGeometry
+    ? new SceneGISPlanarStaticBatches()
+    : undefined;
   this._items = new AssociativeArray();
   this._pending = [];
   this._unsubscribe = entityCollection.collectionChanged.addEventListener(
@@ -225,7 +238,15 @@ SceneGISPlanarGeometryVisualizer.prototype.update = function (time) {
     }
     for (const updater of pending) {
       updater.dirty = false;
-      commit(this, updater, updater.next);
+    }
+    if (this._batches) {
+      this._batches.update(this, pending);
+    } else {
+      for (const updater of pending) {
+        commit(this, updater, updater.next);
+      }
+    }
+    for (const updater of pending) {
       updater.visible = updater.nextVisible;
     }
   } catch (error) {
@@ -250,14 +271,20 @@ SceneGISPlanarGeometryVisualizer.prototype.getBoundingSphere = function (
     throw new DeveloperError("entity and result are required.");
   }
   const item = this._items.get(entity.id);
+  if (item?.entity !== entity) {
+    return BoundingSphereState.FAILED;
+  }
   let found = false;
-  for (const updater of item?.updaters ?? []) {
+  for (const updater of item.updaters) {
     const owner = updater.owners[updater.key];
-    if (!owner?.shown) {
+    if (
+      !owner?.shown ||
+      (owner.shared && !updater.group.members.get(updater).shown)
+    ) {
       continue;
     }
-    if (this._adapter.groundBounds) {
-      const state = getSceneGISPlanarGroundBounds(owner, scratchSphere);
+    if (this._adapter.groundBounds || owner.shared) {
+      const state = getSceneGISPlanarGroundBounds(owner, scratchSphere, entity);
       if (state === BoundingSphereState.PENDING) {
         return state;
       }
@@ -285,7 +312,7 @@ SceneGISPlanarGeometryVisualizer.prototype.destroy = function () {
   this._unsubscribe();
   for (const item of this._items.values) {
     for (const updater of item.updaters) {
-      release(updater);
+      release(this, updater, true);
     }
   }
   this._items.removeAll();

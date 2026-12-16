@@ -200,11 +200,12 @@ describe("SceneGIS/DataSources/SceneGISPlanarSolidVisualizer", function () {
     for (const entity of [topZero, bottomZero]) {
       const owner = visualizer._items.get(entity.id).owners.cylinder;
       expect(owner.primitives.length).toBe(4);
-      expect(
-        owner.primitives.every(
-          (primitive) => primitive.geometry.positions.length >= 2,
-        ),
-      ).toBeTrue();
+      for (const primitive of owner.primitives) {
+        const instances = primitive._batch.instances;
+        expect(instances.length).toBe(2);
+        const instance = instances.find((entry) => entry.id === entity);
+        expect(instance.geometry.positions.length).toBeGreaterThanOrEqual(2);
+      }
     }
   });
 

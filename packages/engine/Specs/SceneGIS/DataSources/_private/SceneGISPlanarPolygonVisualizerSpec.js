@@ -97,18 +97,20 @@ describe("SceneGIS/DataSources/SceneGISPlanarPolygonVisualizer", function () {
     const entity = addPolygon({ hierarchy });
     const other = addPolygon({ id: "other" });
     visualizer.update(time);
-    const owner = visualizer._items.get(entity.id).owner;
     const bounds = spyOn(BoundingSphere, "fromPoints").and.callThrough();
     other.show = false;
     visualizer.update(JulianDate.addSeconds(time, 1, new JulianDate()));
     expect(bounds).not.toHaveBeenCalled();
+    const beforeEdit = visualizer._items.get(entity.id).owner;
+    expect(beforeEdit.shared).toBeTrue();
     hierarchy.holes[0].positions[0].x = -7;
     visualizer.update(time);
-    expect(owner.destroyed).toBeTrue();
-    expect(
-      visualizer._items.get(entity.id).owner.fillPrimitive.geometry.holes[0][0]
-        .x,
-    ).toBe(-7);
+    expect(beforeEdit.destroyed).toBeTrue();
+    const primitive = visualizer._items.get(entity.id).owner.fillPrimitive;
+    const instance = primitive._batch.instances.find(
+      (item) => item.id === entity,
+    );
+    expect(instance.geometry.holes[0][0].x).toBe(-7);
   });
 
   it("retains the previous shape after a failed edit and rechecks a reused callback result", function () {

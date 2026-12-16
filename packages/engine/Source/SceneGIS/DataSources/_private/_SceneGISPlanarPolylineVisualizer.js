@@ -9,18 +9,12 @@ import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js
 import MaterialProperty from "../../../DataSources/MaterialProperty.js";
 import { getPlanarFillMaterial } from "./_SceneGISPlanarFillMaterial.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
-import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
 import HeightReference from "../../../Scene/HeightReference.js";
-import Material from "../../../Scene/Material.js";
-import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 import Property from "../../../DataSources/Property.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
-import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
-import SceneGISPlanarGroundPrimitive from "../../Scene/SceneGISPlanarGroundPrimitive.js";
 import SceneGISPlanarDistanceDisplayCondition from "./_SceneGISPlanarDistanceDisplayCondition.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
-import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
 
 const scratchColor = new Color();
 const scratchResolved = new Cartesian3();
@@ -161,75 +155,21 @@ function computeState(visualizer, item, name, time) {
     width,
     color,
     material,
-    distanceDisplayCondition,
+    condition: distanceDisplayCondition,
     ground: clampToGround,
     boundingSphere,
     geometryKey: item.geometry,
   };
 }
 
-function createOwner(visualizer, item, state) {
-  const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
-  try {
-    const material = owner.ownMaterial(
-      Material.fromType(state.material?.type ?? Material.ColorType),
-    );
-    if (state.material !== undefined) {
-      MaterialProperty.getValue(
-        state.material.time,
-        state.material.property,
-        material,
-      );
-    } else {
-      Color.clone(state.color, material.uniforms.color);
-    }
-    const appearance = new PolylineMaterialAppearance({
-      material,
-      translucent: true,
-    });
-    const PrimitiveType = state.ground
-      ? SceneGISPlanarGroundPrimitive
-      : SceneGISPlanarPrimitive;
-    const primitive = new PrimitiveType({
-      ...(state.ground
-        ? {
-            world: visualizer._world,
-          }
-        : {}),
-      geometry: new SceneGISPlanarPolylineGeometry({
-        positions: state.positions,
-        width: state.width,
-      }),
-      appearance,
-      attributes:
-        state.distanceDisplayCondition === undefined
-          ? undefined
-          : {
-              distanceDisplayCondition:
-                SceneGISPlanarDistanceDisplayCondition.createAttribute(
-                  state.distanceDisplayCondition,
-                ),
-            },
-      id: item.entity,
-    });
-    owner.add(primitive);
-    owner.primitive = primitive;
-    owner.collection = primitive;
-    owner.appearance = appearance;
-    owner.ground = state.ground;
-    owner.width = state.width;
-    owner.materialType = state.material?.type;
-    owner.distanceDisplayCondition = DistanceDisplayCondition.clone(
-      state.distanceDisplayCondition,
-    );
-    owner.boundingSphere = BoundingSphere.clone(state.boundingSphere);
-    owner.setShadows(state.shadows);
-    owner.shown = true;
-    return owner;
-  } catch (error) {
-    owner.destroy();
-    throw error;
-  }
+function createGeometry(state) {
+  return {
+    main: new SceneGISPlanarPolylineGeometry({
+      positions: state.positions,
+      width: state.width,
+    }),
+    outlines: [],
+  };
 }
 
 function applyState(owner, state) {
@@ -238,11 +178,8 @@ function applyState(owner, state) {
     owner.width !== state.width ||
     owner.materialType !== state.material?.type ||
     (owner.distanceDisplayCondition === undefined) !==
-      (state.distanceDisplayCondition === undefined) ||
-    !SceneGISPlanarDistanceDisplayCondition.update(
-      owner,
-      state.distanceDisplayCondition,
-    )
+      (state.condition === undefined) ||
+    !SceneGISPlanarDistanceDisplayCondition.update(owner, state.condition)
   ) {
     return false;
   }
@@ -276,7 +213,7 @@ const adapter = {
   inputsChanged,
   groundBounds: true,
   computeState,
-  createOwner,
+  createGeometry,
   applyState,
 };
 

@@ -9,10 +9,11 @@ const scratchSphere = new BoundingSphere();
  *
  * @param {SceneGISPlanarPrimitiveOwner} owner The primitive owner.
  * @param {BoundingSphere} result The result sphere.
+ * @param {object} [id] The entity whose bounds are requested.
  * @returns {BoundingSphereState} The aggregate state.
  * @private
  */
-function getSceneGISPlanarGroundBounds(owner, result) {
+function getSceneGISPlanarGroundBounds(owner, result, id) {
   let found = false;
   for (const primitive of owner.primitives) {
     if (
@@ -21,7 +22,7 @@ function getSceneGISPlanarGroundBounds(owner, result) {
     ) {
       return BoundingSphereState.PENDING;
     }
-    primitive.getBoundingSphere(scratchSphere);
+    primitive.getBoundingSphere(scratchSphere, id);
     if (!found) {
       BoundingSphere.clone(scratchSphere, result);
     } else {

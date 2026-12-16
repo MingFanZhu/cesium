@@ -22,6 +22,7 @@ function toValue(condition, result) {
  * @private
  */
 const SceneGISPlanarDistanceDisplayCondition = {
+  toValue,
   getValue: function (property, time) {
     const condition = Property.getValueOrUndefined(property, time);
     if (

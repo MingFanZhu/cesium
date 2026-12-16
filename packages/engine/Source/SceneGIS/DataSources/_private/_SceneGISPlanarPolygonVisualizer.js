@@ -5,27 +5,19 @@ import ArcType from "../../../Core/ArcType.js";
 import BoundingSphere from "../../../Core/BoundingSphere.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
 import HeightReference from "../../../Scene/HeightReference.js";
-import Material from "../../../Scene/Material.js";
 import {
   getPlanarFillMaterial,
-  createPlanarFillAppearance,
-  initializePlanarFillState,
   applyPlanarFillState as applyState,
 } from "./_SceneGISPlanarFillMaterial.js";
-import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 import Property from "../../../DataSources/Property.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
 import SceneGISPlanarPolygonGeometry from "../../Core/SceneGISPlanarPolygonGeometry.js";
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
-import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
-import SceneGISPlanarGroundPrimitive from "../../Scene/SceneGISPlanarGroundPrimitive.js";
 import SceneGISPlanarDistanceDisplayCondition from "./_SceneGISPlanarDistanceDisplayCondition.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
-import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
 
 const scratchColor = new Color();
 const scratchResolved = new Cartesian3();
@@ -494,27 +486,21 @@ function computeState(visualizer, item, name, time) {
   };
 }
 
-function createOwner(visualizer, item, state) {
+function createGeometry(state) {
   const { topRings, bottomPositions } = state.geometryKey;
-  const { heightReference, extrudedHeightReference, outline, outlineWidth } =
-    state;
   const outlinePositions = [];
-  const outlineReferences = [];
-  if (outline && outlineWidth > 0.0) {
+  if (state.outline) {
     let offset = 0;
     for (let i = 0; i < topRings.length; i++) {
       const topRing = topRings[i];
       const length = topRing.length;
       outlinePositions.push([...topRing, topRing[0]]);
-      outlineReferences.push(heightReference);
       if (bottomPositions !== undefined) {
         const bottomRing = bottomPositions.slice(offset, offset + length);
         outlinePositions.push([...bottomRing, bottomRing[0]]);
-        outlineReferences.push(extrudedHeightReference);
         for (let j = 0; j < length; j++) {
           if (!Cartesian3.equals(topRing[j], bottomRing[j])) {
             outlinePositions.push([topRing[j], bottomRing[j]]);
-            outlineReferences.push([heightReference, extrudedHeightReference]);
           }
         }
       }
@@ -522,99 +508,25 @@ function createOwner(visualizer, item, state) {
     }
   }
 
-  const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
-  const distanceAttributes =
-    state.condition === undefined
-      ? {}
-      : {
-          distanceDisplayCondition:
-            SceneGISPlanarDistanceDisplayCondition.createAttribute(
-              state.condition,
-            ),
-        };
-  let fillPrimitive;
-  try {
-    if (state.fill) {
-      const PrimitiveType = state.ground
-        ? SceneGISPlanarGroundPrimitive
-        : SceneGISPlanarPrimitive;
-      fillPrimitive = new PrimitiveType({
-        ...(state.ground
-          ? {
-              world: visualizer._world,
-            }
-          : {}),
-        geometry: new SceneGISPlanarPolygonGeometry({
+  return {
+    main: state.fill
+      ? new SceneGISPlanarPolygonGeometry({
           stRotation: state.stRotation,
           positions: topRings[0],
           holes: topRings.slice(1),
-          bottomPositions: bottomPositions,
+          bottomPositions,
           closeTop: state.closeTop,
           closeBottom: state.closeBottom,
-        }),
-        appearance: createPlanarFillAppearance(owner, state, {
-          flat: true,
-          translucent: state.fillColor.alpha < 1.0,
-          closed: false,
-        }),
-        attributes: {
-          ...distanceAttributes,
-          color: ColorGeometryInstanceAttribute.fromColor(state.fillColor),
-        },
-        id: item.entity,
-      });
-      owner.add(fillPrimitive);
-    }
-    const outlinePrimitives = [];
-    for (let i = 0; i < outlinePositions.length; i++) {
-      const material = owner.ownMaterial(
-        Material.fromType(Material.ColorType, {
-          color: Color.clone(state.outlineColor),
-        }),
-      );
-      const groundReference = outlineReferences[i];
-      const endpointReferences = Array.isArray(groundReference)
-        ? groundReference
-        : undefined;
-      const usesGround = endpointReferences
-        ? endpointReferences.some(
-            (reference) => reference !== HeightReference.NONE,
-          )
-        : groundReference !== HeightReference.NONE;
-      const PrimitiveType = usesGround
-        ? SceneGISPlanarGroundPrimitive
-        : SceneGISPlanarPrimitive;
-      const primitive = new PrimitiveType({
-        ...(usesGround
-          ? {
-              world: visualizer._world,
-            }
-          : {}),
-        geometry: new SceneGISPlanarPolylineGeometry({
-          positions: outlinePositions[i],
+        })
+      : undefined,
+    outlines: outlinePositions.map(
+      (positions) =>
+        new SceneGISPlanarPolylineGeometry({
+          positions,
           width: state.outlineWidth,
         }),
-        appearance: new PolylineMaterialAppearance({
-          material,
-          translucent: state.outlineColor.alpha < 1.0,
-        }),
-        attributes: distanceAttributes,
-        id: item.entity,
-      });
-      owner.add(primitive);
-      outlinePrimitives.push(primitive);
-    }
-    owner.fillPrimitive = fillPrimitive;
-    owner.outlinePrimitives = outlinePrimitives;
-    initializePlanarFillState(owner, state);
-    owner.boundingSphere = BoundingSphere.clone(state.boundingSphere);
-    owner.setShadows(state.shadows);
-    owner.shown = true;
-    return owner;
-  } catch (error) {
-    owner.destroy();
-    throw error;
-  }
+    ),
+  };
 }
 
 const adapter = {
@@ -637,7 +549,7 @@ const adapter = {
   inputsChanged,
   groundBounds: true,
   computeState,
-  createOwner,
+  createGeometry,
   applyState,
 };
 

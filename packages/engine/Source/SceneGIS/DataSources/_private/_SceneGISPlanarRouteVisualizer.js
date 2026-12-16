@@ -1,39 +1,28 @@
 import inputs from "./_SceneGISPlanarGeometryInputs.js";
 import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
 import CornerType from "../../../Core/CornerType.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
-import DistanceDisplayConditionGeometryInstanceAttribute from "../../../Core/DistanceDisplayConditionGeometryInstanceAttribute.js";
 import CesiumMath from "../../../Core/Math.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
 import Property from "../../../DataSources/Property.js";
 import HeightReference from "../../../Scene/HeightReference.js";
-import Material from "../../../Scene/Material.js";
 import {
   getPlanarFillMaterial,
-  createPlanarFillAppearance,
-  initializePlanarFillState,
   applyPlanarFillState as applyState,
 } from "./_SceneGISPlanarFillMaterial.js";
-import PolylineMaterialAppearance from "../../../Scene/PolylineMaterialAppearance.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
 import SceneGISPlanarPolygonGeometry from "../../Core/SceneGISPlanarPolygonGeometry.js";
 import SceneGISPlanarPolylineGeometry from "../../Core/SceneGISPlanarPolylineGeometry.js";
 import SceneGISPlanarPolylineVolumeGeometry from "../../Core/SceneGISPlanarPolylineVolumeGeometry.js";
 import SceneGISPlanarWallGeometry from "../../Core/SceneGISPlanarWallGeometry.js";
-import SceneGISPlanarPrimitive from "../../Scene/SceneGISPlanarPrimitive.js";
-import SceneGISPlanarGroundPrimitive from "../../Scene/SceneGISPlanarGroundPrimitive.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
-import SceneGISPlanarPrimitiveOwner from "./_SceneGISPlanarPrimitiveOwner.js";
 
 const scratchColor = new Color();
 const scratchResolved = new Cartesian3();
-const scratchSphere = new BoundingSphere();
 
 function value(property, time, defaultValue, result) {
   return Property.getValueOrDefault(property, time, defaultValue, result);
@@ -401,7 +390,6 @@ function resolveRoute(visualizer, item, name, time) {
   }
   let geometry;
   let outlines;
-  let outlineReferences;
   let ground;
   if (name === "corridor") {
     const {
@@ -464,18 +452,13 @@ function resolveRoute(visualizer, item, name, time) {
       positions: top,
       bottomPositions: bottom,
     });
-    ground = usesGround
-      ? { heightReference, extrudedHeightReference }
-      : undefined;
+    ground = usesGround;
     outlines = [[...top, top[0]]];
-    outlineReferences = [heightReference];
     if (bottom !== undefined) {
       outlines.push([...bottom, bottom[0]]);
-      outlineReferences.push(extrudedHeightReference);
       for (let i = 0; i < top.length; i++) {
         if (!Cartesian3.equals(top[i], bottom[i])) {
           outlines.push([top[i], bottom[i]]);
-          outlineReferences.push([heightReference, extrudedHeightReference]);
         }
       }
     }
@@ -486,7 +469,6 @@ function resolveRoute(visualizer, item, name, time) {
       maximumHeights: source.maximumHeights,
     });
     outlines = geometry._getOutlinePositions();
-    outlineReferences = outlines.map(() => HeightReference.NONE);
   } else {
     geometry = new SceneGISPlanarPolylineVolumeGeometry({
       polylinePositions: positions,
@@ -495,12 +477,10 @@ function resolveRoute(visualizer, item, name, time) {
       cornerGranularity: source.granularity,
     });
     outlines = geometry._getOutlinePositions();
-    outlineReferences = outlines.map(() => HeightReference.NONE);
   }
   return {
     geometry,
     outlines,
-    outlineReferences,
     ground,
     snapshot: inputs.cloneRoute(source),
   };
@@ -516,7 +496,7 @@ function computeState(visualizer, item, name, time) {
   if (!item.geometry) {
     return { shown: false };
   }
-  const { geometry, outlines, outlineReferences, ground } = item.geometry;
+  const { geometry, outlines, ground } = item.geometry;
   const fill = common.fill && common.color.alpha > 0.0;
   const outline =
     common.outline &&
@@ -540,8 +520,7 @@ function computeState(visualizer, item, name, time) {
     name,
     geometryKey: item.geometry,
     geometry,
-    outlines: outline ? outlines : [],
-    outlineReferences: outline ? outlineReferences : [],
+    outlines,
     fill,
     outline,
     fillColor: common.color,
@@ -551,111 +530,21 @@ function computeState(visualizer, item, name, time) {
     ground,
   };
 }
-function instanceAttributes(color, condition) {
-  const attributes = { color: ColorGeometryInstanceAttribute.fromColor(color) };
-  if (condition !== undefined) {
-    attributes.distanceDisplayCondition =
-      DistanceDisplayConditionGeometryInstanceAttribute.fromDistanceDisplayCondition(
-        condition,
-      );
-  }
-  return attributes;
-}
-function createOwner(visualizer, item, state) {
-  const owner = new SceneGISPlanarPrimitiveOwner(visualizer._primitives);
-  try {
-    if (state.fill) {
-      const wall = state.name === "wall";
-      const polygon = state.name === "corridor";
-      const PrimitiveType = state.ground
-        ? SceneGISPlanarGroundPrimitive
-        : SceneGISPlanarPrimitive;
-      const primitive = new PrimitiveType({
-        ...(state.ground
-          ? {
-              world: visualizer._world,
-            }
-          : {}),
-        geometry: state.geometry,
-        appearance: createPlanarFillAppearance(owner, state, {
-          flat: polygon,
-          closed: !polygon && !wall,
-          translucent: state.fillColor.alpha < 1.0,
-        }),
-        attributes: instanceAttributes(state.fillColor, state.condition),
-        id: item.entity,
-      });
-      owner.add(primitive);
-      owner.fillPrimitive = primitive;
-    }
-    for (let i = 0; i < state.outlines.length; i++) {
-      const positions = state.outlines[i];
-      const groundReference = state.outlineReferences[i];
-      const endpointReferences = Array.isArray(groundReference)
-        ? groundReference
-        : undefined;
-      const usesGround = endpointReferences
-        ? endpointReferences.some(
-            (reference) => reference !== HeightReference.NONE,
-          )
-        : groundReference !== HeightReference.NONE;
-      const PrimitiveType = usesGround
-        ? SceneGISPlanarGroundPrimitive
-        : SceneGISPlanarPrimitive;
-      const primitive = new PrimitiveType({
-        ...(usesGround
-          ? {
-              world: visualizer._world,
-            }
-          : {}),
-        geometry: new SceneGISPlanarPolylineGeometry({
-          positions,
-          width: state.outlineWidth,
-        }),
-        appearance: new PolylineMaterialAppearance({
-          material: owner.ownMaterial(
-            Material.fromType(Material.ColorType, {
-              color: Color.clone(state.outlineColor),
+function createGeometry(state) {
+  return {
+    main: state.fill ? state.geometry : undefined,
+    outlines: state.outline
+      ? state.outlines.map(
+          (positions) =>
+            new SceneGISPlanarPolylineGeometry({
+              positions,
+              width: state.outlineWidth,
             }),
-          ),
-          translucent: state.outlineColor.alpha < 1.0,
-        }),
-        attributes:
-          state.condition === undefined
-            ? undefined
-            : {
-                distanceDisplayCondition:
-                  DistanceDisplayConditionGeometryInstanceAttribute.fromDistanceDisplayCondition(
-                    state.condition,
-                  ),
-              },
-        id: item.entity,
-      });
-      owner.add(primitive);
-      (owner.outlinePrimitives ??= []).push(primitive);
-    }
-    initializePlanarFillState(owner, state);
-    owner.setShadows(state.shadows);
-    owner.shown = true;
-    owner.boundingSphere = new BoundingSphere();
-    for (let i = 0; i < owner.primitives.length; i++) {
-      owner.primitives[i].getBoundingSphere(scratchSphere);
-      if (i === 0) {
-        BoundingSphere.clone(scratchSphere, owner.boundingSphere);
-      } else {
-        BoundingSphere.union(
-          owner.boundingSphere,
-          scratchSphere,
-          owner.boundingSphere,
-        );
-      }
-    }
-    return owner;
-  } catch (error) {
-    owner.destroy();
-    throw error;
-  }
+        )
+      : [],
+  };
 }
+
 const adapter = {
   names: ["corridor", "wall", "polylineVolume"],
   geometryProperties: [
@@ -676,7 +565,7 @@ const adapter = {
   inputsChanged,
   groundBounds: true,
   computeState,
-  createOwner,
+  createGeometry,
   applyState,
 };
 
