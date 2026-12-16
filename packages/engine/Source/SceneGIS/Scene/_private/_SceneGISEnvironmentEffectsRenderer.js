@@ -19,7 +19,6 @@ import BlendFunction from "../../../Scene/BlendFunction.js";
 import BlendingState from "../../../Scene/BlendingState.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
-import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
 import Pass from "../../../Renderer/Pass.js";
@@ -49,9 +48,6 @@ import backgroundFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffec
 import diffuseIrradianceFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeDiffuseIrradianceFS.js";
 import starsFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsStarsFS.js";
 import starsVertexSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsStarsVS.js";
-import bloomBlurFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBloomBlurFS.js";
-import bloomCompositeFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBloomCompositeFS.js";
-import bloomThresholdFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBloomThresholdFS.js";
 import cloudFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudFS.js";
 import cloudResolveFragmentSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudResolveFS.js";
 import heightFogSource from "../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISExponentialHeightFog.js";
@@ -66,7 +62,24 @@ import PagedRender, {
   acquirePagedColorProgram,
 } from "./Gaussian/Paged/_SceneGISGaussianPagedRender.js";
 
-const attributeLocations = { position: 0 };
+import ScreenPass from "./_SceneGISEnvironmentScreenPass.js";
+import Bloom from "./_SceneGISEnvironmentBloom.js";
+import CloudPass from "./_SceneGISEnvironmentCloudPass.js";
+
+const {
+  attributeLocations,
+  linearSampler,
+  createPostProgram,
+  createCommand,
+  destroyResource,
+} = ScreenPass;
+const {
+  cloudQualityProfiles,
+  cloudHistoryMaximumTranslation,
+  cloudHistoryMinimumSunDot,
+  cloudHistoryAdvectionContinuous,
+  createCloudHistorySnapshot,
+} = CloudPass;
 const starAttributeLocations = {
   position: 0,
   starDirection: 1,
@@ -76,7 +89,6 @@ const starCount = 4096;
 const fullscreenQuad = new Float32Array([
   -1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0,
 ]);
-const linearSampler = new Sampler();
 const volumeSampler = new Sampler({
   wrapS: TextureWrap.REPEAT,
   wrapT: TextureWrap.REPEAT,
@@ -105,51 +117,11 @@ const blueNoiseSampler = new Sampler({
   minificationFilter: TextureMinificationFilter.NEAREST,
   magnificationFilter: TextureMagnificationFilter.NEAREST,
 });
-const cloudQualityProfiles = Object.freeze({
-  low: {
-    scale: 0.375,
-    primarySteps: 32,
-    fineSteps: 1,
-    sunSteps: 2,
-    detail: false,
-    shadowCascades: 2,
-    shadowResolution: 256,
-    shadowSteps: 25,
-  },
-  medium: {
-    scale: 0.5,
-    globeScale: 0.5,
-    primarySteps: 64,
-    fineSteps: 4,
-    sunSteps: 3,
-    detail: true,
-    shadowCascades: 3,
-    shadowResolution: 512,
-    shadowSteps: 50,
-  },
-  high: {
-    scale: 0.75,
-    globeScale: 1.0,
-    primarySteps: 64,
-    fineSteps: 4,
-    sunSteps: 4,
-    detail: true,
-    shadowCascades: 3,
-    shadowResolution: 768,
-    shadowSteps: 50,
-  },
-});
 const cloudTileMeters = 200000.0;
 const cloudShadowMaximumDistance = 200000.0;
 const cloudShadowSplitLambda = 0.5;
 const cloudShadowStableRadiusScale = 1.05;
 const globeCloudBottomRadius = 6360000.0;
-const cloudHistoryMaximumTranslation = 25000.0;
-const cloudHistoryMinimumOrientationDot = 0.984807753;
-const cloudHistoryMinimumSunDot = 0.99999;
-const cloudHistoryMaximumFrustumChange = 0.25;
-const cloudHistoryRelativeCelestialEnergyStep = 0.005;
-const cloudHistoryAbsoluteCelestialEnergyStep = 0.0001;
 const cloudPresetIndices = Object.freeze({
   cumulus: 0,
   stratus: 1,
@@ -196,15 +168,6 @@ function updateGlobeCloudShadowSupport(renderer) {
   renderer._shadowCloudSupport.x = layers.length > 0 ? bottom : cloudBaseHeight;
   renderer._shadowCloudSupport.y = layers.length > 0 ? top : cloudBaseHeight;
   renderer._shadowCloudCasterActive = layers.length > 0;
-}
-
-function destroyResource(resource) {
-  if (
-    defined(resource) &&
-    (typeof resource.isDestroyed !== "function" || !resource.isDestroyed())
-  ) {
-    resource.destroy();
-  }
 }
 
 function destroyResources(resources) {
@@ -598,192 +561,6 @@ function preparePrograms(programs) {
   return ready;
 }
 
-function createPostProgram(context, fragmentSource, waitForLink = true) {
-  const program = ShaderProgram.fromCache({
-    context,
-    vertexShaderSource: vertexSource,
-    fragmentShaderSource: fragmentSource,
-    attributeLocations,
-  });
-  try {
-    if (waitForLink) {
-      program._bind();
-    }
-  } catch (error) {
-    destroyResource(program);
-    throw error;
-  }
-  return program;
-}
-
-function destroyBloomResources(resources) {
-  if (!defined(resources)) {
-    return;
-  }
-  destroyResource(resources.thresholdFramebuffer);
-  destroyResource(resources.blurFramebuffer);
-  destroyResource(resources.compositeFramebuffer);
-  destroyResource(resources.thresholdProgram);
-  destroyResource(resources.blurProgram);
-  destroyResource(resources.compositeProgram);
-}
-
-function createBloomFramebuffer(context, width, height, sampler) {
-  const framebuffer = new FramebufferManager({
-    colorAttachmentsLength: 1,
-    depth: false,
-    depthStencil: false,
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-    pixelFormat: PixelFormat.RGBA,
-  });
-  try {
-    framebuffer.update(
-      context,
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-    if (defined(sampler)) {
-      framebuffer.getColorTexture(0).sampler = sampler;
-    }
-  } catch (error) {
-    framebuffer.destroy();
-    throw error;
-  }
-  return framebuffer;
-}
-
-function createBloomResources(renderer, context, width, height) {
-  const halfWidth = Math.max(1, Math.ceil(width * 0.5));
-  const halfHeight = Math.max(1, Math.ceil(height * 0.5));
-  const candidate = {};
-  const renderState = RenderState.fromCache({
-    cull: { enabled: false },
-    depthTest: { enabled: false },
-    depthMask: false,
-  });
-  try {
-    candidate.thresholdProgram = createPostProgram(
-      context,
-      bloomThresholdFragmentSource,
-    );
-    candidate.blurProgram = createPostProgram(context, bloomBlurFragmentSource);
-    candidate.compositeProgram = createPostProgram(
-      context,
-      bloomCompositeFragmentSource,
-    );
-    candidate.thresholdFramebuffer = createBloomFramebuffer(
-      context,
-      halfWidth,
-      halfHeight,
-      linearSampler,
-    );
-    candidate.blurFramebuffer = createBloomFramebuffer(
-      context,
-      halfWidth,
-      halfHeight,
-      linearSampler,
-    );
-    candidate.compositeFramebuffer = createBloomFramebuffer(
-      context,
-      width,
-      height,
-    );
-    const options = {
-      vertexArray: renderer._resources.vertexArray,
-      uniformMap: renderer._uniformMap,
-      renderState,
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    };
-    candidate.thresholdCommand = new DrawCommand({
-      ...options,
-      shaderProgram: candidate.thresholdProgram,
-    });
-    candidate.horizontalBlurCommand = new DrawCommand({
-      ...options,
-      shaderProgram: candidate.blurProgram,
-    });
-    candidate.verticalBlurCommand = new DrawCommand({
-      ...options,
-      shaderProgram: candidate.blurProgram,
-    });
-    candidate.compositeCommand = new DrawCommand({
-      ...options,
-      shaderProgram: candidate.compositeProgram,
-    });
-    candidate.width = width;
-    candidate.height = height;
-    candidate.halfWidth = halfWidth;
-    candidate.halfHeight = halfHeight;
-  } catch (error) {
-    destroyBloomResources(candidate);
-    throw error;
-  }
-  return candidate;
-}
-
-function ensureBloomResources(renderer, context, width, height) {
-  const current = renderer._bloomResources;
-  const halfWidth = Math.max(1, Math.ceil(width * 0.5));
-  const halfHeight = Math.max(1, Math.ceil(height * 0.5));
-  if (
-    defined(current) &&
-    current.width === width &&
-    current.height === height &&
-    current.halfWidth === halfWidth &&
-    current.halfHeight === halfHeight
-  ) {
-    return current;
-  }
-  if (defined(current)) {
-    let thresholdFramebuffer;
-    let blurFramebuffer;
-    let compositeFramebuffer;
-    try {
-      thresholdFramebuffer = createBloomFramebuffer(
-        context,
-        halfWidth,
-        halfHeight,
-        linearSampler,
-      );
-      blurFramebuffer = createBloomFramebuffer(
-        context,
-        halfWidth,
-        halfHeight,
-        linearSampler,
-      );
-      compositeFramebuffer = createBloomFramebuffer(context, width, height);
-    } catch (error) {
-      destroyResource(thresholdFramebuffer);
-      destroyResource(blurFramebuffer);
-      destroyResource(compositeFramebuffer);
-      throw error;
-    }
-    const oldThreshold = current.thresholdFramebuffer;
-    const oldBlur = current.blurFramebuffer;
-    const oldComposite = current.compositeFramebuffer;
-    current.thresholdFramebuffer = thresholdFramebuffer;
-    current.blurFramebuffer = blurFramebuffer;
-    current.compositeFramebuffer = compositeFramebuffer;
-    current.width = width;
-    current.height = height;
-    current.halfWidth = halfWidth;
-    current.halfHeight = halfHeight;
-    destroyResource(oldThreshold);
-    destroyResource(oldBlur);
-    destroyResource(oldComposite);
-    return current;
-  }
-  const candidate = createBloomResources(renderer, context, width, height);
-  renderer._bloomResources = candidate;
-  destroyBloomResources(current);
-  return candidate;
-}
-
 function cancelShadowPreparation(renderer) {
   destroyResource(renderer._pendingShadowPrograms?.program);
   destroyResource(renderer._pendingShadowPrograms?.resolveProgram);
@@ -808,60 +585,32 @@ function createGlobeShadowResources(renderer, context, resolution, programs) {
   const atlasSize = resolution * 2;
   const candidate = programs;
   try {
-    candidate.currentFramebuffer = new FramebufferManager({
-      colorAttachmentsLength: 2,
-      depth: false,
-      depthStencil: false,
-      pixelDatatype: PixelDatatype.HALF_FLOAT,
-      pixelFormat: PixelFormat.RGBA,
-    });
-    candidate.currentFramebuffer.update(
+    candidate.currentFramebuffer = ScreenPass.createTarget(
+      context,
+      atlasSize,
+      atlasSize,
+      2,
+    );
+    candidate.historyFramebuffer0 = ScreenPass.createTarget(
       context,
       atlasSize,
       atlasSize,
       1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-    candidate.historyFramebuffer0 = createBloomFramebuffer(
-      context,
-      atlasSize,
-      atlasSize,
       linearSampler,
     );
-    candidate.historyFramebuffer1 = createBloomFramebuffer(
+    candidate.historyFramebuffer1 = ScreenPass.createTarget(
       context,
       atlasSize,
       atlasSize,
+      1,
       linearSampler,
     );
     candidate.resolution = resolution;
-    candidate.command = new DrawCommand({
-      vertexArray: renderer._resources.vertexArray,
-      shaderProgram: candidate.program,
-      uniformMap: renderer._uniformMap,
-      renderState: RenderState.fromCache({
-        cull: { enabled: false },
-        depthTest: { enabled: false },
-        depthMask: false,
-      }),
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    });
-    candidate.resolveCommand = new DrawCommand({
-      vertexArray: renderer._resources.vertexArray,
-      shaderProgram: candidate.resolveProgram,
-      uniformMap: renderer._uniformMap,
-      renderState: RenderState.fromCache({
-        cull: { enabled: false },
-        depthTest: { enabled: false },
-        depthMask: false,
-      }),
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    });
+    candidate.command = createCommand(renderer, candidate.program);
+    candidate.resolveCommand = createCommand(
+      renderer,
+      candidate.resolveProgram,
+    );
     candidate.clearCommand = new ClearCommand({
       color: Color.TRANSPARENT,
       framebuffer: candidate.currentFramebuffer.framebuffer,
@@ -885,8 +634,6 @@ function createGlobeShadowResources(renderer, context, resolution, programs) {
 function ensureGlobeShadowResources(renderer, context, resolution) {
   const current = renderer._globeShadowResources;
   if (defined(current) && current.resolution === resolution) {
-    current.command.vertexArray = renderer._resources.vertexArray;
-    current.resolveCommand.vertexArray = renderer._resources.vertexArray;
     return current;
   }
   let programs = renderer._pendingShadowPrograms;
@@ -1322,21 +1069,6 @@ function shadowFrustumContinuous(previous, current) {
   );
 }
 
-function cloudHistoryAdvectionContinuous(renderer, snapshot) {
-  // Reprojection follows wind displacement, not the caller's clock rate.
-  // Check unwrapped travel as well as the published offset: a full-period seek
-  // can repeat an offset, while a small step can cross its modulo boundary.
-  const travel = Math.abs(
-    (renderer._owner._cloudTime - snapshot.cloudTime) *
-      renderer._owner._cloudWindSpeed,
-  );
-  return (
-    travel <= cloudHistoryMaximumTranslation &&
-    Cartesian2.distance(renderer._cloudOffset, snapshot.cloudOffset) <=
-      cloudHistoryMaximumTranslation
-  );
-}
-
 function shadowHistoryContinuous(renderer) {
   const snapshot = renderer._shadowHistorySnapshot;
   const frame = renderer._frame;
@@ -1479,11 +1211,6 @@ function createCloudResources(
 ) {
   const candidate = programs ?? {};
   const globe = renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE;
-  const renderState = RenderState.fromCache({
-    cull: { enabled: false },
-    depthTest: { enabled: false },
-    depthMask: false,
-  });
   try {
     if (!defined(programs)) {
       candidate.cloudProgram = createProgram(
@@ -1558,25 +1285,18 @@ function createCloudResources(
       ...renderer._uniformMap,
       u_frustum: () => renderer._cloudFrustum,
     };
-    candidate.cloudCommand = new DrawCommand({
-      vertexArray: vertexArray,
-      shaderProgram: candidate.cloudProgram ?? candidate.cloudLogDepthProgram,
-      uniformMap: cloudUniformMap,
-      renderState,
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    });
-    candidate.cloudResolveCommand = new DrawCommand({
-      vertexArray: vertexArray,
-      shaderProgram:
-        candidate.cloudResolveProgram ?? candidate.cloudResolveLogDepthProgram,
-      uniformMap: cloudUniformMap,
-      renderState,
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    });
+    candidate.cloudCommand = createCommand(
+      renderer,
+      candidate.cloudProgram ?? candidate.cloudLogDepthProgram,
+      vertexArray,
+      cloudUniformMap,
+    );
+    candidate.cloudResolveCommand = createCommand(
+      renderer,
+      candidate.cloudResolveProgram ?? candidate.cloudResolveLogDepthProgram,
+      vertexArray,
+      cloudUniformMap,
+    );
   } catch (error) {
     destroyResources(candidate);
     throw error;
@@ -1734,29 +1454,16 @@ function createResources(renderer, context, buffers, prepared) {
       destroyResource(candidate.diffuseIrradianceProgram);
       candidate.diffuseIrradianceProgram = undefined;
     }
-    const renderState = RenderState.fromCache({
-      cull: { enabled: false },
-      depthTest: { enabled: false },
-      depthMask: false,
-    });
-    candidate.backgroundCommand = new DrawCommand({
-      vertexArray: candidate.vertexArray,
-      shaderProgram: candidate.backgroundProgram,
-      uniformMap: renderer._uniformMap,
-      renderState,
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    });
-    candidate.aerialCommand = new DrawCommand({
-      vertexArray: candidate.vertexArray,
-      shaderProgram: candidate.aerialProgram ?? candidate.aerialLogDepthProgram,
-      uniformMap: renderer._uniformMap,
-      renderState,
-      primitiveType: PrimitiveType.TRIANGLE_STRIP,
-      count: 4,
-      owner: renderer,
-    });
+    candidate.backgroundCommand = createCommand(
+      renderer,
+      candidate.backgroundProgram,
+      candidate.vertexArray,
+    );
+    candidate.aerialCommand = createCommand(
+      renderer,
+      candidate.aerialProgram ?? candidate.aerialLogDepthProgram,
+      candidate.vertexArray,
+    );
     if (withClouds) {
       Object.assign(
         candidate,
@@ -2521,6 +2228,17 @@ SceneGISEnvironmentEffectsRenderer.prototype.publishResources = function (
   const previous = this._resources;
   releasePagedColorPreparations(this);
   this._resources = candidate;
+  // Auxiliary passes borrow the generation's fullscreen quad, but own their
+  // programs and targets. Rebind before disposing the previous vertex array.
+  Bloom.rebind(this._bloomResources, candidate.vertexArray);
+  const shadow = this._globeShadowResources;
+  if (defined(shadow)) {
+    shadow.command.vertexArray = candidate.vertexArray;
+    shadow.resolveCommand.vertexArray = candidate.vertexArray;
+    shadow.historyValid = false;
+    this._shadowHistorySnapshot.valid = false;
+  }
+  CloudPass.clearOutput(this);
   this.invalidateCloudHistory("generation-replacement");
   destroyResources(previous);
 };
@@ -2847,6 +2565,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.setShow = function (
   showClouds,
 ) {
   if (this._showClouds !== showClouds) {
+    CloudPass.clearOutput(this);
     this.invalidateCloudHistory("show-clouds");
   }
   if (!showClouds) {
@@ -2893,14 +2612,16 @@ SceneGISEnvironmentEffectsRenderer.prototype.renderBackground = function (
     this._mode === SceneGISAtmosphereReferenceFrame.GLOBE
       ? frameState._sceneGISGlobeLighting
       : frameState._sceneGISPlanarLighting;
+  // A lighting update selects the output atlas before it publishes the
+  // receiver uniforms. A second render of that record must reuse its atlas:
+  // after resolve the output is also the history sampler.
+  const shadow = this._globeShadowResources;
   if (
     defined(record) &&
     record === this._globeLightingRecord &&
-    (record.showCloudShadows || record.showCrepuscularRays)
+    (record.showCloudShadows || record.showCrepuscularRays) &&
+    shadow.historyReadIndex !== shadow.historyWriteIndex
   ) {
-    const shadow = this._globeShadowResources;
-    shadow.command.vertexArray = this._resources.vertexArray;
-    shadow.resolveCommand.vertexArray = this._resources.vertexArray;
     shadow.clearCommand.framebuffer = shadow.currentFramebuffer.framebuffer;
     shadow.clearCommand.execute(frameState.context, passState);
     shadow.command.framebuffer = shadow.currentFramebuffer.framebuffer;
@@ -2945,701 +2666,6 @@ SceneGISEnvironmentEffectsRenderer.prototype.renderBackground = function (
     }
   }
 };
-
-function ensureAerialFramebuffer(renderer, context, width, height) {
-  const current = renderer._resources.aerialFramebuffer;
-  if (
-    defined(current) &&
-    !current.isDirty(
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    )
-  ) {
-    return current;
-  }
-  const candidate = new FramebufferManager({
-    depth: false,
-    depthStencil: false,
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-    pixelFormat: PixelFormat.RGBA,
-  });
-  try {
-    candidate.update(
-      context,
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-  } catch (error) {
-    candidate.destroy();
-    throw error;
-  }
-  renderer._resources.aerialFramebuffer = candidate;
-  destroyResource(current);
-  return candidate;
-}
-
-function ensureCloudFramebuffer(renderer, context, width, height) {
-  const current = renderer._resources.cloudFramebuffer;
-  if (
-    defined(current) &&
-    !current.isDirty(
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    )
-  ) {
-    return current;
-  }
-  const candidate = new FramebufferManager({
-    colorAttachmentsLength: 2,
-    depth: false,
-    depthStencil: false,
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-    pixelFormat: PixelFormat.RGBA,
-  });
-  try {
-    candidate.update(
-      context,
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-  } catch (error) {
-    candidate.destroy();
-    throw error;
-  }
-  renderer._resources.cloudFramebuffer = candidate;
-  destroyResource(current);
-  return candidate;
-}
-
-function createCloudHistoryFramebuffer(context, width, height) {
-  const candidate = new FramebufferManager({
-    colorAttachmentsLength: 2,
-    depth: false,
-    depthStencil: false,
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-    pixelFormat: PixelFormat.RGBA,
-  });
-  try {
-    candidate.update(
-      context,
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-  } catch (error) {
-    candidate.destroy();
-    throw error;
-  }
-  return candidate;
-}
-
-function ensureCloudHistoryFramebuffers(renderer, context, width, height) {
-  const first = renderer._resources.cloudHistoryFramebuffer0;
-  const second = renderer._resources.cloudHistoryFramebuffer1;
-  const firstClean =
-    defined(first) &&
-    !first.isDirty(
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-  const secondClean =
-    defined(second) &&
-    !second.isDirty(
-      width,
-      height,
-      1,
-      PixelDatatype.HALF_FLOAT,
-      PixelFormat.RGBA,
-    );
-  if (firstClean && secondClean) {
-    return;
-  }
-  let candidate0;
-  let candidate1;
-  try {
-    candidate0 = createCloudHistoryFramebuffer(context, width, height);
-    candidate1 = createCloudHistoryFramebuffer(context, width, height);
-  } catch (error) {
-    destroyResource(candidate0);
-    destroyResource(candidate1);
-    throw error;
-  }
-  renderer._resources.cloudHistoryFramebuffer0 = candidate0;
-  renderer._resources.cloudHistoryFramebuffer1 = candidate1;
-  destroyResource(first);
-  destroyResource(second);
-  renderer.invalidateCloudHistory("viewport-resize");
-  renderer._cloudHistoryReadIndex = 0;
-}
-
-function cloudHistoryNumber(value) {
-  if (!Number.isFinite(value)) {
-    return value;
-  }
-  const scale = Math.abs(value) <= 1.0 ? 1.0e12 : 1.0e4;
-  return Math.round(value * scale) / scale;
-}
-
-function createCloudHistorySnapshot() {
-  return {
-    valid: false,
-    mode: undefined,
-    projection: undefined,
-    width: 0,
-    height: 0,
-    quality: undefined,
-    preset: undefined,
-    cloudBaseHeight: 0.0,
-    cloudThickness: 0.0,
-    cloudCoverage: 0.0,
-    cloudDensity: 0.0,
-    cloudWindDirection: 0.0,
-    cloudWindSpeed: 0.0,
-    cloudRadianceScale: 0.0,
-    useLogDepth: false,
-    cloudTime: 0.0,
-    frustum: new Cartesian4(),
-    depthOffset: new Cartesian2(),
-    cloudOffset: new Cartesian2(),
-    sunDirection: new Cartesian3(),
-    primaryLightScale: new Cartesian3(),
-    customPrimaryLight: false,
-    frame: SceneGISAtmosphereReferenceFrame.createSnapshot(),
-  };
-}
-
-function cloudHistoryLightDirection(renderer) {
-  return renderer._primaryLightDirection;
-}
-
-function cloudHistoryNumbersEqual(left, right) {
-  return cloudHistoryNumber(left) === cloudHistoryNumber(right);
-}
-
-function cloudHistoryVectorEqual(left, right) {
-  return (
-    cloudHistoryNumbersEqual(left.x, right.x) &&
-    cloudHistoryNumbersEqual(left.y, right.y) &&
-    cloudHistoryNumbersEqual(left.z, right.z)
-  );
-}
-
-function cloudHistoryVectorFinite(value) {
-  return (
-    Number.isFinite(value.x) &&
-    Number.isFinite(value.y) &&
-    Number.isFinite(value.z)
-  );
-}
-
-function cloudHistoryInputsFinite(renderer) {
-  const frame = renderer._frame;
-  const owner = renderer._owner;
-  return (
-    Number.isFinite(owner._cloudBaseHeight) &&
-    Number.isFinite(owner._cloudThickness) &&
-    Number.isFinite(owner._cloudCoverage) &&
-    Number.isFinite(owner._cloudDensity) &&
-    Number.isFinite(owner._cloudWindDirection) &&
-    Number.isFinite(owner._cloudWindSpeed) &&
-    Number.isFinite(owner._cloudRadianceScale) &&
-    Number.isFinite(owner._cloudTime) &&
-    Number.isFinite(frame.altitude) &&
-    Number.isFinite(frame.baseHeight) &&
-    Number.isFinite(renderer._cloudFrustum.x) &&
-    Number.isFinite(renderer._cloudFrustum.y) &&
-    Number.isFinite(renderer._cloudFrustum.z) &&
-    Number.isFinite(renderer._cloudFrustum.w) &&
-    cloudHistoryVectorFinite(frame.cameraPosition) &&
-    cloudHistoryVectorFinite(frame.cameraDirection) &&
-    cloudHistoryVectorFinite(frame.cameraUp) &&
-    cloudHistoryVectorFinite(frame.cameraRight) &&
-    cloudHistoryVectorFinite(frame.surfacePosition) &&
-    cloudHistoryVectorFinite(frame.east) &&
-    cloudHistoryVectorFinite(frame.north) &&
-    cloudHistoryVectorFinite(frame.vertical) &&
-    cloudHistoryVectorFinite(frame.ellipsoidCenter) &&
-    cloudHistoryVectorFinite(frame.ellipsoidRadii) &&
-    cloudHistoryVectorFinite(cloudHistoryLightDirection(renderer)) &&
-    cloudHistoryVectorFinite(renderer._primaryLightScale) &&
-    Number.isFinite(renderer._cloudOffset.x) &&
-    Number.isFinite(renderer._cloudOffset.y)
-  );
-}
-
-function cloudHistoryMaterialCompatible(renderer, width, height) {
-  const snapshot = renderer._cloudHistorySnapshot;
-  const owner = renderer._owner;
-  const frame = renderer._frame;
-  return (
-    snapshot.valid &&
-    snapshot.mode === renderer._mode &&
-    snapshot.projection === frame.projection &&
-    snapshot.width === width &&
-    snapshot.height === height &&
-    snapshot.quality === owner._cloudQuality &&
-    snapshot.preset === owner._cloudPreset &&
-    cloudHistoryNumbersEqual(
-      snapshot.cloudBaseHeight,
-      owner._cloudBaseHeight,
-    ) &&
-    cloudHistoryNumbersEqual(snapshot.cloudThickness, owner._cloudThickness) &&
-    cloudHistoryNumbersEqual(snapshot.cloudCoverage, owner._cloudCoverage) &&
-    cloudHistoryNumbersEqual(snapshot.cloudDensity, owner._cloudDensity) &&
-    cloudHistoryNumbersEqual(
-      snapshot.cloudWindDirection,
-      owner._cloudWindDirection,
-    ) &&
-    cloudHistoryNumbersEqual(snapshot.cloudWindSpeed, owner._cloudWindSpeed) &&
-    cloudHistoryNumbersEqual(
-      snapshot.cloudRadianceScale,
-      owner._cloudRadianceScale,
-    ) &&
-    snapshot.useLogDepth === renderer._scene.frameState.useLogDepth &&
-    snapshot.frame.mode === frame.mode &&
-    cloudHistoryNumbersEqual(snapshot.frame.baseHeight, frame.baseHeight) &&
-    cloudHistoryVectorEqual(
-      snapshot.frame.ellipsoidCenter,
-      frame.ellipsoidCenter,
-    ) &&
-    cloudHistoryVectorEqual(snapshot.frame.ellipsoidRadii, frame.ellipsoidRadii)
-  );
-}
-
-function cloudHistoryFrustumContinuous(renderer) {
-  const previous = renderer._cloudHistorySnapshot.frustum;
-  const current = renderer._cloudFrustum;
-  const horizontalSpan = previous.y - previous.x;
-  const verticalSpan = previous.w - previous.z;
-  return (
-    horizontalSpan > 0.0 &&
-    verticalSpan > 0.0 &&
-    Math.abs(current.x - previous.x) <=
-      horizontalSpan * cloudHistoryMaximumFrustumChange &&
-    Math.abs(current.y - previous.y) <=
-      horizontalSpan * cloudHistoryMaximumFrustumChange &&
-    Math.abs(current.z - previous.z) <=
-      verticalSpan * cloudHistoryMaximumFrustumChange &&
-    Math.abs(current.w - previous.w) <=
-      verticalSpan * cloudHistoryMaximumFrustumChange
-  );
-}
-
-function cloudHistoryContinuityFailure(renderer, width, height) {
-  const previous = renderer._cloudHistorySnapshot;
-  const frame = renderer._frame;
-  if (!cloudHistoryInputsFinite(renderer)) {
-    return "nonfinite-input";
-  }
-  if (previous.projection !== frame.projection) {
-    return "camera-projection";
-  }
-  if (!cloudHistoryMaterialCompatible(renderer, width, height)) {
-    return "structured-compatibility";
-  }
-  if (!cloudHistoryAdvectionContinuous(renderer, previous)) {
-    return "cloud-advection";
-  }
-  if (
-    Cartesian3.dot(
-      previous.sunDirection,
-      cloudHistoryLightDirection(renderer),
-    ) < cloudHistoryMinimumSunDot
-  ) {
-    return "sun-direction";
-  }
-  // A normal clock tick changes celestial irradiance continuously at twilight.
-  // Authored lighting and discontinuous celestial changes still reject history.
-  const lightEnergyContinuous = renderer._customPrimaryLight
-    ? cloudHistoryVectorEqual(
-        previous.primaryLightScale,
-        renderer._primaryLightScale,
-      )
-    : Cartesian3.equalsEpsilon(
-        previous.primaryLightScale,
-        renderer._primaryLightScale,
-        cloudHistoryRelativeCelestialEnergyStep,
-        cloudHistoryAbsoluteCelestialEnergyStep,
-      );
-  if (
-    previous.customPrimaryLight !== renderer._customPrimaryLight ||
-    !lightEnergyContinuous
-  ) {
-    return "primary-light-energy";
-  }
-  if (
-    Cartesian3.distance(previous.frame.cameraPosition, frame.cameraPosition) >
-    cloudHistoryMaximumTranslation
-  ) {
-    return "camera-translation";
-  }
-  if (
-    Cartesian3.dot(previous.frame.cameraDirection, frame.cameraDirection) <
-      cloudHistoryMinimumOrientationDot ||
-    Cartesian3.dot(previous.frame.cameraUp, frame.cameraUp) <
-      cloudHistoryMinimumOrientationDot
-  ) {
-    return "camera-orientation";
-  }
-  if (!cloudHistoryFrustumContinuous(renderer)) {
-    return "camera-frustum";
-  }
-  return undefined;
-}
-
-function cloudHistoryGeometryStationary(renderer) {
-  const previous = renderer._cloudHistorySnapshot;
-  const frame = renderer._frame;
-  return (
-    renderer._owner._cloudTime === previous.cloudTime &&
-    renderer._cloudOffset.x === previous.cloudOffset.x &&
-    renderer._cloudOffset.y === previous.cloudOffset.y &&
-    renderer._cloudFrustum.x === previous.frustum.x &&
-    renderer._cloudFrustum.y === previous.frustum.y &&
-    renderer._cloudFrustum.z === previous.frustum.z &&
-    renderer._cloudFrustum.w === previous.frustum.w &&
-    cloudHistoryVectorEqual(
-      frame.cameraPosition,
-      previous.frame.cameraPosition,
-    ) &&
-    cloudHistoryVectorEqual(
-      frame.cameraDirection,
-      previous.frame.cameraDirection,
-    ) &&
-    cloudHistoryVectorEqual(frame.cameraUp, previous.frame.cameraUp) &&
-    cloudHistoryVectorEqual(frame.cameraRight, previous.frame.cameraRight)
-  );
-}
-
-function commitCloudHistorySnapshot(renderer, width, height) {
-  const snapshot = renderer._cloudHistorySnapshot;
-  const frame = renderer._frame;
-  const owner = renderer._owner;
-  snapshot.valid = true;
-  snapshot.mode = renderer._mode;
-  snapshot.projection = frame.projection;
-  snapshot.width = width;
-  snapshot.height = height;
-  snapshot.quality = owner._cloudQuality;
-  snapshot.preset = owner._cloudPreset;
-  snapshot.cloudBaseHeight = owner._cloudBaseHeight;
-  snapshot.cloudThickness = owner._cloudThickness;
-  snapshot.cloudCoverage = owner._cloudCoverage;
-  snapshot.cloudDensity = owner._cloudDensity;
-  snapshot.cloudWindDirection = owner._cloudWindDirection;
-  snapshot.cloudWindSpeed = owner._cloudWindSpeed;
-  snapshot.cloudRadianceScale = owner._cloudRadianceScale;
-  snapshot.useLogDepth = renderer._scene.frameState.useLogDepth;
-  snapshot.cloudTime = owner._cloudTime;
-  Cartesian4.clone(renderer._cloudFrustum, snapshot.frustum);
-  Cartesian2.clone(renderer._cloudDepthOffset, snapshot.depthOffset);
-  Cartesian2.clone(renderer._cloudOffset, snapshot.cloudOffset);
-  Cartesian3.clone(cloudHistoryLightDirection(renderer), snapshot.sunDirection);
-  Cartesian3.clone(renderer._primaryLightScale, snapshot.primaryLightScale);
-  snapshot.customPrimaryLight = renderer._customPrimaryLight;
-  snapshot.frame.mode = frame.mode;
-  snapshot.frame.projection = frame.projection;
-  snapshot.frame.altitude = frame.altitude;
-  snapshot.frame.baseHeight = frame.baseHeight;
-  Cartesian3.clone(frame.cameraPosition, snapshot.frame.cameraPosition);
-  Cartesian3.clone(frame.cameraDirection, snapshot.frame.cameraDirection);
-  Cartesian3.clone(frame.cameraUp, snapshot.frame.cameraUp);
-  Cartesian3.clone(frame.cameraRight, snapshot.frame.cameraRight);
-  Cartesian3.clone(frame.surfacePosition, snapshot.frame.surfacePosition);
-  Cartesian3.clone(frame.east, snapshot.frame.east);
-  Cartesian3.clone(frame.north, snapshot.frame.north);
-  Cartesian3.clone(frame.vertical, snapshot.frame.vertical);
-  Cartesian3.clone(frame.ellipsoidCenter, snapshot.frame.ellipsoidCenter);
-  Cartesian3.clone(frame.ellipsoidRadii, snapshot.frame.ellipsoidRadii);
-}
-
-function cloudHistoryFailureIsCameraCut(reason) {
-  return (
-    reason === "nonfinite-input" ||
-    reason === "cloud-advection" ||
-    reason === "sun-direction" ||
-    reason === "camera-projection" ||
-    reason === "camera-translation" ||
-    reason === "camera-orientation" ||
-    reason === "camera-frustum"
-  );
-}
-
-function executeCloudResolve(renderer, context, depthTexture) {
-  const width = depthTexture.width;
-  const height = depthTexture.height;
-  ensureCloudHistoryFramebuffers(renderer, context, width, height);
-  const previousValid = renderer._cloudHistoryValid;
-  const failure = previousValid
-    ? cloudHistoryContinuityFailure(renderer, width, height)
-    : (renderer._cloudHistoryPendingResetReason ?? "invalid-history");
-  renderer._cloudHistoryValid = previousValid && !defined(failure);
-  const geometryStationary =
-    renderer._cloudHistoryValid && cloudHistoryGeometryStationary(renderer);
-  const previous = renderer._cloudHistorySnapshot;
-  renderer._cloudHistoryStationary =
-    geometryStationary &&
-    cloudHistoryVectorEqual(
-      cloudHistoryLightDirection(renderer),
-      previous.sunDirection,
-    ) &&
-    cloudHistoryVectorEqual(
-      renderer._primaryLightScale,
-      previous.primaryLightScale,
-    );
-  renderer._cloudHistoryWeight = renderer._cloudHistoryValid
-    ? renderer._cloudHistoryStationary
-      ? 0.9
-      : 0.82
-    : 0.0;
-  renderer._cloudHistoryReprojection =
-    renderer._cloudHistoryValid && !geometryStationary;
-  // Subtract in CPU double precision before publishing large Planar motion.
-  Cartesian3.subtract(
-    renderer._frame.cameraPosition,
-    renderer._cloudHistorySnapshot.frame.cameraPosition,
-    renderer._cloudCameraDelta,
-  );
-  renderer._cloudHistoryDiagnostics.stationary =
-    renderer._cloudHistoryStationary;
-  renderer._cloudHistoryDiagnostics.mode = !renderer._cloudHistoryValid
-    ? previousValid && cloudHistoryFailureIsCameraCut(failure)
-      ? "camera-cut-spatial-only"
-      : "invalid-spatial-only"
-    : renderer._cloudHistoryStationary
-      ? "exact-stationary-temporal"
-      : renderer._cloudHistoryReprojection
-        ? "continuous-reprojected"
-        : "continuous-same-uv";
-  if (!renderer._cloudHistoryValid) {
-    renderer._cloudHistoryDiagnostics.resetReason = failure;
-  }
-  renderer._cloudHistoryDiagnostics.historyValid = renderer._cloudHistoryValid;
-  renderer._cloudHistoryDiagnostics.weight = renderer._cloudHistoryWeight;
-  const spatialOnly = !renderer._cloudHistoryValid;
-  const writeIndex = spatialOnly ? 0 : 1 - renderer._cloudHistoryReadIndex;
-  const readIndex = spatialOnly ? 1 : renderer._cloudHistoryReadIndex;
-  const read =
-    readIndex === 0
-      ? renderer._resources.cloudHistoryFramebuffer0
-      : renderer._resources.cloudHistoryFramebuffer1;
-  const write =
-    writeIndex === 0
-      ? renderer._resources.cloudHistoryFramebuffer0
-      : renderer._resources.cloudHistoryFramebuffer1;
-  renderer._cloudHistoryColorTexture = read.getColorTexture(0);
-  renderer._cloudHistoryDistanceTexture = read.getColorTexture(1);
-  const command = renderer._resources.cloudResolveCommand;
-  command.shaderProgram = renderer._scene.frameState.useLogDepth
-    ? renderer._resources.cloudResolveLogDepthProgram
-    : renderer._resources.cloudResolveProgram;
-  command.framebuffer = write.framebuffer;
-  if (!defined(renderer._cloudResolvePassState)) {
-    renderer._cloudResolvePassState = new PassState(context);
-    renderer._cloudResolvePassState.viewport = new BoundingRectangle();
-  }
-  const viewport = renderer._cloudResolvePassState.viewport;
-  viewport.x = 0;
-  viewport.y = 0;
-  viewport.width = width;
-  viewport.height = height;
-  command.execute(context, renderer._cloudResolvePassState);
-  renderer._cloudHistoryReadIndex = writeIndex;
-  commitCloudHistorySnapshot(renderer, width, height);
-  renderer._cloudHistoryValid = true;
-  renderer._cloudHistoryPendingResetReason = undefined;
-  renderer._cloudColorTexture = write.getColorTexture(0);
-  renderer._cloudDistanceTexture = write.getColorTexture(1);
-}
-
-function executeCloudPass(renderer, context, depthTexture) {
-  const owner = renderer._owner;
-  if (
-    renderer._showClouds &&
-    renderer.hasCloudTextures() &&
-    !renderer.hasCloudResources()
-  ) {
-    // Native depth selection may change after the controller update this frame.
-    renderer._scene.requestRender();
-  }
-  if (
-    !renderer._showClouds ||
-    !renderer.hasCloudResources() ||
-    owner._cloudDensity <= 0.0 ||
-    owner._cloudThickness <= 0.0
-  ) {
-    renderer._cloudColorTexture = undefined;
-    renderer._cloudDistanceTexture = undefined;
-    renderer._cloudLowColorTexture = undefined;
-    renderer._cloudLowDistanceTexture = undefined;
-    renderer.invalidateCloudHistory("inactive-cloud-pass");
-    renderer._cloudPassActive = false;
-    return false;
-  }
-  const profile = cloudQualityProfiles[owner._cloudQuality];
-  const scale =
-    renderer._mode === SceneGISAtmosphereReferenceFrame.GLOBE
-      ? (profile.globeScale ?? profile.scale)
-      : profile.scale;
-  const width = Math.max(1, Math.ceil(depthTexture.width * scale));
-  const height = Math.max(1, Math.ceil(depthTexture.height * scale));
-  const framebuffer = ensureCloudFramebuffer(renderer, context, width, height);
-  renderer._depthTexture = depthTexture;
-  renderer._cloudBufferDimensions.x = width;
-  renderer._cloudBufferDimensions.y = height;
-  const command = renderer._resources.cloudCommand;
-  command.shaderProgram = renderer._scene.frameState.useLogDepth
-    ? renderer._resources.cloudLogDepthProgram
-    : renderer._resources.cloudProgram;
-  command.framebuffer = framebuffer.framebuffer;
-  if (!defined(renderer._cloudPassState)) {
-    renderer._cloudPassState = new PassState(context);
-    renderer._cloudPassState.viewport = new BoundingRectangle();
-  }
-  const viewport = renderer._cloudPassState.viewport;
-  viewport.x = 0;
-  viewport.y = 0;
-  viewport.width = width;
-  viewport.height = height;
-  command.execute(context, renderer._cloudPassState);
-  renderer._cloudLowColorTexture = framebuffer.getColorTexture(0);
-  renderer._cloudLowDistanceTexture = framebuffer.getColorTexture(1);
-  executeCloudResolve(renderer, context, depthTexture);
-  renderer._cloudPassActive = true;
-  return true;
-}
-
-function updateSunViewportCoordinates(renderer) {
-  renderer._sunLensVisible = false;
-  renderer._sunViewportCoordinates.x = 0.5;
-  renderer._sunViewportCoordinates.y = 0.5;
-  if (
-    !renderer._perspective ||
-    (renderer._mode === SceneGISAtmosphereReferenceFrame.PLANAR &&
-      renderer._sunDirection.z <= 0.0)
-  ) {
-    return;
-  }
-  const forward = Cartesian3.dot(
-    renderer._sunDirection,
-    renderer._frame.cameraDirection,
-  );
-  if (!(forward > 0.0)) {
-    return;
-  }
-  const planeX =
-    Cartesian3.dot(renderer._sunDirection, renderer._frame.cameraRight) /
-    forward;
-  const planeY =
-    Cartesian3.dot(renderer._sunDirection, renderer._frame.cameraUp) / forward;
-  const width = renderer._frustum.y - renderer._frustum.x;
-  const height = renderer._frustum.w - renderer._frustum.z;
-  if (!(width > 0.0) || !(height > 0.0)) {
-    return;
-  }
-  const x = (planeX - renderer._frustum.x) / width;
-  const y = (planeY - renderer._frustum.z) / height;
-  renderer._sunViewportCoordinates.x = Math.min(Math.max(x, 0.0), 1.0);
-  renderer._sunViewportCoordinates.y = Math.min(Math.max(y, 0.0), 1.0);
-  renderer._sunLensVisible = x >= 0.0 && x <= 1.0 && y >= 0.0 && y <= 1.0;
-}
-
-function updateBloomPassState(passState, context, width, height) {
-  if (!defined(passState)) {
-    passState = new PassState(context);
-    passState.viewport = new BoundingRectangle();
-  }
-  passState.viewport.x = 0;
-  passState.viewport.y = 0;
-  passState.viewport.width = width;
-  passState.viewport.height = height;
-  return passState;
-}
-
-function executeBloom(renderer, context, colorTexture, depthTexture) {
-  const resources = ensureBloomResources(
-    renderer,
-    context,
-    colorTexture.width,
-    colorTexture.height,
-  );
-  renderer._bloomHalfPassState = updateBloomPassState(
-    renderer._bloomHalfPassState,
-    context,
-    resources.halfWidth,
-    resources.halfHeight,
-  );
-  renderer._bloomFullPassState = updateBloomPassState(
-    renderer._bloomFullPassState,
-    context,
-    resources.width,
-    resources.height,
-  );
-  renderer._inputColorTexture = colorTexture;
-  renderer._depthTexture = depthTexture;
-  updateSunViewportCoordinates(renderer);
-  try {
-    resources.thresholdCommand.framebuffer =
-      resources.thresholdFramebuffer.framebuffer;
-    resources.thresholdCommand.execute(context, renderer._bloomHalfPassState);
-
-    for (let octave = 0; octave < 3; ++octave) {
-      // Six evenly spaced axes avoid a square finite-support footprint in either
-      // world, with the same covariance and pass count as the 1/2/4 H/V schedule.
-      const radius = Math.sqrt(7.0);
-      const angle = (octave * Math.PI) / 6.0;
-      const offsetX = radius * Math.cos(angle);
-      const offsetY = radius * Math.sin(angle);
-      renderer._bloomTexture =
-        resources.thresholdFramebuffer.getColorTexture(0);
-      renderer._bloomDirection.x = offsetX;
-      renderer._bloomDirection.y = offsetY;
-      resources.horizontalBlurCommand.framebuffer =
-        resources.blurFramebuffer.framebuffer;
-      resources.horizontalBlurCommand.execute(
-        context,
-        renderer._bloomHalfPassState,
-      );
-
-      renderer._bloomTexture = resources.blurFramebuffer.getColorTexture(0);
-      renderer._bloomDirection.x = -offsetY;
-      renderer._bloomDirection.y = offsetX;
-      resources.verticalBlurCommand.framebuffer =
-        resources.thresholdFramebuffer.framebuffer;
-      resources.verticalBlurCommand.execute(
-        context,
-        renderer._bloomHalfPassState,
-      );
-    }
-
-    renderer._bloomTexture = resources.thresholdFramebuffer.getColorTexture(0);
-    resources.compositeCommand.framebuffer =
-      resources.compositeFramebuffer.framebuffer;
-    resources.compositeCommand.execute(context, renderer._bloomFullPassState);
-    return resources.compositeFramebuffer.getColorTexture(0);
-  } finally {
-    renderer._inputColorTexture = undefined;
-    renderer._depthTexture = undefined;
-    renderer._bloomTexture = undefined;
-  }
-}
 
 // Shared physical-light uniforms keep their material bindings. Scope private
 // postprocess uniforms so a transparent material can use its own u_color, etc.
@@ -4192,7 +3218,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
     // The native depth mode may change after the controller update.
     this._scene.requestRender();
     return bloomActive
-      ? executeBloom(this, context, colorTexture, depthTexture)
+      ? Bloom.execute(this, context, colorTexture, depthTexture)
       : colorTexture;
   }
   void idTexture;
@@ -4216,81 +3242,74 @@ SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
     }
   }
   if (this._forwardActive && !beforeTranslucency) {
-    this._cloudColorTexture = undefined;
-    this._cloudDistanceTexture = undefined;
-    this._cloudPassActive = false;
+    CloudPass.clearOutput(this);
     return bloomActive
-      ? executeBloom(this, context, colorTexture, depthTexture)
+      ? Bloom.execute(this, context, colorTexture, depthTexture)
       : colorTexture;
   }
-  let cloudPassExecuted;
-  let hdrTexture;
-  try {
-    cloudPassExecuted = executeCloudPass(this, context, depthTexture);
-  } catch (error) {
-    this._cloudColorTexture = undefined;
-    this._cloudDistanceTexture = undefined;
-    this._cloudPassActive = false;
-    this.invalidateCloudHistory("cloud-pass-failure");
-    this._depthTexture = undefined;
-    throw error;
-  }
+  const cloudPassExecuted = CloudPass.execute(this, context, depthTexture);
   if (
     !cloudPassExecuted &&
     !this._showAerialPerspective &&
     !this._showHeightFog
   ) {
     return bloomActive
-      ? executeBloom(this, context, colorTexture, depthTexture)
+      ? Bloom.execute(this, context, colorTexture, depthTexture)
       : colorTexture;
   }
-  const framebuffer = ensureAerialFramebuffer(
+  const hdrTexture = executeAerial(
     this,
     context,
-    colorTexture.width,
-    colorTexture.height,
+    colorTexture,
+    depthTexture,
+    aerialProgram,
+    beforeTranslucency,
   );
-  this._inputColorTexture = colorTexture;
-  this._depthTexture = depthTexture;
-  const command = this._resources.aerialCommand;
-  command.shaderProgram = aerialProgram;
-  command.framebuffer = framebuffer.framebuffer;
-  if (!defined(this._aerialPassState)) {
-    this._aerialPassState = new PassState(context);
-    this._aerialPassState.viewport = new BoundingRectangle();
-  }
-  const viewport = this._aerialPassState.viewport;
-  viewport.x = 0;
-  viewport.y = 0;
-  viewport.width = colorTexture.width;
-  viewport.height = colorTexture.height;
-  try {
-    command.execute(context, this._aerialPassState);
-  } finally {
-    this._inputColorTexture = undefined;
-    this._depthTexture = undefined;
-    if (!beforeTranslucency) {
-      this._cloudColorTexture = undefined;
-      this._cloudDistanceTexture = undefined;
-      this._cloudPassActive = false;
-    }
-    this._cloudLowColorTexture = undefined;
-    this._cloudLowDistanceTexture = undefined;
-    this._cloudHistoryColorTexture = undefined;
-    this._cloudHistoryDistanceTexture = undefined;
-  }
-  hdrTexture = framebuffer.getColorTexture(0);
-  if (bloomActive) {
-    try {
-      hdrTexture = executeBloom(this, context, hdrTexture, depthTexture);
-    } finally {
-      this._inputColorTexture = undefined;
-      this._depthTexture = undefined;
-      this._bloomTexture = undefined;
-    }
-  }
-  return hdrTexture;
+  return bloomActive
+    ? Bloom.execute(this, context, hdrTexture, depthTexture)
+    : hdrTexture;
 };
+
+function executeAerial(
+  renderer,
+  context,
+  colorTexture,
+  depthTexture,
+  program,
+  beforeTranslucency,
+) {
+  const { width, height } = colorTexture;
+  let retainClouds = false;
+  try {
+    const target = ScreenPass.ensureTarget(
+      renderer._resources,
+      "aerialFramebuffer",
+      context,
+      width,
+      height,
+    );
+    renderer._inputColorTexture = colorTexture;
+    renderer._depthTexture = depthTexture;
+    const command = renderer._resources.aerialCommand;
+    command.shaderProgram = program;
+    command.framebuffer = target.framebuffer;
+    renderer._aerialPassState = ScreenPass.updatePassState(
+      renderer._aerialPassState,
+      context,
+      width,
+      height,
+    );
+    command.execute(context, renderer._aerialPassState);
+    retainClouds = beforeTranslucency;
+    return target.getColorTexture(0);
+  } finally {
+    renderer._inputColorTexture = undefined;
+    renderer._depthTexture = undefined;
+    if (!retainClouds) {
+      CloudPass.clearOutput(renderer);
+    }
+  }
+}
 
 SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
   releasePagedColorPreparations(this);
@@ -4298,7 +3317,8 @@ SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
   this.cancelCloudPreparation();
   this.releaseGlobeLighting();
   destroyResources(this._resources);
-  destroyBloomResources(this._bloomResources);
+  Bloom.destroy(this._bloomResources);
+  CloudPass.clearOutput(this);
   this._resources = undefined;
   this._bloomResources = undefined;
 };

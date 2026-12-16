@@ -2,20 +2,23 @@
 
 ## Metadata
 
+- 2026-12-16 在既有双世界光学与深度契约下完成[环境资源与合成阶段](2026-12-16-environment-render-targets.md)，
+  验收目标为共享目标管理、阶段隔离、换代安全与去除无贡献绘制。
+
 - 2026-11-28 维护顺序：先完成[基础大气异步准备](2026-11-28-atmosphere-preparation.md)，
   再验证[球面云缘的相位重建](2026-11-28-cloud-edge-reconstruction.md)。两项独立验证并提交。
 - Plan type: `extension`
 - Status: `active`
 - Owner roles: Architecture Agent, Execution Agent
 - Created: `2026-08-14`
-- Updated: `2026-09-12`
-- Branch: `feature/atmosphere-clouds-effects`
-- Current phase: `P14 completed — Planar Nanjing public data sample`
-- Current gate: P14 public data, offline E2E, live view and self-review accepted; local checkpoint.
-- Current phase plan:
-  [P14 Nanjing data](2026-09-12-phase-p14-planar-nanjing-data.md)
-- Latest completed phase plan:
-  [P14 Nanjing data](2026-09-12-phase-p14-planar-nanjing-data.md)
+- Updated: `2026-12-16`
+- Maintenance branch: `feature/atmosphere-clouds-effects-refactor`
+- Historical branch: `feature/atmosphere-clouds-effects`
+- Current maintenance phase: None
+- Latest completed phase plan: [环境资源与合成](2026-12-16-environment-render-targets.md)
+- Original roadmap: `P14 completed — Planar Nanjing public data sample`
+- P14 gate: P14 public data, offline E2E, live view and self-review accepted; local checkpoint.
+- Original P14 plan: [P14 Nanjing data](2026-09-12-phase-p14-planar-nanjing-data.md)
 - A15 diagnosis:
   [Globe cloud edge temporal stability](../discussions/2026-09-11-globe-cloud-edge-temporal-stability.md)
 - Previous completed phase plan:

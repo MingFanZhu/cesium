@@ -4,6 +4,8 @@
 
 ## Status
 
+- 2026-12-16 已完成[双世界环境资源与合成重构](plans/2026-12-16-environment-render-targets.md)。[评审](reviews/2026-12-16-environment-render-targets.md)已通过。
+
 - [球面云缘的相位重建](plans/2026-11-28-cloud-edge-reconstruction.md)及[技术评审](reviews/2026-11-28-cloud-edge-reconstruction.md)已完成实机验证。
   中质量薄边的最终亮度逐帧波动减少约 60%，慢转配准后的不透明度波动减少约 33%，对照影像待负责人视觉确认。
 - 已完成[基础大气异步准备](plans/2026-11-28-atmosphere-preparation.md)与[技术评审](reviews/2026-11-28-atmosphere-preparation.md)。
@@ -102,11 +104,8 @@
   from the updated local `scenegis/develop`; the next conversation will define its
   scope and create its branch. No new branch or phase is created during this
   handoff. The merge and handoff are local and have not been pushed.
-- Open maintenance issue: the strict-WebGL background-draw fixture errors in the
-  [review](reviews/2026-10-02-cloud-taa-registration.md) remain unresolved. The next
-  atmosphere maintenance owner should isolate their resource/attachment lifecycle
-  before claiming a complete strict-validation suite pass; they do not reopen the
-  accepted cloud quality work automatically.
+- [2026-10-02 评审](reviews/2026-10-02-cloud-taa-registration.md)中的严格 WebGL 背景错误已定位至重复提交的云影图集。
+  处置记录见[环境资源与合成评审](reviews/2026-12-16-environment-render-targets.md)。
 - Previous standalone plan: [程序星空](plans/2026-09-30-procedural-stars.md) — implemented; technical review passed; ADR-0107; no upstream delta.
 - Latest technical review: [平面局部行星大气](reviews/2026-10-20-planar-local-planet.md).
 - Previous technical review: [平面方向性多次散射](reviews/2026-10-20-planar-directional-scattering.md).
@@ -130,16 +129,15 @@
   [平面空气透视模型水平色带评审](reviews/2026-09-18-planar-aerial-horizon-band.md) — accepted; closed。
 
 - Extension: `active`
-- Current phase: `P14 completed — Planar Nanjing public data sample`
-- Current discussion:
+- Original roadmap: `P14 completed — Planar Nanjing public data sample`
+- Resolved discussion:
   [Planar spatial model and UE reference](discussions/2026-09-11-planar-atmosphere-space-model.md)
   — global metric Planar use confirms fixed-Z geometry and direct-Z height across custom CRS.
-- Current review:
-  [P14 Nanjing data](reviews/2026-09-12-p14-planar-nanjing-data.md)
-- Current phase plan:
-  [P14 Nanjing data](plans/2026-09-12-phase-p14-planar-nanjing-data.md)
-- Latest completed phase plan:
-  [P14 Nanjing data](plans/2026-09-12-phase-p14-planar-nanjing-data.md)
+- Current review: [环境资源与合成](reviews/2026-12-16-environment-render-targets.md)
+- P14 review: [P14 Nanjing data](reviews/2026-09-12-p14-planar-nanjing-data.md)
+- Current phase plan: None
+- Latest completed phase plan: [环境资源与合成](plans/2026-12-16-environment-render-targets.md)
+- Original P14 plan: [P14 Nanjing data](plans/2026-09-12-phase-p14-planar-nanjing-data.md)
 - A15 diagnosis:
   [Globe cloud edge temporal stability](discussions/2026-09-11-globe-cloud-edge-temporal-stability.md)
 - Previous completed phase plan:
@@ -165,7 +163,7 @@
   [ADR-0055](../../Documentation/SceneGIS/Decisions/ADR-0055-planar-physical-lighting-and-cloud-shadows.md),
   [ADR-0056](../../Documentation/SceneGIS/Decisions/ADR-0056-planar-moonlight-authority.md)
 - Upstream patches: active `SGP-0008` / `SGP-0009`（consume only in A16）、active `SGP-0010`（model source seam）
-- Current maintenance branch: `scenegis/develop`
+- Current maintenance branch: `feature/atmosphere-clouds-effects-refactor`
 - Merged source branch: `codex/gpu-particles` (retained)
 - Historical extension branch: `feature/atmosphere-clouds-effects`
 - A1 checkpoint: `a62aaf16ae3a22ae0a27d6bd21358d65b50b55e1`（未push）
@@ -699,6 +697,10 @@ reference frame，不互相伪造坐标语义。
 - 页面 E2E：`Specs/e2e/SceneGIS/scenegis-environment-examples.spec.js`
 
 ## Current handoff
+
+- 2026-12-16 分支 `feature/atmosphere-clouds-effects-refactor` 的环境资源维护见[阶段记录](plans/2026-12-16-environment-render-targets.md)。
+
+### 既往交接记录
 
 - 2026-10-12: the rendering-quality [WebGL backport](../rendering-quality/plans/2026-10-12-webgl-fix-backport.md)
   transfers shared cloud numerical corrections and the accepted single Globe fog

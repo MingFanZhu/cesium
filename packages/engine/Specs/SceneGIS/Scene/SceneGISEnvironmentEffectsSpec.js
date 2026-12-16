@@ -1,5 +1,8 @@
 import {
   BoxGeometry,
+  Buffer,
+  _SceneGISEnvironmentEffectsRenderer as SceneGISEnvironmentEffectsRenderer,
+  ShaderProgram,
   _SceneGISAtmosphereReferenceFrame as ReferenceFrame,
   _SceneGISGaussianPagedRender as PagedRender,
   _SceneGISGlobeMaterial,
@@ -52,18 +55,14 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
-import Buffer from "../../../Source/Renderer/Buffer.js";
 import DrawCommand from "../../../Source/Renderer/DrawCommand.js";
 import Pass from "../../../Source/Renderer/Pass.js";
 import DerivedCommand from "../../../Source/Scene/DerivedCommand.js";
 import { acquirePagedColorProgram } from "../../../Source/SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedRender.js";
-import ShaderProgram from "../../../Source/Renderer/ShaderProgram.js";
 import ShaderSource from "../../../Source/Renderer/ShaderSource.js";
 import TextureWrap from "../../../Source/Renderer/TextureWrap.js";
 import TextureMinificationFilter from "../../../Source/Renderer/TextureMinificationFilter.js";
-import SceneGISEnvironmentEffectsRenderer, {
-  createEnvironmentEffectsProgramForSpecs,
-} from "../../../Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js";
+import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/_SceneGISEnvironmentEffectsRenderer.js";
 import aerialFragmentSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
 import atmosphereSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
 import brunetonCommonSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
@@ -2649,6 +2648,17 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
             far: 100000,
           });
         }
+        if (orthographic) {
+          // Select the linear-depth variant after switching the projection.
+          scene.updateFrameState();
+          await pollToPromise(
+            () => {
+              effects.update(scene, scene.frameState.time);
+              return effects.ready;
+            },
+            { timeout: 60000 },
+          );
+        }
         const taa = new SceneGISTemporalAntialiasing({ scene });
         const time = JulianDate.fromIso8601("2026-06-21T02:30:00Z");
         function render() {
@@ -3194,7 +3204,12 @@ describe("SceneGIS/Scene/SceneGISEnvironmentEffects", function () {
           expect(pixels[4 * 8 + 4])
             .withContext("clear sky cloud")
             .toEqualEpsilon(color, 0.001);
-          expect(pixels[0]).withContext("near opaque blocker").toEqual(empty);
+          // The normalized sum of transparent samples can round to the
+          // adjacent half below one. No radiance may cross the foreground.
+          expect(pixels[0].slice(0, 3))
+            .withContext("near opaque blocker")
+            .toEqual(empty.slice(0, 3));
+          expect(pixels[0][3]).toEqualEpsilon(1, 2 ** -11);
         }
         if (draw(true, legacy)[2 * 8 + 4][3] > 0.9) {
           legacyGaps++;
@@ -5014,6 +5029,11 @@ ${hardCascadeLibrary}`;
     const dark = render();
     expect(dark[0]).toBeLessThan(lit[0]);
     expect(dark[0]).toBeGreaterThan(0);
+    expect(producer).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    // Direct scene renders may share a lighting publication. The completed
+    // output is now the read atlas, so another shadow resolve would alias it.
+    scene.renderForSpecs(time);
     expect(producer).toHaveBeenCalledTimes(2);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(pipeline._globeShadowResources).toBe(shadow);
@@ -8591,6 +8611,98 @@ ${hardCascadeLibrary}`;
     expect(capturedMoon.textureUrl).toBe(callerMoonTextureUrl);
     expect(scene.shadowMap.enabled).toBe(callerShadowEnabled);
     expect(scene.globe.shadows).toBe(callerGlobeShadows);
+  });
+
+  it("skips inactive HDR work and reuses compatible bloom targets across resize and replacement", async function () {
+    connectPlanar();
+    effects.showAtmosphere = false;
+    effects.showAerialPerspective = false;
+    effects.showLensFlare = true;
+    environment.sunDirection = new Cartesian3(0, 0, -1);
+    environment.update(scene, scene.frameState.time);
+    await publishPlanarResources();
+    const pipeline = effects._pipeline;
+    const context = scene.context;
+    const small = new Texture({
+      context,
+      width: 5,
+      height: 3,
+      pixelDatatype: PixelDatatype.HALF_FLOAT,
+    });
+    const large = new Texture({
+      context,
+      width: 6,
+      height: 4,
+      pixelDatatype: PixelDatatype.HALF_FLOAT,
+    });
+    function draw(input) {
+      return pipeline.executeHdr(context, input, context.defaultTexture);
+    }
+    try {
+      expect(draw(small) === small).toBeTrue();
+      expect(pipeline._bloomResources === undefined).toBeTrue();
+      effects.showBloom = true;
+      const first = draw(small);
+      const bloom = pipeline._bloomResources;
+      const threshold = bloom.thresholdFramebuffer;
+      const blur = bloom.blurFramebuffer;
+      const drawThreshold = spyOn(
+        bloom.thresholdCommand,
+        "execute",
+      ).and.callThrough();
+      effects.bloomIntensity = 0;
+      expect(draw(small) === small).toBeTrue();
+      expect(drawThreshold).not.toHaveBeenCalled();
+      effects.bloomIntensity = 0.2;
+      const next = draw(large);
+      expect(first.isDestroyed()).toBeTrue();
+      expect(next.width).toBe(6);
+      expect(threshold === bloom.thresholdFramebuffer).toBeTrue();
+      expect(blur === bloom.blurFramebuffer).toBeTrue();
+      const previous = pipeline._resources.vertexArray;
+      const buffers = createLutBuffers();
+      buffers.cloudShape = undefined;
+      pipeline.publishResources(context, buffers);
+      expect(previous.isDestroyed()).toBeTrue();
+      for (const command of [
+        bloom.thresholdCommand,
+        bloom.horizontalBlurCommand,
+        bloom.verticalBlurCommand,
+        bloom.compositeCommand,
+      ]) {
+        expect(
+          command.vertexArray === pipeline._resources.vertexArray,
+        ).toBeTrue();
+      }
+      expect(draw(large) === next).toBeTrue();
+    } finally {
+      small.destroy();
+      large.destroy();
+    }
+  });
+
+  it("drops transient cloud textures after a failed resolve and resumes with clean history", async function () {
+    await connectControlledCloudMode("planar");
+    const pipeline = effects._pipeline;
+    const context = scene.context;
+    const source = context.defaultTexture;
+    const resolve = spyOn(
+      pipeline._resources.cloudResolveCommand,
+      "execute",
+    ).and.throwError("resolve failed");
+    function render() {
+      pipeline.executeHdr(context, source, source);
+    }
+    expect(render).toThrowError("resolve failed");
+    expect(pipeline._cloudLowColorTexture === undefined).toBeTrue();
+    expect(pipeline._cloudLowDistanceTexture === undefined).toBeTrue();
+    expect(pipeline._cloudHistoryColorTexture === undefined).toBeTrue();
+    expect(pipeline._cloudHistoryDistanceTexture === undefined).toBeTrue();
+    expect(pipeline._depthTexture).toBeUndefined();
+    expect(pipeline._cloudHistoryValid).toBeFalse();
+    resolve.and.callThrough();
+    render();
+    expect(pipeline._cloudHistoryValid).toBeTrue();
   });
 
   it("keeps Planar P3 HDR lazy and warm, gates below-plane Sun, rejects native conflict and releases resized resources", async function () {
@@ -12235,7 +12347,7 @@ ${hardCascadeLibrary}`;
         up: new Cartesian3(0.0, -0.3122499, 0.95),
       },
     });
-    await publishPlanarResources();
+    await publishPlanarResources(true);
     const observed = [];
     const weights = [];
     const command = effects._pipeline._resources.cloudResolveCommand;
@@ -12397,6 +12509,8 @@ ${hardCascadeLibrary}`;
       u_cloudTracePhased: () => true,
       u_cloudStbnSlice: () => (phase + 0.5) / 64,
       u_cloudBufferDimensions: () => new Cartesian2(5, 3),
+      // These synthetic inputs encode raw frustum depth, including LOG_DEPTH variants.
+      u_linearSceneDepth: () => false,
       u_depthTexture: () => depth,
       u_hasCurrentGlobeDepth: () => true,
       u_perspective: () => perspective,
@@ -12457,13 +12571,15 @@ ${hardCascadeLibrary}`;
         defines,
         library,
       );
-      const command = context.createViewportQuadCommand(
-        program._fragmentShaderSource,
-        {
-          framebuffer,
-          uniformMap: uniforms,
-        },
+      // Reuse the live environment quad and bind this probe's actual program.
+      // Compiling the same fragment again with a second vertex shader doubles
+      // the cost of the controlled shader variants on a cold driver.
+      const command = DrawCommand.shallowClone(
+        effects._pipeline._resources.cloudResolveCommand,
       );
+      command.shaderProgram = program;
+      command.framebuffer = framebuffer;
+      command.uniformMap = uniforms;
       const passState = new PassState(context);
       passState.viewport = new BoundingRectangle(0, 0, w, h);
       try {
@@ -12475,7 +12591,6 @@ ${hardCascadeLibrary}`;
           distanceTexture: outputDistance,
         };
       } finally {
-        command.shaderProgram.destroy();
         program.destroy();
         framebuffer.destroy();
       }
@@ -12529,6 +12644,12 @@ ${hardCascadeLibrary}`;
       lowColor = texture(5, 3, sample(getColor));
       lowDistance = texture(5, 3, sample(getDistance));
     }
+    function spatialCenter() {
+      historyValid = false;
+      const center = draw(cloudResolveFragmentSource).color[22];
+      historyValid = true;
+      return center;
+    }
     function closeHalf(actual, expected) {
       const rounded = decodeFloat16(encodeFloat16(expected));
       const ulp =
@@ -12538,6 +12659,16 @@ ${hardCascadeLibrary}`;
           Math.floor(Math.log2(Math.max(Math.abs(expected), 2 ** -14))) - 10,
         );
       expect(actual).toEqualEpsilon(rounded, ulp);
+    }
+    // ADR-0048 keeps the planar tent. On the globe a direct center sample
+    // supplies 75% of the current estimate. Interpolated phases refresh 1/4.
+    const globe = mode === "globe";
+    const sigmaScale = globe ? 1.75 : 1;
+    function stationaryEstimate(spatial, direct, previous) {
+      const current =
+        globe && phase === 0 ? spatial * 0.25 + direct * 0.75 : spatial;
+      const refresh = globe && phase !== 0 ? 0.025 : 0.1;
+      return current * refresh + previous * (1 - refresh);
     }
     const producerPrefix = cloudFragmentSource.slice(
       0,
@@ -12591,7 +12722,9 @@ ${hardCascadeLibrary}`;
         fillLow(planeDistances, () => [0.25, 0.25, 0.25, 0.75]);
         const first = draw(cloudResolveFragmentSource);
         for (let i = 0; i < width * height; i++) {
-          expect(first.color[i]).toEqual([0.25, 0.25, 0.25, 0.75]);
+          first.color[i].forEach((value, channel) =>
+            closeHalf(value, channel === 3 ? 0.75 : 0.25),
+          );
           expect(first.distance[i][3]).toBe(1);
           expect(first.distance[i][2]).toBe(1);
           expect(first.distance[i][0]).toBeGreaterThan(first.distance[i][1]);
@@ -12657,12 +12790,12 @@ ${hardCascadeLibrary}`;
           distanceToGeometry / SCENEGIS_CLOUD_DISTANCE_ENCODING, 1.0);
       }`;
       const oldProducerDepth = controlledProducer.replaceAll(
-        "czm_screenToEyeCoordinates(cloudCoordinates, rawDepth)",
-        "czm_screenToEyeCoordinates(vec4(cloudCoordinates, resolvedDepth, 1.0))",
+        "sceneGISScreenToEyeCoordinates(depthCoordinates, rawDepth)",
+        "czm_screenToEyeCoordinates(vec4(depthCoordinates, czm_reverseLogDepth(rawDepth), 1.0))",
       );
       const oldResolveDepth = cloudResolveFragmentSource.replaceAll(
-        /czm_windowToEyeCoordinates\(\s*gl_FragCoord.xy,\s*rawDepth\)/g,
-        "czm_windowToEyeCoordinates(vec4(gl_FragCoord.xy, resolvedDepth, 1.0))",
+        /sceneGISWindowToEyeCoordinates\(\s*depthPixel,\s*rawDepth\)/g,
+        "czm_windowToEyeCoordinates(vec4(depthPixel, czm_reverseLogDepth(rawDepth), 1.0))",
       );
       expect(oldProducerDepth).not.toBe(controlledProducer);
       expect(oldResolveDepth).not.toBe(cloudResolveFragmentSource);
@@ -12706,7 +12839,9 @@ ${hardCascadeLibrary}`;
             reconstructed.distance[i][2],
             receiverDistance(i % width, Math.floor(i / width)) / 1000000,
           );
-          expect(reconstructed.color[i]).toEqual([0.25, 0.25, 0.25, 0.75]);
+          reconstructed.color[i].forEach((value, channel) =>
+            closeHalf(value, channel === 3 ? 0.75 : 0.25),
+          );
           expect(reconstructed.distance[i][3]).toBe(1);
           expect(reconstructed.distance[i][0]).toBeGreaterThan(
             reconstructed.distance[i][1],
@@ -12847,13 +12982,15 @@ ${hardCascadeLibrary}`;
           decodeFloat16(encodeFloat16(0.15 + (x + phaseOffset) * 0.02)),
         );
         const mean = reds.reduce((sum, value) => sum + value, 0) / 3;
-        const sigma = Math.sqrt(
-          reds.reduce((sum, value) => sum + (value - mean) ** 2, 0) / 3,
-        );
+        const sigma =
+          sigmaScale *
+          Math.sqrt(
+            reds.reduce((sum, value) => sum + (value - mean) ** 2, 0) / 3,
+          );
         const clipped = Math.min(Math.max(...reds), mean + sigma);
         closeHalf(
           accumulated.color[22][0],
-          current.color[22][0] * 0.1 + clipped * 0.9,
+          stationaryEstimate(current.color[22][0], reds[1], clipped),
         );
         expect(Math.abs(accumulated.color[22][0] - knownRed)).toBeLessThan(
           Math.abs(current.color[22][0] - knownRed),
@@ -12917,8 +13054,11 @@ ${hardCascadeLibrary}`;
         PixelDatatype.FLOAT,
       );
       fillLow((x, y) => (x === 6 && y === 2 ? shiftedEstimate : baseEstimate));
+      // Excluding the finite receiver also changes the globe Gaussian sum.
+      // A rejected history must equal spatial-only output at the same depth.
+      const isolatedReceiver = spatialCenter();
       expect(draw(cloudResolveFragmentSource).color[22]).toEqual(
-        zeroTentSpatial.color[22],
+        isolatedReceiver,
       );
       depth = clear;
       fillLow(() => baseEstimate);
@@ -13045,10 +13185,14 @@ ${hardCascadeLibrary}`;
           decodeFloat16(encodeFloat16(0.15 + (x + statisticalOffset) * 0.02)),
         );
         const mean = statisticalRed.reduce((sum, value) => sum + value, 0) / 3;
-        const sigma = Math.sqrt(
-          statisticalRed.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
-            3,
-        );
+        const sigma =
+          sigmaScale *
+          Math.sqrt(
+            statisticalRed.reduce(
+              (sum, value) => sum + (value - mean) ** 2,
+              0,
+            ) / 3,
+          );
         const lower = Math.max(Math.min(...statisticalRed), mean - sigma);
         const upper = Math.min(Math.max(...statisticalRed), mean + sigma);
         const clippedRed = Math.min(
@@ -13063,9 +13207,14 @@ ${hardCascadeLibrary}`;
         );
         closeHalf(
           filtered.color[22][0],
-          spatial.color[22][0] * 0.1 + clippedRed * 0.9,
+          stationaryEstimate(
+            spatial.color[22][0],
+            statisticalRed[1],
+            clippedRed,
+          ),
         );
-        if (phase === 0) {
+        if (!globe && phase === 0) {
+          // Only the tent has zero weight at the neighboring rays.
           expect(oldFiltered.color[22]).toEqual(spatial.color[22]);
         }
       }
@@ -13182,8 +13331,8 @@ ${hardCascadeLibrary}`;
         movedSpatial.distance.map((v) => v.slice(0, 3)),
       );
       const sameUvSource = cloudResolveFragmentSource.replace(
-        "    historyWeight *= reprojectedPositionValid ? 1.0 : 0.0;",
-        "    historyCoordinates = v_textureCoordinates;\n    historyWeight *= reprojectedPositionValid ? 1.0 : 0.0;",
+        "    vec2 continuousHistoryCoordinates = historyCoordinates;",
+        "    historyCoordinates = v_textureCoordinates;\n    vec2 continuousHistoryCoordinates = historyCoordinates;",
       );
       historyValid = true;
       expect(draw(sameUvSource).color).not.toEqual(moved.color);
@@ -13355,7 +13504,8 @@ ${hardCascadeLibrary}`;
         );
         const shadow = draw(cloudResolveFragmentSource);
         shadow.distance.forEach((v) => expect(v[3]).toBe(packedInvalid));
-        expect(shadow.color[22]).toEqual([0, 0, 0, 1]);
+        expect(shadow.color[22].slice(0, 3)).toEqual([0, 0, 0]);
+        closeHalf(shadow.color[22][3], 1);
         if (mode === "planar") {
           uniforms.u_cloudTracePhased = () => false;
           const unphasedShadow = draw(cloudResolveFragmentSource);
@@ -13453,20 +13603,22 @@ ${hardCascadeLibrary}`;
         historyDistance = coverageHistory.distanceTexture;
         historyValid = true;
         const filtered = draw(cloudResolveFragmentSource);
-        if (frame < 2) {
+        if (frame === 0 || (!globe && frame === 1)) {
           expect(draw(hitOnlySource).color[22]).toEqual(current.color[22]);
           expect(filtered.color[22]).not.toEqual(current.color[22]);
         }
         const alpha = filtered.color[22][3];
         spatialAlphas.push(current.color[22][3]);
         filteredAlphas.push(alpha);
-        // These history colors lie inside the independent 3x3 mean/sigma
-        // interval, so the expected recurrence needs no shader-derived oracle.
+        const direct = frame % 2 === 0 ? [0.16, 0.08, 0.04, 0.6] : [0, 0, 0, 1];
         for (let channel = 0; channel < 4; channel++) {
           closeHalf(
             filtered.color[22][channel],
-            current.color[22][channel] * 0.1 +
-              coverageHistory.color[22][channel] * 0.9,
+            stationaryEstimate(
+              current.color[22][channel],
+              decodeFloat16(encodeFloat16(direct[channel])),
+              coverageHistory.color[22][channel],
+            ),
           );
         }
         expect(filtered.distance[22][3]).toBe(1);
@@ -13476,7 +13628,22 @@ ${hardCascadeLibrary}`;
         closeHalf(filtered.distance[22][0], 0.001);
         closeHalf(filtered.distance[22][1], 0.0008);
         if (frame % 2 === 1) {
-          expect(current.color[22]).toEqual([0, 0, 0, 1]);
+          if (globe) {
+            // The deterministic kernel approximates exp(-r²/(2σ²)) with
+            // (1+r²/(32σ²))^-16. The covered column has one axial tap and
+            // two diagonal taps. The approximation is not separable.
+            const weight = (r2) => (1 + r2 / (32 * 1.5 ** 2)) ** -16;
+            const axis = weight(4);
+            const diagonal = weight(8);
+            const fraction =
+              (axis + 2 * diagonal) / (1 + 4 * axis + 4 * diagonal);
+            closeHalf(
+              current.color[22][0],
+              decodeFloat16(encodeFloat16(0.16)) * fraction,
+            );
+          } else {
+            expect(current.color[22]).toEqual([0, 0, 0, 1]);
+          }
           expect(alpha).toBeLessThan(1);
           expect(filtered.color[22][0]).toBeGreaterThan(0);
         }
@@ -13499,22 +13666,29 @@ ${hardCascadeLibrary}`;
       historyColor = texture(
         width,
         height,
-        image(width, height, () => [2, 2, 2, 0.8]),
+        image(width, height, () => [3.5, 3.5, 3.5, 0.8]),
       );
       historyDistance = texture(
         width,
         height,
         image(width, height, planeDistances),
       );
+      const hdrSpatial = spatialCenter();
       const hdrFiltered = draw(cloudResolveFragmentSource);
-      closeHalf(hdrFiltered.color[22][0], 1.8);
-      closeHalf(hdrFiltered.color[22][3], 0.82);
+      closeHalf(
+        hdrFiltered.color[22][0],
+        stationaryEstimate(hdrSpatial[0], 0, 3.5),
+      );
+      closeHalf(
+        hdrFiltered.color[22][3],
+        stationaryEstimate(hdrSpatial[3], 1, 0.8),
+      );
       const fixedRgbGate = cloudResolveFragmentSource.replace(
         "        radianceCompatible = true;",
         "",
       );
       expect(fixedRgbGate).not.toBe(cloudResolveFragmentSource);
-      expect(draw(fixedRgbGate).color[22]).toEqual([0, 0, 0, 1]);
+      expect(draw(fixedRgbGate).color[22]).toEqual(hdrSpatial);
 
       // A fixed ray integrates the same volume despite stochastic distances.
       // The same unsupported history is rejected once the volume advects.
@@ -13531,10 +13705,10 @@ ${hardCascadeLibrary}`;
         "false || (",
       );
       expect(intervalOnFixedRay).not.toBe(cloudResolveFragmentSource);
-      expect(draw(intervalOnFixedRay).color[22]).toEqual([0, 0, 0, 1]);
+      expect(draw(intervalOnFixedRay).color[22]).toEqual(hdrSpatial);
       reproject = true;
       cloudOffset.x = 1;
-      expect(draw(cloudResolveFragmentSource).color[22]).toEqual([0, 0, 0, 1]);
+      expect(draw(cloudResolveFragmentSource).color[22]).toEqual(hdrSpatial);
 
       // A transparent current sample still uses the cloud/advection anchor
       // during motion; a previous scene-depth disagreement cannot leak color.
@@ -13547,6 +13721,7 @@ ${hardCascadeLibrary}`;
       );
       historyColor = coverageHistory.colorTexture;
       historyDistance = coverageHistory.distanceTexture;
+      const movedSpatialOnly = spatialCenter();
       const movedCoverage = draw(cloudResolveFragmentSource);
       expect(movedCoverage.color[22][3]).toBeLessThan(1);
       expect(movedCoverage.distance[22][3]).toBe(1);
@@ -13555,7 +13730,9 @@ ${hardCascadeLibrary}`;
         height,
         coverageHistory.distance.map((v) => [v[0], v[1], 0.004, v[3]]),
       );
-      expect(draw(cloudResolveFragmentSource).color[22]).toEqual([0, 0, 0, 1]);
+      expect(draw(cloudResolveFragmentSource).color[22]).toEqual(
+        movedSpatialOnly,
+      );
 
       // No local volume support immediately removes history, including its
       // anchor; isolated old clouds must not persist as trails.
@@ -13565,7 +13742,8 @@ ${hardCascadeLibrary}`;
         () => [0, 0, 0, 1],
       );
       const removedCoverage = draw(cloudResolveFragmentSource);
-      expect(removedCoverage.color[22]).toEqual([0, 0, 0, 1]);
+      expect(removedCoverage.color[22].slice(0, 3)).toEqual([0, 0, 0]);
+      closeHalf(removedCoverage.color[22][3], 1);
       expect(removedCoverage.distance[22]).toEqual([0, 0, 1, 0]);
 
       const cutTime = JulianDate.fromIso8601("2026-06-21T10:30:00Z");
@@ -19081,127 +19259,48 @@ ${hardCascadeLibrary}`;
     renderer.destroy();
   });
 
-  it("destroys both candidate aerial programs when log-depth compilation fails", function () {
-    scene = createScene();
-    scene.renderForSpecs();
-    const expectedError = new Error("injected log-depth compilation failure");
-    const candidates = [0, 1, 2].map(function (index) {
-      let destroyed = false;
-      return {
-        _bind: function () {
-          if (index === 2) {
-            throw expectedError;
-          }
-        },
-        isDestroyed: function () {
-          return destroyed;
-        },
-        destroy: jasmine
-          .createSpy(`destroyCandidateProgram${index}`)
-          .and.callFake(function () {
-            destroyed = true;
-          }),
-      };
+  // The planar generation owns background and stars, followed by the
+  // ordinary and log-depth variants of aerial, cloud and cloud resolve.
+  [
+    ["aerial", 4],
+    ["cloud", 6],
+    ["resolve", 8],
+  ].forEach(function ([stage, count]) {
+    it(`destroys every candidate program when ${stage} log-depth compilation fails`, function () {
+      scene = createScene();
+      scene.renderForSpecs();
+      const expectedError = new Error(`injected ${stage} compilation failure`);
+      const candidates = [];
+      spyOn(ShaderProgram, "fromCache").and.callFake(function () {
+        const index = candidates.length;
+        const candidate = {
+          _bind() {
+            if (index === count - 1) {
+              throw expectedError;
+            }
+          },
+          destroy: jasmine.createSpy(`destroyCandidateProgram${index}`),
+        };
+        candidates.push(candidate);
+        return candidate;
+      });
+      const renderer = new SceneGISEnvironmentEffectsRenderer({
+        mode: "planar",
+        owner: {},
+      });
+      try {
+        expect(() =>
+          renderer.publishResources(scene.context, createLutBuffers()),
+        ).toThrow(expectedError);
+        expect(candidates.length).toBe(count);
+        for (const candidate of candidates) {
+          expect(candidate.destroy).toHaveBeenCalledTimes(1);
+        }
+        expect(renderer._resources).toBeUndefined();
+      } finally {
+        renderer.destroy();
+      }
     });
-    let index = 0;
-    spyOn(ShaderProgram, "fromCache").and.callFake(function () {
-      return candidates[index++];
-    });
-    const renderer = new SceneGISEnvironmentEffectsRenderer({
-      mode: "planar",
-      owner: {},
-    });
-
-    expect(function () {
-      renderer.publishResources(scene.context, createLutBuffers());
-    }).toThrow(expectedError);
-    expect(candidates[0].destroy).toHaveBeenCalledTimes(1);
-    expect(candidates[1].destroy).toHaveBeenCalledTimes(1);
-    expect(candidates[2].destroy).toHaveBeenCalledTimes(1);
-    expect(renderer._resources).toBeUndefined();
-    renderer.destroy();
-  });
-
-  it("destroys every candidate program when cloud log-depth compilation fails", function () {
-    scene = createScene();
-    scene.renderForSpecs();
-    const expectedError = new Error("injected cloud compilation failure");
-    const candidates = Array.from({ length: 5 }, function (_, index) {
-      let destroyed = false;
-      return {
-        _bind: function () {
-          if (index === 4) {
-            throw expectedError;
-          }
-        },
-        isDestroyed: function () {
-          return destroyed;
-        },
-        destroy: jasmine
-          .createSpy(`destroyCloudCandidateProgram${index}`)
-          .and.callFake(function () {
-            destroyed = true;
-          }),
-      };
-    });
-    let index = 0;
-    spyOn(ShaderProgram, "fromCache").and.callFake(function () {
-      return candidates[index++];
-    });
-    const renderer = new SceneGISEnvironmentEffectsRenderer({
-      mode: "planar",
-      owner: {},
-    });
-
-    expect(function () {
-      renderer.publishResources(scene.context, createLutBuffers());
-    }).toThrow(expectedError);
-    for (const candidate of candidates) {
-      expect(candidate.destroy).toHaveBeenCalledTimes(1);
-    }
-    expect(renderer._resources).toBeUndefined();
-    renderer.destroy();
-  });
-
-  it("destroys every candidate program when resolve log-depth compilation fails", function () {
-    scene = createScene();
-    scene.renderForSpecs();
-    const expectedError = new Error("injected resolve compilation failure");
-    const candidates = Array.from({ length: 7 }, function (_, index) {
-      let destroyed = false;
-      return {
-        _bind: function () {
-          if (index === 6) {
-            throw expectedError;
-          }
-        },
-        isDestroyed: function () {
-          return destroyed;
-        },
-        destroy: jasmine
-          .createSpy(`destroyResolveCandidateProgram${index}`)
-          .and.callFake(function () {
-            destroyed = true;
-          }),
-      };
-    });
-    let index = 0;
-    spyOn(ShaderProgram, "fromCache").and.callFake(function () {
-      return candidates[index++];
-    });
-    const renderer = new SceneGISEnvironmentEffectsRenderer({
-      mode: "planar",
-      owner: {},
-    });
-
-    expect(function () {
-      renderer.publishResources(scene.context, createLutBuffers());
-    }).toThrow(expectedError);
-    for (const candidate of candidates) {
-      expect(candidate.destroy).toHaveBeenCalledTimes(1);
-    }
-    expect(renderer._resources).toBeUndefined();
-    renderer.destroy();
   });
 
   it("destroys candidate 3D textures when cloud mip generation fails", async function () {
@@ -19255,7 +19354,7 @@ ${hardCascadeLibrary}`;
     expect(runtimeMipmap).toHaveBeenCalledTimes(1);
     expect(texture3DDestroy).toHaveBeenCalledTimes(2);
     expect(texture2DDestroy).toHaveBeenCalledTimes(2);
-    expect(programDestroy).toHaveBeenCalledTimes(7);
+    expect(programDestroy).toHaveBeenCalledTimes(8);
     expect(vertexArrayDestroy).toHaveBeenCalledTimes(1);
     expect(vertexBufferDestroy).toHaveBeenCalledTimes(1);
     expect(effects._pipeline._resources).toBe(publishedResources);
@@ -19294,8 +19393,9 @@ ${hardCascadeLibrary}`;
       }).toThrow(expectedError);
       expect(weatherMipmap).toHaveBeenCalledTimes(1);
       expect(texture3DDestroy).toHaveBeenCalledTimes(4);
-      expect(texture2DDestroy).toHaveBeenCalledTimes(3);
-      expect(programDestroy).toHaveBeenCalledTimes(7);
+      // Globe also bakes directional irradiance and releases its source and program.
+      expect(texture2DDestroy).toHaveBeenCalledTimes(4);
+      expect(programDestroy).toHaveBeenCalledTimes(9);
       expect(vertexArrayDestroy).toHaveBeenCalledTimes(1);
       expect(vertexBufferDestroy).toHaveBeenCalledTimes(1);
       expect(renderer._resources).toBe(globeResources);

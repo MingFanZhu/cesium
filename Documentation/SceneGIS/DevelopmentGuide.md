@@ -1767,6 +1767,18 @@ API 默认关闭，不改变原生固定曝光。`enabled=false` 释放自有 GP
 曝光基准；Sponza 仍使用“自动曝光 / 人眼适应”分组并共用于 A/B。Cycles 校准导出要求先关闭自动曝光。
 详见 ADR-0100 / SGP-0027 和 R21 review 的实测结果。
 
+## 双世界环境资源与屏幕效果
+
+环境渲染器负责大气与透明合成的次序。修改云追踪、历史连续性或泛光时，分别检查
+`_SceneGISEnvironmentCloudPass` 和 `_SceneGISEnvironmentBloom`。屏幕目标共用
+`_SceneGISEnvironmentScreenPass`，保持同一 Context 的资源所有权和失败时的旧目标。
+更换几何资源、改变视口或切换深度时，应验证复用命令、纹理读写和最终返回的颜色纹理，
+见 [ADR-0271](Decisions/ADR-0271-environment-screen-passes.md)。
+
+在直接连接控制器的测试中，投影变化后按新的 frameState 准备当前深度变体，再断言云历史。
+构造原生深度纹理的探针需要明确区分原生深度和延迟管线提供的线性深度。用严格 WebGL
+检查重复绘制时的云影读写，检查镜头光晕被太阳投影排除时是否仍在做无贡献合成。
+
 ## Globe / Planar 夜间环境光
 
 Globe / Planar 夜间可用 `scene.environmentEffects.nightAmbientIntensity = 1` 配置环境补光；
