@@ -76,6 +76,9 @@ SceneGISPlanarTileImagery.prototype.select = function () {
   if (!desired) {
     return undefined;
   }
+  if (this.selected === desired) {
+    return desired;
+  }
   const minimumLevel = this.runtime.layer.imageryProvider.minimumLevel;
   let selected = desired.state === manager.State.READY ? desired : undefined;
   if (
@@ -139,10 +142,10 @@ SceneGISPlanarTileImagery.prototype.select = function () {
   if (!selected && this.fallback?.state === manager.State.READY) {
     selected = this.fallback;
   }
-  this.selected = selected;
-  if (selected) {
+  if (selected && selected !== this.selected) {
     setTranslationScale(this.tile, selected, this.translationScale);
   }
+  this.selected = selected;
   return selected;
 };
 

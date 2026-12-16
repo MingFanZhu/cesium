@@ -1,3 +1,4 @@
+import Cartesian4 from "../../../Core/Cartesian4.js";
 import Credit from "../../../Core/Credit.js";
 import defined from "../../../Core/defined.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
@@ -159,6 +160,7 @@ function SceneGISPlanarImagery(collection, forEachTile) {
   this._collection = collection;
   this._forEachTile = forEachTile;
   this._runtimes = new Map();
+  this._frameRuntimes = [];
   this._releaseTile = this.releaseTile.bind(this);
   this._generation = 0;
   this._tilesLoaded = true;
@@ -185,7 +187,12 @@ Object.defineProperties(SceneGISPlanarImagery.prototype, {
 SceneGISPlanarImagery.prototype._getRuntime = function (layer) {
   let runtime = this._runtimes.get(layer);
   if (!runtime) {
-    runtime = { layer, entries: new Map(), error: undefined };
+    runtime = {
+      layer,
+      entries: new Map(),
+      error: undefined,
+      style: { colorToAlpha: new Cartesian4() },
+    };
     runtime.removeReloadListener =
       layer.imageryProvider._reloadEvent?.addEventListener(() => {
         runtime.dirty = true;
@@ -390,25 +397,63 @@ SceneGISPlanarImagery.prototype._advance = function (
   }
 };
 
+// Keep layer uniforms stable through pick/depth replay. Texture and coverage
+// are tile-local; all tiles of a layer share the same display parameters.
+function snapshotStyle(layer, style) {
+  style.alpha = layer.alpha;
+  style.splitDirection = layer.splitDirection;
+  style.brightness = layer.brightness;
+  style.contrast = layer.contrast;
+  style.hue = layer.hue;
+  style.saturation = layer.saturation;
+  style.gamma = layer.gamma;
+  style.applyGamma = style.alpha !== 0.0 && 1.0 / style.gamma !== 1.0;
+  const target = layer._colorToAlpha;
+  style.colorToAlpha.x = target?.red ?? 0.0;
+  style.colorToAlpha.y = target?.green ?? 0.0;
+  style.colorToAlpha.z = target?.blue ?? 0.0;
+  style.colorToAlpha.w = defined(target) ? 1.0 : 0.0;
+  style.colorToAlphaThreshold = layer.colorToAlphaThreshold;
+}
+
 SceneGISPlanarImagery.prototype.prepare = function (
   context,
   tiles,
   layers,
   frameNumber,
+  transparentTexture,
 ) {
   this._tilesLoaded = true;
+  const runtimes = this._frameRuntimes;
+  runtimes.length = 0;
   for (const layer of layers) {
     if (this._runtimes.get(layer)?.dirty) {
       this.releaseLayer(layer);
     }
+    if (tiles.length > 0) {
+      const runtime = this._getRuntime(layer);
+      snapshotStyle(layer, runtime.style);
+      runtimes.push(runtime);
+    }
   }
   for (const tile of tiles) {
-    for (const layer of layers) {
-      if (!tile.imageryBindings) {
-        tile.imageryBindings = new Map();
-        tile._imageryRelease = this._releaseTile;
+    if (layers.length === 0) {
+      if (tile._imagerySlots) {
+        tile._imagerySlots.length = 0;
+        tile._imageryApplyGamma = false;
       }
-      const runtime = this._getRuntime(layer);
+      continue;
+    }
+    if (!tile.imageryBindings) {
+      tile.imageryBindings = new Map();
+      tile._imageryRelease = this._releaseTile;
+    }
+    const slots = (tile._imagerySlots ??= []);
+    slots.length = layers.length;
+    let applyGamma = false;
+    for (let i = 0; i < runtimes.length; ++i) {
+      const runtime = runtimes[i];
+      const layer = runtime.layer;
       let binding = tile.imageryBindings.get(layer);
       if (!binding) {
         binding = new SceneGISPlanarTileImagery(this, tile, runtime);
@@ -418,17 +463,27 @@ SceneGISPlanarImagery.prototype.prepare = function (
       if (binding.desired) {
         this._advance(context, runtime, binding.desired, frameNumber);
       }
-      if (binding.fallback) {
-        this._advance(context, runtime, binding.fallback, frameNumber);
+      const previousFallback = binding.fallback;
+      if (previousFallback) {
+        this._advance(context, runtime, previousFallback, frameNumber);
       }
       binding.select();
-      if (binding.fallback) {
+      if (binding.fallback && binding.fallback !== previousFallback) {
         this._advance(context, runtime, binding.fallback, frameNumber);
         binding.select();
       }
       this._tilesLoaded &&= binding.isSettled();
+      const slot = (slots[i] ??= {});
+      slot.style = runtime.style;
+      slot.texture = binding.selected?.texture ?? transparentTexture;
+      slot.translationScale = binding.translationScale;
+      slot.coverage = binding.coverage;
+      // Match Globe's draw-wide gamma rule, excluding unready images.
+      applyGamma ||= defined(binding.selected) && runtime.style.applyGamma;
     }
+    tile._imageryApplyGamma = applyGamma;
   }
+  runtimes.length = 0;
 };
 
 SceneGISPlanarImagery.prototype.releaseLayer = function (layer) {
@@ -472,6 +527,7 @@ SceneGISPlanarImagery.prototype.destroy = function () {
     this.releaseLayer(layer);
   }
   this._runtimes.clear();
+  this._frameRuntimes.length = 0;
   this._destroyed = true;
 };
 

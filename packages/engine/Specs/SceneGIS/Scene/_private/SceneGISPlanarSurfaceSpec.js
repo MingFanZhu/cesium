@@ -1997,6 +1997,44 @@ czm_material czm_getMaterial(czm_materialInput inputValue) {
     expect(tile._imagerySlots.length).toBe(0);
   });
 
+  it("shares one layer snapshot and one program lookup across visible tiles", function () {
+    const world = createWorld({
+      maximumLevel: 1,
+      maximumScreenSpaceError: 0.01,
+    });
+    const layer = world.imageryLayers.addImageryProvider({
+      tilingScheme: world.tilingScheme,
+      minimumLevel: 0,
+      maximumLevel: 1,
+      tileWidth: 1,
+      tileHeight: 1,
+      hasAlphaChannel: true,
+      errorEvent: new Event(),
+      requestImage: () => undefined,
+    });
+    scene = createPlanarScene(world, 32, 32);
+    pointCameraAt(world);
+    scene.renderForSpecs();
+    const surface = world._surface;
+    const tiles = surface._quadtree._renderTiles;
+    expect(tiles.length).toBe(4);
+    const snapshot = tiles[0]._imagerySlots[0].style;
+    const lookup = spyOn(surface._shaderPrograms, "get").and.callThrough();
+    const runtime = spyOn(surface._imagery, "_getRuntime").and.callThrough();
+    layer.brightness = 0.5;
+    expect(snapshot.brightness).toBe(1.0);
+    scene.renderForSpecs();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(runtime).toHaveBeenCalledTimes(1);
+    for (const tile of tiles) {
+      expect(tile._imagerySlots[0].style).toBe(snapshot);
+      expect(tile.command.uniformMap.u_brightness0()).toBe(0.5);
+      expect(tile.command.uniformMap.u_translationScale0()).toBe(
+        tile.imageryBindings.get(layer).translationScale,
+      );
+    }
+  });
+
   it("publishes filter snapshots only on normal render and reuses command resources", function () {
     const world = createWorld({ maximumLevel: 0 });
     const layer = world.imageryLayers.addImageryProvider({
@@ -2022,7 +2060,7 @@ czm_material czm_getMaterial(czm_materialInput inputValue) {
     const vertexArray = command.vertexArray;
     const binding = tile.imageryBindings.get(layer);
     const shaderMapSize = surface._shaderPrograms.size;
-    const colorToAlpha = slot.colorToAlpha;
+    const colorToAlpha = slot.style.colorToAlpha;
     expect(command.uniformMap.u_brightness0()).toBe(1.0);
     expect(command.uniformMap.u_colorToAlpha0()).toBe(colorToAlpha);
     expect(colorToAlpha.w).toBe(0.0);
@@ -2050,7 +2088,7 @@ czm_material czm_getMaterial(czm_materialInput inputValue) {
 
     scene.renderForSpecs();
     expect(tile._imagerySlots[0]).toBe(slot);
-    expect(slot.colorToAlpha).toBe(colorToAlpha);
+    expect(slot.style.colorToAlpha).toBe(colorToAlpha);
     expect(command.uniformMap.u_brightness0()).toBe(0.25);
     expect(command.uniformMap.u_splitDirection0()).toBe(SplitDirection.LEFT);
     expect(command.uniformMap.u_gamma0()).toBe(2.0);
