@@ -2,18 +2,18 @@
 
 ## Metadata
 
-| Field                  | Value                                                                  |
-| ---------------------- | ---------------------------------------------------------------------- |
-| Extension slug         | `planar-environment`                                                   |
-| Status                 | `completed`                                                            |
-| Planning model         | `extension`                                                            |
-| Active extension plan  | [总体计划](plans/2026-08-13-planar-environment-extension.md)           |
-| Current phase          | None                                                                   |
-| Active phase plan      | None                                                                   |
-| Active standalone plan | None                                                                   |
-| Architecture contact   | Architecture Agent                                                     |
-| Execution contact      | Execution Agent                                                        |
-| Last updated           | `2026-08-14`                                                           |
+| Field                  | Value                                                        |
+| ---------------------- | ------------------------------------------------------------ |
+| Extension slug         | `planar-environment`                                         |
+| Status                 | `completed`                                                  |
+| Planning model         | `extension`                                                  |
+| Active extension plan  | [总体计划](plans/2026-08-13-planar-environment-extension.md) |
+| Current phase          | None                                                         |
+| Active phase plan      | None                                                         |
+| Active standalone plan | None                                                         |
+| Architecture contact   | Architecture Agent                                           |
+| Execution contact      | Execution Agent                                              |
+| Last updated           | `2026-08-14`                                                 |
 
 ## Scope
 

@@ -66,9 +66,9 @@ shared Worker is never destroyed to simulate cancellation.
 
 ## Findings
 
-| ID   | Severity | Status         | Owner role | Location | Finding                                          | Disposition / evidence                                                     | Follow-up           |
-| ---- | -------- | -------------- | ---------- | -------- | ------------------------------------------------ | -------------------------------------------------------------------------- | ------------------- |
-| None | note     | not-applicable | review     | N/A      | No blocking findings.                            | Independent review evidence is recorded below.                             | None                |
+| ID   | Severity | Status         | Owner role | Location | Finding               | Disposition / evidence                         | Follow-up |
+| ---- | -------- | -------------- | ---------- | -------- | --------------------- | ---------------------------------------------- | --------- |
+| None | note     | not-applicable | review     | N/A      | No blocking findings. | Independent review evidence is recorded below. | None      |
 
 ## Accepted risks
 

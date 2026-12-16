@@ -1,0 +1,2 @@
+# Keep Markdown checkouts consistent with Prettier on Windows.
+*.md text eol=lf

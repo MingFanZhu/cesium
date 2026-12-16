@@ -340,20 +340,20 @@ soak。若C7实际触及未授权边界，验证矩阵随真实风险扩大，�
 
 ### Source-to-Spec mapping与case count
 
-| Source / role | Focused Spec | Result |
-| --- | --- | --- |
-| `SceneGISPlanarBoxGeometry` | `SceneGISPlanarBoxGeometrySpec.js` | `2/2` |
-| `SceneGISPlanarCylinderGeometry` | `SceneGISPlanarCylinderGeometrySpec.js` | `2/2` |
-| `SceneGISPlanarEllipsoidGeometry` | `SceneGISPlanarEllipsoidGeometrySpec.js` | `2/2` |
-| `SceneGISPlanarPrimitive` volume kind | `SceneGISPlanarPrimitiveSpec.js` | aggregate `8/8` |
-| `_SceneGISPlanarEntityTransform` | `SceneGISPlanarEntityTransformSpec.js` | `2/2` |
-| `_SceneGISPlanarSolidVisualizer` | `SceneGISPlanarSolidVisualizerSpec.js` | `7/7` |
-| `_SceneGISPlanarAreaVisualizer` | `SceneGISPlanarAreaVisualizerSpec.js` | `6/6` |
-| callback/gate | `_SceneGISPlanarVisualizersCallbackSpec.js` | aggregate `9/9` |
-| Model migration | `SceneGISPlanarModelVisualizerSpec.js` | regression `11/11` |
-| automatic integration | `SceneGISPlanarContentCesiumWidgetSpec.js` | aggregate `4/4` |
-| real Context closure | `SceneGISPlanarContentVisualizerSpec.js` | aggregate `2/2` |
-| qualification listener baseline | `SceneGISPlanarContentQualificationSpec.js` | aggregate `3/3` |
+| Source / role                         | Focused Spec                                | Result             |
+| ------------------------------------- | ------------------------------------------- | ------------------ |
+| `SceneGISPlanarBoxGeometry`           | `SceneGISPlanarBoxGeometrySpec.js`          | `2/2`              |
+| `SceneGISPlanarCylinderGeometry`      | `SceneGISPlanarCylinderGeometrySpec.js`     | `2/2`              |
+| `SceneGISPlanarEllipsoidGeometry`     | `SceneGISPlanarEllipsoidGeometrySpec.js`    | `2/2`              |
+| `SceneGISPlanarPrimitive` volume kind | `SceneGISPlanarPrimitiveSpec.js`            | aggregate `8/8`    |
+| `_SceneGISPlanarEntityTransform`      | `SceneGISPlanarEntityTransformSpec.js`      | `2/2`              |
+| `_SceneGISPlanarSolidVisualizer`      | `SceneGISPlanarSolidVisualizerSpec.js`      | `7/7`              |
+| `_SceneGISPlanarAreaVisualizer`       | `SceneGISPlanarAreaVisualizerSpec.js`       | `6/6`              |
+| callback/gate                         | `_SceneGISPlanarVisualizersCallbackSpec.js` | aggregate `9/9`    |
+| Model migration                       | `SceneGISPlanarModelVisualizerSpec.js`      | regression `11/11` |
+| automatic integration                 | `SceneGISPlanarContentCesiumWidgetSpec.js`  | aggregate `4/4`    |
+| real Context closure                  | `SceneGISPlanarContentVisualizerSpec.js`    | aggregate `2/2`    |
+| qualification listener baseline       | `SceneGISPlanarContentQualificationSpec.js` | aggregate `3/3`    |
 
 C7新增direct `it` cases=`24`：三个Geometry各2、Primitive 1、transform 2、Solid 7、Area 6、callback
 rollback 1、real Context 1。其余aggregate cases为既有C2-C6回归或扩展断言，不重复计入direct unique。

@@ -37,9 +37,9 @@ picks and terrain runtime are unchanged.
 
 ## Findings
 
-| ID   | Severity | Status | Owner role   | Location      | Finding                      | Disposition / evidence              | Follow-up                                                         |
-| ---- | -------- | ------ | ------------ | ------------- | ---------------------------- | ----------------------------------- | ----------------------------------------------------------------- |
-| None | note     | closed | architecture | Review target | No blocking finding.         | Matches ADR-0024 and focused Specs. | Manual Sandcastle retest remains open.                            |
+| ID   | Severity | Status | Owner role   | Location      | Finding              | Disposition / evidence              | Follow-up                              |
+| ---- | -------- | ------ | ------------ | ------------- | -------------------- | ----------------------------------- | -------------------------------------- |
+| None | note     | closed | architecture | Review target | No blocking finding. | Matches ADR-0024 and focused Specs. | Manual Sandcastle retest remains open. |
 
 ## Validation reviewed
 

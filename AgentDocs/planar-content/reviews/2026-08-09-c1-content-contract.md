@@ -36,9 +36,9 @@
 
 ## Findings
 
-| ID  | Severity | Status | Owner role | Location | Finding                 | Disposition / evidence | Follow-up |
-| --- | -------- | ------ | ---------- | -------- | ----------------------- | ---------------------- | --------- |
-| N/A | N/A      | N/A    | N/A        | N/A      | No findings             | Approved               | N/A       |
+| ID  | Severity | Status | Owner role | Location | Finding     | Disposition / evidence | Follow-up |
+| --- | -------- | ------ | ---------- | -------- | ----------- | ---------------------- | --------- |
+| N/A | N/A      | N/A    | N/A        | N/A      | No findings | Approved               | N/A       |
 
 Implementation matches ADR-0013 and the C1 phase plan.
 
