@@ -976,25 +976,24 @@ SceneGISPlanarSurface.prototype.render = function (
   }
   const loadTiles = this._quadtree.getLoadTiles();
   let preparedLoads = loadTiles;
-  let preparedDesired = desiredTiles;
+  let directTiles = this._quadtree._directTiles;
   if (observerViews.length) {
     const combinedLoads = new Set(loadTiles);
-    const combinedDesired = new Set(desiredTiles);
+    directTiles = new Set(directTiles);
     for (const view of observerViews) {
       for (const tile of view.quadtree.getLoadTiles()) {
         combinedLoads.add(tile);
       }
-      for (const tile of view.quadtree._idealTiles) {
-        combinedDesired.add(tile);
+      for (const tile of view.quadtree._directTiles) {
+        directTiles.add(tile);
       }
     }
     preparedLoads = [...combinedLoads];
-    preparedDesired = [...combinedDesired];
   }
   this._terrain?.prepare(
     frameState.context,
     preparedLoads,
-    preparedDesired,
+    directTiles,
     frameState.frameNumber,
   );
   for (const view of observerViews) {
@@ -1022,7 +1021,7 @@ SceneGISPlanarSurface.prototype.render = function (
   this._tilesLoaded =
     (!defined(this._terrain) ||
       (observerViews.length
-        ? this._terrain.areTilesLoaded(loadTiles, desiredTiles)
+        ? this._terrain.areTilesLoaded(loadTiles, this._quadtree._directTiles)
         : this._terrain.tilesLoaded)) &&
     (shownLayers.length === 0 || this._imagery.tilesLoaded);
   const terrainProvider = this._terrain?.provider;

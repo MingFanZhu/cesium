@@ -176,8 +176,9 @@ function SceneGISPlanarQuadtree(tilingScheme) {
   this._idealTiles = [];
   this._loadTiles = [];
   this._renderTiles = [];
-  this._refinedKeys = new Set();
-  this._visibleKeys = new Set();
+  this._traversal = [];
+  this._firstChild = [];
+  this._directTiles = new Set();
   this._protectedKeys = new Set();
   this._frameNumber = -1;
   this._minimumHeight = 0.0;
@@ -198,8 +199,9 @@ SceneGISPlanarQuadtree.prototype.beginFrame = function (frameNumber) {
   this._idealTiles.length = 0;
   this._loadTiles.length = 0;
   this._renderTiles.length = 0;
-  this._refinedKeys.clear();
-  this._visibleKeys.clear();
+  this._traversal.length = 0;
+  this._firstChild.length = 0;
+  this._directTiles.clear();
   this._protectedKeys.clear();
   this._debug.visited = 0;
   this._debug.culled = 0;
@@ -230,6 +232,13 @@ SceneGISPlanarQuadtree.prototype.getTile = function (x, y, level) {
   return this._tiles.get(`${level}/${x}/${y}`);
 };
 
+const culled = -1;
+const leaf = 0;
+
+function compareLoadTiles(left, right) {
+  return left.level - right.level || left.key.localeCompare(right.key);
+}
+
 SceneGISPlanarQuadtree.prototype.selectTiles = function (
   frameState,
   maximumLevel,
@@ -242,20 +251,21 @@ SceneGISPlanarQuadtree.prototype.selectTiles = function (
       frameState,
       maximumTiltedTileDistance,
     );
-  const stack = [{ x: 0, y: 0, level: 0 }];
-  while (stack.length > 0) {
-    const address = stack.pop();
-    const tile = this.getOrCreateTile(address.x, address.y, address.level);
+  // Each view owns its traversal. Siblings occupy four consecutive slots;
+  // only the tile objects themselves are shared with other cameras.
+  const tiles = this._traversal;
+  const children = this._firstChild;
+  const visit = (index) => {
+    const tile = tiles[index];
     ++this._debug.visited;
-
     if (
       frameState.cullingVolume.computeVisibility(tile.boundingVolume) ===
       Intersect.OUTSIDE
     ) {
       ++this._debug.culled;
-      continue;
+      children[index] = culled;
+      return false;
     }
-    this._visibleKeys.add(tile.key);
 
     const sse = computeScreenSpaceError(
       this,
@@ -265,26 +275,46 @@ SceneGISPlanarQuadtree.prototype.selectTiles = function (
       maximumDistance,
     );
     if (tile.level < maximumLevel && sse > maximumScreenSpaceError) {
-      this._refinedKeys.add(tile.key);
       const x = tile.x * 2;
       const y = tile.y * 2;
       const level = tile.level + 1;
-      stack.push(
-        { x: x + 1, y: y + 1, level },
-        { x, y: y + 1, level },
-        { x: x + 1, y, level },
-        { x, y, level },
+      const first = tiles.length;
+      children[index] = first;
+      tiles.push(
+        this.getOrCreateTile(x, y, level),
+        this.getOrCreateTile(x + 1, y, level),
+        this.getOrCreateTile(x, y + 1, level),
+        this.getOrCreateTile(x + 1, y + 1, level),
       );
-      continue;
+      let hasLeaf = false;
+      for (let i = first; i < first + 4; ++i) {
+        if (visit(i)) {
+          hasLeaf = true;
+        }
+      }
+      if (!hasLeaf) {
+        return false;
+      }
+    } else {
+      children[index] = leaf;
+      this._idealTiles.push(tile);
     }
+    // Only desired leaves and their ancestors issue direct requests.
+    this._directTiles.add(tile);
+    return true;
+  };
 
-    tile.lastUsedFrame = this._frameNumber;
-    this._idealTiles.push(tile);
-    this._protectedKeys.add(tile.key);
+  tiles.push(this.getOrCreateTile(0, 0, 0));
+  const hasCover = visit(0);
+  // Keep all four siblings available for continuous replacement, even
+  // outside the frustum. A culled root has no parent to replace.
+  for (let i = hasCover ? 0 : 1; i < tiles.length; ++i) {
+    const tile = tiles[i];
+    this._loadTiles.push(tile);
+    this._protectTile(tile);
   }
-
+  this._loadTiles.sort(compareLoadTiles);
   this._debug.selected = this._idealTiles.length;
-  this._buildLoadTiles();
   return this._idealTiles;
 };
 
@@ -293,74 +323,40 @@ SceneGISPlanarQuadtree.prototype._protectTile = function (tile) {
   this._protectedKeys.add(tile.key);
 };
 
-SceneGISPlanarQuadtree.prototype._buildLoadTiles = function () {
-  const seen = new Set();
-  const add = (tile) => {
-    if (!seen.has(tile.key)) {
-      seen.add(tile.key);
-      this._loadTiles.push(tile);
-    }
-    this._protectTile(tile);
-  };
-  for (const desired of this._idealTiles) {
-    let x = desired.x;
-    let y = desired.y;
-    for (let level = desired.level; level >= 0; --level) {
-      add(this.getOrCreateTile(x, y, level));
-      x = Math.floor(x / 2);
-      y = Math.floor(y / 2);
-    }
-  }
-  for (const key of this._refinedKeys) {
-    const parent = this._tiles.get(key);
-    const level = parent.level + 1;
-    const x = parent.x * 2;
-    const y = parent.y * 2;
-    add(this.getOrCreateTile(x, y, level));
-    add(this.getOrCreateTile(x + 1, y, level));
-    add(this.getOrCreateTile(x, y + 1, level));
-    add(this.getOrCreateTile(x + 1, y + 1, level));
-  }
-  this._loadTiles.sort(
-    (left, right) =>
-      left.level - right.level || left.key.localeCompare(right.key),
-  );
-};
-
 SceneGISPlanarQuadtree.prototype.getLoadTiles = function () {
   return this._loadTiles;
 };
 
 SceneGISPlanarQuadtree.prototype.resolveRenderTiles = function (isRenderable) {
   const result = this._renderTiles;
+  const tiles = this._traversal;
   result.length = 0;
-  const visit = (tile) => {
-    if (!this._visibleKeys.has(tile.key)) {
+  const visit = (index) => {
+    const first = this._firstChild[index];
+    if (first === culled) {
       return;
     }
-    if (this._refinedKeys.has(tile.key)) {
-      const level = tile.level + 1;
-      const x = tile.x * 2;
-      const y = tile.y * 2;
-      const children = [
-        this.getOrCreateTile(x, y, level),
-        this.getOrCreateTile(x + 1, y, level),
-        this.getOrCreateTile(x, y + 1, level),
-        this.getOrCreateTile(x + 1, y + 1, level),
-      ];
-      if (children.every(isRenderable)) {
-        for (const child of children) {
-          visit(child);
-        }
-        return;
+    if (
+      first !== leaf &&
+      isRenderable(tiles[first]) &&
+      isRenderable(tiles[first + 1]) &&
+      isRenderable(tiles[first + 2]) &&
+      isRenderable(tiles[first + 3])
+    ) {
+      for (let i = first; i < first + 4; ++i) {
+        visit(i);
       }
+      return;
     }
+    const tile = tiles[index];
     if (isRenderable(tile)) {
       this._protectTile(tile);
       result.push(tile);
     }
   };
-  visit(this.getOrCreateTile(0, 0, 0));
+  if (tiles.length > 0) {
+    visit(0);
+  }
   return result;
 };
 
@@ -417,8 +413,9 @@ SceneGISPlanarQuadtree.prototype.destroy = function () {
   this._idealTiles.length = 0;
   this._loadTiles.length = 0;
   this._renderTiles.length = 0;
-  this._refinedKeys.clear();
-  this._visibleKeys.clear();
+  this._traversal.length = 0;
+  this._firstChild.length = 0;
+  this._directTiles.clear();
   this._protectedKeys.clear();
 };
 

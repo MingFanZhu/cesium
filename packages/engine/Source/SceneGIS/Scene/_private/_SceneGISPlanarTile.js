@@ -47,6 +47,8 @@ function SceneGISPlanarTile(tilingScheme, x, y, level) {
   this.command = undefined;
   this.minimumHeight = 0.0;
   this.maximumHeight = 0.0;
+  this._commandMinimumHeight = 0.0;
+  this._commandMaximumHeight = 0.0;
   this.terrainEntry = undefined;
   this._terrainRelease = undefined;
   this.imageryBindings = undefined;
@@ -62,6 +64,12 @@ SceneGISPlanarTile.prototype.updateHeightRange = function (
   minimumHeight,
   maximumHeight,
 ) {
+  if (
+    minimumHeight === this.minimumHeight &&
+    maximumHeight === this.maximumHeight
+  ) {
+    return;
+  }
   this.minimumHeight = minimumHeight;
   this.maximumHeight = maximumHeight;
   const centerHeight = minimumHeight * 0.5 + maximumHeight * 0.5;
@@ -74,6 +82,14 @@ SceneGISPlanarTile.prototype.updateCommandHeightRange = function (
   minimumHeight,
   maximumHeight,
 ) {
+  if (
+    minimumHeight === this._commandMinimumHeight &&
+    maximumHeight === this._commandMaximumHeight
+  ) {
+    return;
+  }
+  this._commandMinimumHeight = minimumHeight;
+  this._commandMaximumHeight = maximumHeight;
   const centerHeight = minimumHeight * 0.5 + maximumHeight * 0.5;
   const halfHeight = (maximumHeight - minimumHeight) * 0.5;
   this._commandBoundingBox.center.x = this.boundingVolume.center.x;

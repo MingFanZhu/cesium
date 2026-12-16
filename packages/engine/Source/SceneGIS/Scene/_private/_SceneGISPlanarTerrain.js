@@ -285,6 +285,8 @@ function SceneGISPlanarTerrain(forEachTile, getTile, workerScheduler) {
   this._generation = 0;
   this._contentRevision = 0;
   this._indexBuffers = new Map();
+  this._meshTasks = [[], [], [], []];
+  this._meshPromotions = [[], [], [], []];
   this._error = undefined;
   this._tilesLoaded = true;
   this._destroyed = false;
@@ -1282,19 +1284,69 @@ SceneGISPlanarTerrain.prototype._updateBounds = function (tile, entry) {
   }
 };
 
+// Preserve coarse-first ordering within each priority, including when
+// several views share the same terrain budget.
+const WorkPriority = Object.freeze({
+  BLOCKING: 0,
+  DIRECT: 1,
+  REFRESH: 2,
+  BRIDGE: 3,
+});
+
+function compareWork(left, right) {
+  return left.level - right.level || left.key.localeCompare(right.key);
+}
+
+function queueMesh(runtime, tile, priority, state) {
+  if (state === MeshState.NONE) {
+    runtime._meshTasks[priority].push(tile);
+  } else if (state === MeshState.RECEIVED) {
+    runtime._meshPromotions[priority].push(tile);
+  }
+}
+
+function processQueues(runtime, queues, context) {
+  let remaining = 2;
+  for (let i = 0; i < queues.length; ++i) {
+    const queue = queues[i];
+    if (remaining > 0 && queue.length > 0) {
+      queue.sort(compareWork);
+      const direct = i === WorkPriority.DIRECT;
+      const start = direct
+        ? runtime._startDirectMeshTask
+        : runtime._startFallbackMeshTask;
+      const promote = direct
+        ? runtime._promoteDirect
+        : runtime._promoteFallback;
+      for (const tile of queue) {
+        const consumed = defined(context)
+          ? promote.call(runtime, context, tile, tile.terrainEntry)
+          : start.call(runtime, tile, tile.terrainEntry);
+        if (consumed && --remaining === 0) {
+          break;
+        }
+      }
+    }
+    queue.length = 0;
+  }
+}
+
+function isTileLoaded(entry, direct) {
+  return (
+    (defined(entry.activeContent) ||
+      entry.fallbackState !== FallbackState.QUEUED) &&
+    (!direct ||
+      entry.state === State.READY ||
+      (isTerminal(entry) && entry.fallbackState !== FallbackState.QUEUED))
+  );
+}
+
 SceneGISPlanarTerrain.prototype.prepare = function (
   context,
   loadTiles,
-  desiredTilesOrFrameNumber,
+  directTiles,
   frameNumber,
 ) {
-  let desiredTiles;
-  if (typeof desiredTilesOrFrameNumber === "number") {
-    frameNumber = desiredTilesOrFrameNumber;
-    desiredTiles = loadTiles;
-  } else {
-    desiredTiles = desiredTilesOrFrameNumber;
-  }
   this._tilesLoaded = true;
   if (!this._provider) {
     return;
@@ -1306,19 +1358,9 @@ SceneGISPlanarTerrain.prototype.prepare = function (
     }
     return;
   }
-  const directKeys = new Set();
-  for (const desiredTile of desiredTiles) {
-    let x = desiredTile.x;
-    let y = desiredTile.y;
-    for (let level = desiredTile.level; level >= 0; --level) {
-      directKeys.add(`${level}/${x}/${y}`);
-      x = Math.floor(x / 2);
-      y = Math.floor(y / 2);
-    }
-  }
   for (const tile of loadTiles) {
     const entry = tile.terrainEntry ?? createEntry(this, tile);
-    if (directKeys.has(tile.key)) {
+    if (directTiles.has(tile)) {
       this._advanceDirect(entry, frameNumber);
     }
     if (
@@ -1339,116 +1381,35 @@ SceneGISPlanarTerrain.prototype.prepare = function (
     this._consumeMeshFailure(entry);
   }
   for (const tile of loadTiles) {
-    this._queueFallback(tile, tile.terrainEntry);
+    const entry = tile.terrainEntry;
+    this._queueFallback(tile, entry);
+    if (!defined(context)) {
+      continue;
+    }
+    const direct = directTiles.has(tile);
+    if (entry.fallbackState === FallbackState.QUEUED) {
+      const priority = !defined(entry.activeContent)
+        ? WorkPriority.BLOCKING
+        : direct
+          ? WorkPriority.REFRESH
+          : WorkPriority.BRIDGE;
+      queueMesh(this, tile, priority, entry.fallbackMeshState);
+    }
+    if (direct && entry.state === State.RECEIVED) {
+      queueMesh(this, tile, WorkPriority.DIRECT, entry.directMeshState);
+    }
   }
-
   if (defined(context)) {
-    const blockingFallbackTaskQueue = [];
-    const refreshFallbackTaskQueue = [];
-    const bridgeRefreshFallbackTaskQueue = [];
-    const directTaskQueue = [];
-    for (const tile of loadTiles) {
-      const entry = tile.terrainEntry;
-      if (
-        entry.fallbackState === FallbackState.QUEUED &&
-        entry.fallbackMeshState === MeshState.NONE
-      ) {
-        const currentView = directKeys.has(tile.key);
-        const queue = defined(entry.activeContent)
-          ? currentView
-            ? refreshFallbackTaskQueue
-            : bridgeRefreshFallbackTaskQueue
-          : blockingFallbackTaskQueue;
-        queue.push(tile);
-      }
-      if (
-        directKeys.has(tile.key) &&
-        entry.state === State.RECEIVED &&
-        entry.directMeshState === MeshState.NONE
-      ) {
-        directTaskQueue.push(tile);
-      }
-    }
-    const compare = (left, right) =>
-      left.level - right.level || left.key.localeCompare(right.key);
-    blockingFallbackTaskQueue.sort(compare);
-    directTaskQueue.sort(compare);
-    refreshFallbackTaskQueue.sort(compare);
-    bridgeRefreshFallbackTaskQueue.sort(compare);
-    let taskStarts = 0;
-    const startTasks = (queue, callback) => {
-      for (const tile of queue) {
-        if (taskStarts === 2) {
-          break;
-        }
-        if (callback.call(this, tile, tile.terrainEntry)) {
-          ++taskStarts;
-        }
-      }
-    };
-    startTasks(blockingFallbackTaskQueue, this._startFallbackMeshTask);
-    startTasks(directTaskQueue, this._startDirectMeshTask);
-    startTasks(refreshFallbackTaskQueue, this._startFallbackMeshTask);
-    startTasks(bridgeRefreshFallbackTaskQueue, this._startFallbackMeshTask);
-
-    const blockingFallbackQueue = [];
-    const refreshFallbackQueue = [];
-    const bridgeRefreshFallbackQueue = [];
-    const directQueue = [];
-    for (const tile of loadTiles) {
-      const entry = tile.terrainEntry;
-      if (entry.fallbackState === FallbackState.QUEUED) {
-        const currentView = directKeys.has(tile.key);
-        const queue = defined(entry.activeContent)
-          ? currentView
-            ? refreshFallbackQueue
-            : bridgeRefreshFallbackQueue
-          : blockingFallbackQueue;
-        queue.push(tile);
-      }
-      if (
-        directKeys.has(tile.key) &&
-        entry.state === State.RECEIVED &&
-        entry.directMeshState === MeshState.RECEIVED
-      ) {
-        directQueue.push(tile);
-      }
-    }
-    blockingFallbackQueue.sort(compare);
-    directQueue.sort(compare);
-    refreshFallbackQueue.sort(compare);
-    bridgeRefreshFallbackQueue.sort(compare);
-    let promotions = 0;
-    const promote = (queue, callback) => {
-      for (const tile of queue) {
-        if (promotions === 2) {
-          break;
-        }
-        if (callback.call(this, context, tile, tile.terrainEntry)) {
-          ++promotions;
-        }
-      }
-    };
-    promote(blockingFallbackQueue, this._promoteFallback);
-    promote(directQueue, this._promoteDirect);
-    promote(refreshFallbackQueue, this._promoteFallback);
-    promote(bridgeRefreshFallbackQueue, this._promoteFallback);
+    processQueues(this, this._meshTasks);
+    processQueues(this, this._meshPromotions, context);
   }
 
-  for (const tile of loadTiles) {
-    this._queueFallback(tile, tile.terrainEntry);
-    this._updateBounds(tile, tile.terrainEntry);
-  }
+  // A promoted parent can supply a new fallback in this same frame.
   for (const tile of loadTiles) {
     const entry = tile.terrainEntry;
-    this._tilesLoaded &&=
-      defined(entry.activeContent) ||
-      entry.fallbackState !== FallbackState.QUEUED;
-    if (directKeys.has(tile.key)) {
-      this._tilesLoaded &&=
-        entry.state === State.READY ||
-        (isTerminal(entry) && entry.fallbackState !== FallbackState.QUEUED);
-    }
+    this._queueFallback(tile, entry);
+    this._updateBounds(tile, entry);
+    this._tilesLoaded &&= isTileLoaded(entry, directTiles.has(tile));
   }
 };
 
@@ -1457,33 +1418,14 @@ SceneGISPlanarTerrain.prototype.isRenderable = function (tile) {
 };
 
 /** Reports main-view loading independently of observer work sharing the budget. @private */
-SceneGISPlanarTerrain.prototype.areTilesLoaded = function (
-  tiles,
-  desiredTiles,
-) {
-  if (!this._provider || defined(this._zeroTerrainEntry)) {
-    return true;
-  }
-  const directKeys = new Set();
-  for (const desired of desiredTiles) {
-    let x = desired.x;
-    let y = desired.y;
-    for (let level = desired.level; level >= 0; level--) {
-      directKeys.add(`${level}/${x}/${y}`);
-      x = Math.floor(x / 2);
-      y = Math.floor(y / 2);
-    }
-  }
-  return tiles.every((tile) => {
-    const entry = tile.terrainEntry;
-    return (
-      (defined(entry.activeContent) ||
-        entry.fallbackState !== FallbackState.QUEUED) &&
-      (!directKeys.has(tile.key) ||
-        entry.state === State.READY ||
-        (isTerminal(entry) && entry.fallbackState !== FallbackState.QUEUED))
-    );
-  });
+SceneGISPlanarTerrain.prototype.areTilesLoaded = function (tiles, directTiles) {
+  return (
+    !this._provider ||
+    defined(this._zeroTerrainEntry) ||
+    tiles.every((tile) =>
+      isTileLoaded(tile.terrainEntry, directTiles.has(tile)),
+    )
+  );
 };
 
 /** Analysis excludes unknown flat placeholders and unfinished source data. @private */

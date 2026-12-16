@@ -115,7 +115,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     expect(request.type).toBe(RequestType.TERRAIN);
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.LOADING);
     await Promise.resolve();
@@ -135,7 +135,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
 
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.UNAVAILABLE);
     expect(fixture.tile.terrainEntry.knownUnavailable).toBe(true);
@@ -156,10 +156,10 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, [fixture.tile], [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     await Promise.resolve();
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.RECEIVED);
-    runtime.prepare({}, [fixture.tile], [fixture.tile], 2);
+    runtime.prepare({}, [fixture.tile], new Set([fixture.tile]), 2);
     expect(fixture.tile.terrainEntry.directMeshError).toBeUndefined();
     expect(
       terrainWorkerScheduler.scheduleCreateQuantizedMeshMesh,
@@ -192,7 +192,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, tiles, [grandchild], 1);
+    runtime.prepare(undefined, tiles, new Set(tiles), 1);
 
     for (const tile of [child, grandchild]) {
       expect(tile.terrainEntry.state).toBe(runtime.State.UNAVAILABLE);
@@ -217,7 +217,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, tiles, [tiles[2]], 1);
+    runtime.prepare(undefined, tiles, new Set(tiles), 1);
 
     for (const tile of tiles) {
       expect(tile.terrainEntry.activeSource).toBe(runtime.Source.FLAT);
@@ -317,11 +317,11 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, [fixture.tile], 1);
-    runtime.prepare(undefined, [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     expect(calls).toBe(1);
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.UNLOADED);
-    runtime.prepare(undefined, [fixture.tile], 2);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 2);
     expect(calls).toBe(2);
     runtime.destroy();
   });
@@ -339,9 +339,9 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     await Promise.resolve();
-    runtime.prepare(undefined, [fixture.tile], 2);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 2);
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.FAILED);
     expect(listener).toHaveBeenCalledOnceWith(jasmine.any(Object));
     runtime.destroy();
@@ -383,12 +383,12 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     expect(calls).toBe(1);
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.UNLOADED);
-    runtime.prepare(undefined, [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     expect(calls).toBe(1);
-    runtime.prepare(undefined, [fixture.tile], 2);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 2);
     expect(calls).toBe(2);
     runtime.setProvider(undefined, undefined);
     resolveLate(fixture.data);
@@ -420,7 +420,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, [fixture.tile], [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     expect(fixture.tile.terrainEntry.state).toBe(
       runtime.State.AVAILABILITY_LOADING,
     );
@@ -428,7 +428,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
     expect(requestCalls).toBe(0);
     resolveAvailability();
     await Promise.resolve();
-    runtime.prepare(undefined, [fixture.tile], [fixture.tile], 2);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 2);
     expect(availabilityCalls).toBe(1);
     expect(requestCalls).toBe(1);
     runtime.destroy();
@@ -462,9 +462,14 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       fixture.provider,
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
-    runtime.prepare(undefined, [fixture.tile], [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     await Promise.resolve();
-    runtime.prepare(undefined, [fixture.tile, child], [child], 2);
+    runtime.prepare(
+      undefined,
+      [fixture.tile, child],
+      new Set([fixture.tile, child]),
+      2,
+    );
 
     expect(requestCalls).toBe(1);
     expect(child.terrainEntry.state).toBe(runtime.State.UNAVAILABLE);
@@ -490,7 +495,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, [child], [child], 1);
+    runtime.prepare(undefined, [child], new Set([child]), 1);
     expect(child.terrainEntry.state).toBe(runtime.State.UNAVAILABLE);
     expect(request).not.toHaveBeenCalled();
     runtime.destroy();
@@ -514,7 +519,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       revision: 7,
     };
 
-    runtime.prepare({}, [child], [child], 1);
+    runtime.prepare({}, [child], new Set([child]), 1);
     expect(
       terrainWorkerScheduler.scheduleUpsampleQuantizedMesh,
     ).toHaveBeenCalledTimes(1);
@@ -526,7 +531,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       runtime.UpsampleState.RECEIVED,
     );
 
-    runtime.prepare({}, [child], [child], 2);
+    runtime.prepare({}, [child], new Set([child]), 2);
     expect(
       terrainWorkerScheduler.scheduleCreateQuantizedMeshMesh,
     ).toHaveBeenCalledTimes(1);
@@ -567,7 +572,12 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, allTiles, [children[0]], 1);
+    runtime.prepare(
+      undefined,
+      allTiles,
+      new Set([fixture.tile, children[0]]),
+      1,
+    );
 
     expect(requests).toEqual(["0/0/0", "1/0/0"]);
     for (const bridge of children.slice(1)) {
@@ -600,13 +610,13 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, tiles, tiles, 1);
+    runtime.prepare(undefined, tiles, new Set(tiles), 1);
     await Promise.resolve();
     expect(
       tiles.every((tile) => tile.terrainEntry.state === runtime.State.RECEIVED),
     ).toBeTrue();
 
-    runtime.prepare({}, tiles, tiles, 2);
+    runtime.prepare({}, tiles, new Set(tiles), 2);
     expect(deferred.length).toBe(2);
     expect(runtime._debug.startedMeshTasks).toBe(2);
     expect(runtime._debug.promotions).toBe(0);
@@ -670,17 +680,17 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
       validateTerrainProvider(fixture.provider, fixture.tilingScheme, 2),
     );
 
-    runtime.prepare(undefined, [fixture.tile], [fixture.tile], 1);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 1);
     await Promise.resolve();
-    runtime.prepare({}, [fixture.tile], [fixture.tile], 2);
+    runtime.prepare({}, [fixture.tile], new Set([fixture.tile]), 2);
     await Promise.resolve();
-    runtime.prepare({}, [fixture.tile], [fixture.tile], 3);
+    runtime.prepare({}, [fixture.tile], new Set([fixture.tile]), 3);
     expect(fixture.tile.terrainEntry.state).toBe(runtime.State.UNLOADED);
     expect(fixture.tile.terrainEntry.activeSource).toBe(runtime.Source.FLAT);
     expect(fixture.tile.terrainEntry.activeContent.mesh).toBeUndefined();
     expect(requests).toBe(1);
 
-    runtime.prepare(undefined, [fixture.tile], [fixture.tile], 4);
+    runtime.prepare(undefined, [fixture.tile], new Set([fixture.tile]), 4);
     expect(requests).toBe(2);
     runtime.destroy();
   });

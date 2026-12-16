@@ -5,12 +5,13 @@
 ## Metadata
 
 - Extension slug: `planar-terrain-advanced`
-- Status: `completed`
+- Status: `active`
 - Planning model: `extension`
 - Active extension plan:
   [总体计划：SceneGIS 平面高级地形](plans/2026-08-10-planar-terrain-advanced-extension.md)
 - Current phase: None
 - Active phase plan: None
+- S1 [瓦片选择和地形调度](plans/2026-12-16-planar-tile-selection.md)完成，[评审](reviews/2026-12-16-planar-tile-selection.md)通过。
 - Latest completed phase:
   [A7 平面高级地形统一资格与交付](plans/2026-08-11-phase-a7-unified-qualification-and-delivery.md)
 - Active standalone plan: None；[Roll 导航维护](plans/2026-10-22-camera-roll-navigation.md) 技术完成
@@ -21,7 +22,7 @@
 - Latest completed standalone plan: [地形剖切与多边形裁剪](plans/2026-09-18-terrain-clipping.md)（技术与视觉验收通过）
 - Architecture contact: Architecture Agent
 - Execution contact: Execution Agent
-- Last updated: `2026-10-22`
+- Last updated: `2026-12-16`
 
 允许的扩展状态为 `proposed`、`active`、`paused`、`completed` 或 `retired`。
 
@@ -68,6 +69,8 @@
   复用合法 SGP
 
 ## Current handoff
+
+2026-12-16 S1 完成，主视图及观察者分别持有选择结果，地形共享任务预算。下一步由架构角色按总体计划开展 S2。
 
 2026-10-22：负责人确认保留平面 Camera 的程序 roll，pan/wheel 不清零，中键围绕有效
 锚点逐步扶正。[Roll 导航维护](plans/2026-10-22-camera-roll-navigation.md) 技术完成，

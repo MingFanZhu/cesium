@@ -11,6 +11,7 @@ import {
   SceneGISPlanarExtent,
   SceneGISPlanarTilingScheme,
 } from "../../../../index.js";
+import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
 import SceneGISPlanarQuadtree from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarQuadtree.js";
 
 describe("SceneGIS/Scene/SceneGISPlanarQuadtree", function () {
@@ -172,6 +173,59 @@ describe("SceneGIS/Scene/SceneGISPlanarQuadtree", function () {
       "1/1/1",
     ]);
     expect(selected.some((tile) => tile.key === "0/0/0")).toBe(false);
+  });
+
+  it("selects direct ancestors once and keeps culled siblings out of other views", function () {
+    const main = createQuadtree();
+    const observer = main.createObserverView();
+    const lookup = spyOn(main, "getOrCreateTile").and.callThrough();
+    const select = (tree, side) => {
+      tree.beginFrame(1);
+      const frame = createFrameState({
+        position: new Cartesian3(0, 0, 0),
+        computeVisibility: (bounds) =>
+          bounds.center.x * side < 0 ? Intersect.OUTSIDE : Intersect.INSIDE,
+      });
+      return tree.selectTiles(frame, 2, 0.01);
+    };
+    const west = select(main, -1);
+    const east = select(observer, 1);
+    expect(west.length).toBe(8);
+    expect(east.length).toBe(8);
+    expect(main.getLoadTiles().length).toBe(13);
+    expect(main._directTiles.size).toBe(11);
+    const eastParent = main.getTile(1, 0, 1);
+    expect(main.getLoadTiles()).toContain(eastParent);
+    expect(main._directTiles.has(eastParent)).toBeFalse();
+    expect(observer._directTiles.has(eastParent)).toBeTrue();
+    expect(main.resolveRenderTiles((tile) => tile !== eastParent)).toEqual([
+      main.getTile(0, 0, 0),
+    ]);
+    expect(observer.resolveRenderTiles(() => true)).toEqual(east);
+    expect(main.resolveRenderTiles(() => true)).toEqual(west);
+    expect(lookup.calls.count()).toBe(main._debug.visited);
+    main.beginFrame(2);
+    expect(main._directTiles.size).toBe(0);
+    expect(main.getLoadTiles().length).toBe(0);
+    main.destroy();
+  });
+
+  it("updates command bounds only for a changed skirt or surface height", function () {
+    const tree = createQuadtree();
+    const tile = tree.getOrCreateTile(0, 0, 0);
+    const compute = spyOn(
+      BoundingSphere,
+      "fromOrientedBoundingBox",
+    ).and.callThrough();
+    tile.updateHeightRange(10, 20);
+    tile.updateCommandHeightRange(-5, 20);
+    tile.updateCommandHeightRange(-5, 20);
+    expect(compute).toHaveBeenCalledTimes(1);
+    tile.updateCommandHeightRange(-10, 20);
+    expect(compute).toHaveBeenCalledTimes(2);
+    expect(tile.commandBoundingVolume.center.z).toBe(5);
+    expect(tile.boundingVolume.center.z).toBe(15);
+    tree.destroy();
   });
 
   it("keeps the parent until all four direct children are renderable", function () {
