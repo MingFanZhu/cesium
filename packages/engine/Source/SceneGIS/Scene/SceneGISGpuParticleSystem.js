@@ -1,32 +1,12 @@
-import BoundingRectangle from "../../Core/BoundingRectangle.js";
 import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian4 from "../../Core/Cartesian4.js";
 import destroyObject from "../../Core/destroyObject.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import JulianDate from "../../Core/JulianDate.js";
 import Matrix3 from "../../Core/Matrix3.js";
 import Matrix4 from "../../Core/Matrix4.js";
-import PixelFormat from "../../Core/PixelFormat.js";
 import RuntimeError from "../../Core/RuntimeError.js";
-import BlendingState from "../../Scene/BlendingState.js";
 import SceneMode from "../../Scene/SceneMode.js";
-import Buffer from "../../Renderer/Buffer.js";
-import BufferUsage from "../../Renderer/BufferUsage.js";
-import ContextLimits from "../../Renderer/ContextLimits.js";
-import DrawCommand from "../../Renderer/DrawCommand.js";
-import Framebuffer from "../../Renderer/Framebuffer.js";
-import Pass from "../../Renderer/Pass.js";
-import PixelDatatype from "../../Renderer/PixelDatatype.js";
-import RenderState from "../../Renderer/RenderState.js";
-import Sampler from "../../Renderer/Sampler.js";
-import ShaderProgram from "../../Renderer/ShaderProgram.js";
-import ShaderSource from "../../Renderer/ShaderSource.js";
-import Texture from "../../Renderer/Texture.js";
-import VertexArray from "../../Renderer/VertexArray.js";
-import particleState from "../../Shaders/SceneGIS/Particles/SceneGISParticleState.js";
-import particleUpdate from "../../Shaders/SceneGIS/Particles/SceneGISParticleUpdate.js";
-import particleVertex from "../../Shaders/SceneGIS/Particles/SceneGISParticleVS.js";
-import particleFragment from "../../Shaders/SceneGIS/Particles/SceneGISParticleFS.js";
+import ParticleResources from "./_private/_SceneGISParticleResources.js";
 
 const rotation = new Matrix3();
 const transpose = new Matrix3();
@@ -89,161 +69,6 @@ function validate(system) {
     !Number.isFinite(m[14])
   ) {
     throw new DeveloperError("modelMatrix must be a finite rigid transform.");
-  }
-}
-
-function createTarget(context, width, height) {
-  const textures = [];
-  try {
-    for (let i = 0; i < 4; ++i) {
-      textures.push(
-        new Texture({
-          context,
-          width,
-          height,
-          pixelFormat: PixelFormat.RGBA,
-          pixelDatatype: PixelDatatype.FLOAT,
-          sampler: Sampler.NEAREST,
-        }),
-      );
-    }
-    return new Framebuffer({ context, colorTextures: textures });
-  } catch (error) {
-    for (const texture of textures) {
-      texture.destroy();
-    }
-    throw error;
-  }
-}
-
-function release(state) {
-  if (!state) {
-    return;
-  }
-  state.updateCommand?.shaderProgram.destroy();
-  state.drawCommand?.shaderProgram.destroy();
-  state.vertexArray?.destroy();
-  state.image?.destroy();
-  state.pickId?.destroy();
-  for (const buffer of state.buffers) {
-    buffer.destroy();
-  }
-}
-
-function createResources(system, context) {
-  if (
-    !context.webgl2 ||
-    !context.colorBufferFloat ||
-    ContextLimits.maximumColorAttachments < 4 ||
-    ContextLimits.maximumDrawBuffers < 4
-  ) {
-    throw new RuntimeError(
-      "GPU particles require WebGL2 and four floating-point color attachments.",
-    );
-  }
-  const width = Math.ceil(Math.sqrt(system.maximumParticles));
-  const height = Math.ceil(system.maximumParticles / width);
-  if (Math.max(width, height) > ContextLimits.maximumTextureSize) {
-    throw new RuntimeError(
-      "Particle capacity exceeds this context's texture size limit.",
-    );
-  }
-  const state = {
-    context,
-    buffers: [],
-    index: 0,
-    deltaTime: 0,
-    reset: true,
-    spawn: new Cartesian4(),
-    serial: 0,
-    bytes: width * height * 128,
-  };
-  try {
-    state.buffers.push(createTarget(context, width, height));
-    state.buffers.push(createTarget(context, width, height));
-    const inputs = {
-      u_sgPosition: () => state.buffers[state.index].getColorTexture(0),
-      u_sgVelocity: () => state.buffers[state.index].getColorTexture(1),
-      u_sgColor: () => state.buffers[state.index].getColorTexture(2),
-      u_sgStyle: () => state.buffers[state.index].getColorTexture(3),
-    };
-    state.updateCommand = context.createViewportQuadCommand(
-      new ShaderSource({
-        sources: [particleState, system.simulationShader, particleUpdate],
-      }),
-      {
-        owner: system,
-        uniformMap: {
-          ...system.uniformMap,
-          ...inputs,
-          u_sgCapacity: () => system.maximumParticles,
-          u_sgDeltaTime: () => state.deltaTime,
-          u_sgReset: () => state.reset,
-          u_sgSpawn: () => state.spawn,
-          u_sgSerial: () => state.serial,
-          u_sgSeed: () => system.seed,
-        },
-        renderState: RenderState.fromCache({
-          viewport: new BoundingRectangle(0, 0, width, height),
-        }),
-      },
-    );
-    // Compile during candidate construction so invalid user shaders release all resources.
-    void state.updateCommand.shaderProgram.allUniforms;
-    state.vertexArray = new VertexArray({
-      context,
-      attributes: [
-        {
-          index: 0,
-          componentsPerAttribute: 2,
-          vertexBuffer: Buffer.createVertexBuffer({
-            context,
-            usage: BufferUsage.STATIC_DRAW,
-            typedArray: new Float32Array([
-              -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5,
-            ]),
-          }),
-        },
-      ],
-    });
-    if (system._image) {
-      state.image = new Texture({ context, source: system._image });
-    }
-    state.pickId = context.createPickId({ primitive: system, id: system.id });
-    state.drawCommand = new DrawCommand({
-      owner: system,
-      vertexArray: state.vertexArray,
-      count: 6,
-      instanceCount: system.maximumParticles,
-      pass: Pass.TRANSLUCENT,
-      pickId: "u_sgPickColor",
-      boundingVolume: new BoundingSphere(),
-      shaderProgram: ShaderProgram.fromCache({
-        context,
-        vertexShaderSource: new ShaderSource({
-          sources: [particleState, system.renderShader, particleVertex],
-        }),
-        fragmentShaderSource: particleFragment,
-        attributeLocations: { a_corner: 0 },
-      }),
-      uniformMap: {
-        ...system.uniformMap,
-        ...inputs,
-        u_sgHasImage: () => !!state.image,
-        u_sgImage: () => state.image ?? context.defaultTexture,
-        u_sgPickColor: () => state.pickId.color,
-      },
-      renderState: RenderState.fromCache({
-        depthTest: { enabled: true },
-        depthMask: false,
-        blending: BlendingState.ALPHA_BLEND,
-      }),
-    });
-    void state.drawCommand.shaderProgram.allUniforms;
-    return state;
-  } catch (error) {
-    release(state);
-    throw error;
   }
 }
 
@@ -485,9 +310,55 @@ SceneGISGpuParticleSystem.prototype.reset = function () {
   this._reset = true;
 };
 
+function advance(system, state, time) {
+  let dt =
+    system._lastTime !== undefined
+      ? system._timeSource
+        ? time - system._lastTime
+        : JulianDate.secondsDifference(time, system._lastTime)
+      : 0;
+  if (dt < 0) {
+    system._reset = true;
+  }
+  if (system._reset || dt > 0) {
+    state.reset = system._reset;
+    if (system._reset) {
+      dt = 0;
+      system._nextSlot = system._serial = system._remainder = 0;
+    }
+    const births = state.reset
+      ? system.initialParticles
+      : system._remainder + dt * system.emissionRate;
+    const emitted = Math.floor(births);
+    const count = Math.min(emitted, system.maximumParticles);
+    system._remainder = births - emitted;
+    state.spawn.x =
+      (system._nextSlot + emitted - count) % system.maximumParticles;
+    state.spawn.y = count;
+    state.spawn.z =
+      count && !state.reset
+        ? (system._remainder + count - 1) / system.emissionRate
+        : 0;
+    state.spawn.w = count && !state.reset ? 1 / system.emissionRate : 0;
+    state.serial = (system._serial + emitted - count) % seedPeriod;
+    state.deltaTime = dt;
+    // User shaders may extend life. Only never-born slots can be excluded.
+    state.used = state.reset
+      ? count
+      : Math.min(system.maximumParticles, state.used + count);
+    if (state.reset || state.used > 0) {
+      ParticleResources.simulate(state);
+    }
+    system._nextSlot = (system._nextSlot + emitted) % system.maximumParticles;
+    system._serial = (system._serial + emitted) % seedPeriod;
+    system._reset = false;
+  }
+  rememberTime(system, time);
+}
+
 /** @private */
 SceneGISGpuParticleSystem.prototype.update = function (frameState) {
-  const normal = frameState.passes.render;
+  const normal = frameState.passes.render && !frameState.passes.pick;
   const time = normal ? currentTime(this, frameState) : undefined;
   if (!this.show || (normal && this.paused)) {
     if (normal) {
@@ -506,51 +377,14 @@ SceneGISGpuParticleSystem.prototype.update = function (frameState) {
     throw new DeveloperError("GPU particles belong to one rendering context.");
   }
   if (normal && !this.paused) {
-    state = this._state ??= createResources(this, frameState.context);
-    let dt =
-      this._lastTime !== undefined
-        ? this._timeSource
-          ? time - this._lastTime
-          : JulianDate.secondsDifference(time, this._lastTime)
-        : 0;
-    if (dt < 0) {
-      this._reset = true;
-    }
-    if (this._reset || dt > 0) {
-      state.reset = this._reset;
-      if (this._reset) {
-        dt = 0;
-        this._nextSlot = this._serial = this._remainder = 0;
-      }
-      const births = state.reset
-        ? this.initialParticles
-        : this._remainder + dt * this.emissionRate;
-      const emitted = Math.floor(births);
-      const count = Math.min(emitted, this.maximumParticles);
-      this._remainder = births - emitted;
-      state.spawn.x =
-        (this._nextSlot + emitted - count) % this.maximumParticles;
-      state.spawn.y = count;
-      state.spawn.z =
-        count && !state.reset
-          ? (this._remainder + count - 1) / this.emissionRate
-          : 0;
-      state.spawn.w = count && !state.reset ? 1 / this.emissionRate : 0;
-      state.serial = (this._serial + emitted - count) % seedPeriod;
-      state.deltaTime = dt;
-      state.updateCommand.framebuffer = state.buffers[1 - state.index];
-      state.updateCommand.execute(frameState.context);
-      state.index = 1 - state.index;
-      this._nextSlot = (this._nextSlot + emitted) % this.maximumParticles;
-      this._serial = (this._serial + emitted) % seedPeriod;
-      this._reset = false;
-    }
-    rememberTime(this, time);
+    state = this._state ??= ParticleResources.create(this, frameState.context);
+    advance(this, state, time);
   }
-  if (!state) {
+  if (!state || state.used === 0) {
     return;
   }
   const command = state.drawCommand;
+  command.instanceCount = state.used;
   command.modelMatrix = this.modelMatrix;
   BoundingSphere.transform(
     this.boundingSphere,
@@ -569,11 +403,11 @@ SceneGISGpuParticleSystem.prototype.isDestroyed = function () {
 };
 
 /**
- * 释放全部自有目标、程序、四边形、已上传图像和拾取 ID；借用的 uniform 资源与源图像仍归调用方所有。
+ * 释放自有目标、程序、已上传图像和拾取 ID。共享四边形归 Context 所有，借用的 uniform 资源与源图像仍归调用方所有。
  * @returns {undefined}
  */
 SceneGISGpuParticleSystem.prototype.destroy = function () {
-  release(this._state);
+  ParticleResources.release(this._state);
   return destroyObject(this);
 };
 

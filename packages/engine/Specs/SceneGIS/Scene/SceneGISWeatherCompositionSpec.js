@@ -189,6 +189,50 @@ describe("SceneGIS/Scene/SceneGISWeatherComposition", function () {
     expect(weather.surfaceWeather.enabled).toBeTrue();
   });
 
+  it("publishes draw counts and automatic surface changes together across clear and restart", function () {
+    createSceneAndEnvironment();
+    scene.camera.setView({ destination: new Cartesian3(0, 0, 100) });
+    create({
+      intensity: 0.05,
+      lens: { enabled: false },
+      surface: { snowCoverage: 0.6 },
+    });
+    function render(seconds) {
+      scene.renderForSpecs(
+        JulianDate.addSeconds(epoch, seconds, new JulianDate()),
+      );
+    }
+    render(0);
+    const layers = weather._layers;
+    const commands = layers.map((layer) => layer._state.drawCommand);
+    expect(
+      commands.every((c) => c.instanceCount > 0 && c.instanceCount < 8192),
+    ).toBeTrue();
+    expect(weather.surfaceWeather.wetness).toBeGreaterThan(0);
+    weather.type = "snow";
+    weather.intensity = 1;
+    render(1);
+    expect(commands.map((c) => c.instanceCount)).toEqual([8192, 8192]);
+    expect(weather.surfaceWeather.snowCoverage).toBe(0.6);
+    weather.intensity = 0;
+    render(2);
+    expect(weather.surfaceWeather.enabled).toBeFalse();
+    expect(
+      commands.some((c) => scene.frameState.commandList.includes(c)),
+    ).toBeFalse();
+    weather.intensity = 0.25;
+    render(3);
+    expect(weather._layers).toBe(layers);
+    expect(weather.surfaceWeather.snowCoverage).toBe(0.15);
+    expect(
+      commands.every(
+        (c) =>
+          scene.frameState.commandList.includes(c) && c.instanceCount < 8192,
+      ),
+    ).toBeTrue();
+    expect(scene.context._gl.getError()).toBe(0);
+  });
+
   it("rebases the last rendered particle state after update-only ticks", function () {
     createSceneAndEnvironment();
     scene.camera.setView({ destination: new Cartesian3(0, 0, 100) });

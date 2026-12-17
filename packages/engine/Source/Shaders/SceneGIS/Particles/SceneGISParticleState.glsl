@@ -24,8 +24,7 @@ float sceneGISParticleRandom(float seed, float stream) {
     return float(x & 16777215u) / 16777216.0;
 }
 
-SceneGISParticle sceneGISReadParticle(ivec2 texel) {
-    vec4 a = texelFetch(u_sgPosition, texel, 0);
+SceneGISParticle sceneGISReadParticle(ivec2 texel, vec4 a) {
     vec4 b = texelFetch(u_sgVelocity, texel, 0);
     vec4 d = texelFetch(u_sgStyle, texel, 0);
     SceneGISParticle p;

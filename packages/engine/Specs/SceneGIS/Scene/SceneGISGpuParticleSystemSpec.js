@@ -130,6 +130,55 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
     expect(read()[3]).toBe(-1);
     expect(read(0, 1)[3]).toBe(-1);
   });
+  it("sleeps before first birth and limits simulation, rendering and picks to issued slots", function () {
+    context = createContext();
+    create({ maximumParticles: 23, emissionRate: 2.5 });
+    tick(0);
+    const state = particles._state;
+    const execute = spyOn(state.updateCommand, "execute").and.callThrough();
+    expect(particles.ready).toBeTrue();
+    tick(0.2);
+    expect(execute).not.toHaveBeenCalled();
+    expect(frame.commandList.length).toBe(0);
+    tick(0.5);
+    expect(frame.commandList[0].instanceCount).toBe(1);
+    expect(state.updateCommand.renderState.viewport.height).toBe(1);
+    expect(read()[3]).toEqualEpsilon(0.1, 1e-6);
+    tick(10, false);
+    expect(frame.commandList[0].instanceCount).toBe(1);
+    expect(execute).toHaveBeenCalledTimes(1);
+    tick(4.5);
+    expect(state.updateCommand.renderState.viewport.height).toBe(4);
+    expect(frame.commandList[0].instanceCount).toBe(11);
+    tick(12);
+    expect(state.updateCommand.renderState.viewport.height).toBe(5);
+    expect(frame.commandList[0].instanceCount).toBe(23);
+    particles.reset();
+    tick(12);
+    expect(frame.commandList.length).toBe(0);
+    tick(12.5);
+    expect(frame.commandList[0].instanceCount).toBe(1);
+    expect(read(0, 1)[3]).toBe(-1);
+    expect(read(0, 22)[3]).toBe(-1);
+    expect(read(3, 0)[3]).toBe(0);
+  });
+  it("keeps simulating shader-extended lifetimes after emission stops", function () {
+    context = createContext();
+    create({
+      initialParticles: 1,
+      emissionRate: 0,
+      uniformMap: {},
+      simulationShader: `
+    void initializeParticle(inout SceneGISParticle p){p.life = 0.25;}
+    void updateParticle(inout SceneGISParticle p,float dt){p.life += dt; p.position.x += dt;}`,
+    });
+    tick(0);
+    for (let i = 1; i <= 8; i++) {
+      tick(i / 8);
+    }
+    expect(read()).toEqualEpsilon([1, 0, 0, 1], 1e-6);
+    expect(frame.commandList[0].instanceCount).toBe(1);
+  });
   it("uses an external simulation clock independently of Scene, including freeze, rewind and reset", function () {
     context = createContext();
     let seconds = 0;
@@ -152,6 +201,21 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
     expect(read()).toEqual([0, 0, 0, 0]);
     seconds = Number.NaN;
     expect(() => tick(401)).toThrowDeveloperError();
+  });
+  it("uses the published draw for a mixed render/pick pass without consuming the clock", function () {
+    context = createContext();
+    const clock = jasmine.createSpy("timeSource").and.returnValue(1);
+    create({ timeSource: clock, initialParticles: 1 });
+    tick(0);
+    const state = particles._state;
+    const index = state.index;
+    clock.and.returnValue(2);
+    frame.commandList.length = 0;
+    frame.passes.pick = true;
+    particles.update(frame);
+    expect(clock).toHaveBeenCalledTimes(1);
+    expect(state.index).toBe(index);
+    expect(frame.commandList).toEqual([state.drawCommand]);
   });
   it("fills initial slots on first/reset frames and continues the emission sequence", function () {
     context = createContext();
@@ -248,7 +312,10 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
     );
     particles.destroy();
     expect(textures.every((t) => t.isDestroyed())).toBeTrue();
-    expect(state.vertexArray.isDestroyed()).toBeTrue();
+    expect(state.drawCommand.vertexArray).toBe(
+      context.getViewportQuadVertexArray(),
+    );
+    expect(state.drawCommand.vertexArray.isDestroyed()).toBeFalse();
     const spy = spyOn(Texture.prototype, "destroy").and.callThrough();
     create({ simulationShader: "void invalidFunction() {}" });
     expect(() => tick(0)).toThrowError();
@@ -340,6 +407,14 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
       scene.renderForSpecs(JulianDate.addSeconds(time, 1, new JulianDate()));
       expect(pixel()[1]).toBeGreaterThan(100);
       expect(read(2)).toEqual(stateColor);
+      particles.emissionRate = 0;
+      scene.renderForSpecs(JulianDate.addSeconds(time, 7, new JulianDate()));
+      expect(read()[3]).toBe(-1);
+      expect(scene.pick(new Cartesian2(32, 32))).toBeUndefined();
+      particles.emissionRate = 1;
+      scene.renderForSpecs(time);
+      scene.renderForSpecs(JulianDate.addSeconds(time, 1, new JulianDate()));
+      expect(scene.pick(new Cartesian2(32, 32)).id).toBe("particles");
       const boxMatrix = Matrix4.multiplyByTranslation(
         matrix,
         new Cartesian3(0, 0, 5),

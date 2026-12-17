@@ -163,6 +163,39 @@ describe("SceneGIS/Scene/SceneGISWeather", function () {
     expect(frame.commandList.length).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
+  it("bounds weak precipitation by stable rank and keeps unseen slots moving without reallocating", function () {
+    create(true, { quality: "high", intensity: 0.05 });
+    tick(0);
+    const layers = weather._layers;
+    expect(weather.textureMemoryInBytes).toBe(65536 * 36);
+    const order = layers[0]._state.order;
+    for (let i = 0; i < 2; i++) {
+      let expected = 0;
+      for (let slot = 0; slot < 32768; slot++) {
+        if (random(i * 100000 + slot, 3) < 13 / 256) {
+          expected++;
+        }
+      }
+      expect(frame.commandList[i].instanceCount).toBe(expected);
+    }
+    let hiddenSlot = 0;
+    while (random(hiddenSlot, 3) < 0.5) {
+      hiddenSlot++;
+    }
+    const before = read(0, 0, hiddenSlot);
+    tick(0.5);
+    const after = read(0, 0, hiddenSlot);
+    expect(after[3]).toBe(0.5);
+    expect(after[2]).not.toBe(before[2]);
+    weather.intensity = 1;
+    tick(0.5);
+    expect(frame.commandList.map((c) => c.instanceCount)).toEqual([
+      32768, 32768,
+    ]);
+    expect(read(0, 0, hiddenSlot)).toEqual(after);
+    expect(weather._layers).toBe(layers);
+    expect(layers[0]._state.order).toBe(order);
+  });
   it("freezes state while paused/hidden and excludes picking", function () {
     create();
     tick(0);
@@ -190,7 +223,7 @@ describe("SceneGIS/Scene/SceneGISWeather", function () {
     tick(0);
     const layers = weather._layers.slice();
     expect(layers[0].maximumParticles).toBe(8192);
-    expect(weather.textureMemoryInBytes).toBe(2 * 91 * 91 * 128);
+    expect(weather.textureMemoryInBytes).toBe(16384 * 36);
     weather.quality = "high";
     tick(0);
     expect(layers.every((p) => p.isDestroyed())).toBeTrue();
@@ -201,9 +234,11 @@ describe("SceneGIS/Scene/SceneGISWeather", function () {
     expect(old.isDestroyed()).toBeTrue();
     const active = weather._layers;
     const texture = active[0]._state.buffers[0].getColorTexture(0);
+    const order = active[0]._state.order;
     weather.destroy();
     expect(active.every((p) => p.isDestroyed())).toBeTrue();
     expect(texture.isDestroyed()).toBeTrue();
+    expect(order.isDestroyed()).toBeTrue();
   });
   [true, false].forEach(function (planar) {
     it(`increases visible rain with intensity without reallocating in ${planar ? "Planar" : "Globe"}`, function () {
@@ -264,15 +299,12 @@ describe("SceneGIS/Scene/SceneGISWeather", function () {
       expect(newWorld).toEqualEpsilon(oldWorld, 1e-6);
       weather.windVelocity.x = 3;
       tick(1);
-      const velocity = read(0, 1);
-      expect(velocity[0]).toBe(3);
-      expect(velocity[1]).toBe(0);
-      expect(velocity[2]).toBeLessThan(-15);
+      const fallSpeed = 16 + 6 * random(5, 4);
       const phase = random(5, 5) * Math.PI * 2;
       const expected = [
         rebased.x + 3 + (Math.sin(0.8 + phase) - Math.sin(phase)) * 0.12,
         rebased.y + (Math.cos(0.57 + phase) - Math.cos(phase)) * 0.12,
-        rebased.z + velocity[2],
+        rebased.z - fallSpeed,
       ];
       const radius = 60;
       for (let i = 0; i < 3; i++) {

@@ -1,22 +1,12 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
 import Cartesian2 from "../../Core/Cartesian2.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
 import Cartographic from "../../Core/Cartographic.js";
 import Color from "../../Core/Color.js";
 import destroyObject from "../../Core/destroyObject.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import JulianDate from "../../Core/JulianDate.js";
 import Matrix4 from "../../Core/Matrix4.js";
-import Transforms from "../../Core/Transforms.js";
-import SceneGISGpuParticleSystem from "./SceneGISGpuParticleSystem.js";
 import SceneGISWeatherEffects from "./_private/_SceneGISWeatherEffects.js";
-import weatherCommon from "../../Shaders/SceneGIS/Particles/SceneGISWeatherCommon.js";
-import weatherSimulation from "../../Shaders/SceneGIS/Particles/SceneGISWeatherSimulation.js";
-import weatherStyle from "../../Shaders/SceneGIS/Particles/SceneGISWeatherStyle.js";
-
-const budgets = Object.freeze({ low: 16384, medium: 32768, high: 65536 });
-const simulationShader = `${weatherCommon}\n${weatherSimulation}`;
-const renderShader = `${weatherCommon}\n${weatherStyle}`;
+import WeatherParticles from "./_private/_SceneGISWeatherParticles.js";
 
 function range(name, value, minimum, maximum) {
   if (!Number.isFinite(value) || value < minimum || value > maximum) {
@@ -29,7 +19,7 @@ function validate(weather) {
   if (weather.type !== "rain" && weather.type !== "snow") {
     throw new DeveloperError('type must be "rain" or "snow".');
   }
-  if (!Object.hasOwn(budgets, weather.quality)) {
+  if (!Object.hasOwn(WeatherParticles.budgets, weather.quality)) {
     throw new DeveloperError('quality must be "low", "medium" or "high".');
   }
   if (
@@ -49,57 +39,6 @@ function validate(weather) {
   range("color.green", weather.color?.green, 0, 1);
   range("color.blue", weather.color?.blue, 0, 1);
   range("color.alpha", weather.color?.alpha, 0, 1);
-}
-function releasePools(weather) {
-  if (weather._layers) {
-    for (const layer of weather._layers) {
-      layer.destroy();
-    }
-    weather._layers = undefined;
-  }
-}
-function createPools(weather) {
-  const count = budgets[weather.quality] / 2;
-  // Keep enough precipitation in front of nearby opaque city geometry.
-  const nearRadius = Math.min(60, weather.radius * 0.18);
-  const layers = [];
-  try {
-    for (let i = 0; i < 2; ++i) {
-      const radius = i === 0 ? nearRadius : weather.radius;
-      layers.push(
-        new SceneGISGpuParticleSystem({
-          maximumParticles: count,
-          initialParticles: count,
-          emissionRate: 0,
-          seed: i * 100000,
-          simulationShader,
-          renderShader,
-          boundingSphere: new BoundingSphere(Cartesian3.ZERO, radius * 2 + 60),
-          uniformMap: {
-            u_updateTransform: () => weather._updateTransform,
-            u_renderTransform: () => weather._renderTransform,
-            u_radius: () => radius,
-            u_innerRadius: () => (i === 0 ? 0 : nearRadius * 0.75),
-            u_wind: () => weather._currentWind,
-            u_snow: () => weather._snow,
-            u_intensity: () => weather._currentIntensity,
-            u_particleSize: () => weather.particleSize,
-            u_cameraHeight: () => weather._cameraHeight,
-            u_ceilingHeight: () => weather.ceilingHeight,
-            u_color: () => weather.color,
-          },
-        }),
-      );
-    }
-    weather._allocatedQuality = weather.quality;
-    weather._allocatedRadius = weather.radius;
-    return layers;
-  } catch (error) {
-    for (const layer of layers) {
-      layer.destroy();
-    }
-    throw error;
-  }
 }
 function approach(value, target, step) {
   return (
@@ -252,6 +191,7 @@ function SceneGISWeather(options = {}) {
   this._currentWind = Cartesian2.clone(this.windVelocity);
   this._lastTime = undefined;
   this._layers = undefined;
+  this._resetParticles = true;
   this._allocatedQuality = undefined;
   this._allocatedRadius = undefined;
   this._matrix = new Matrix4();
@@ -388,7 +328,7 @@ Object.defineProperties(SceneGISWeather.prototype, {
     },
   },
   /**
-   * 已分配的模拟字节数，包含纹理填充。
+   * 已分配的位置、年龄与绘制顺序纹理字节数，包含纹理填充。
    * @memberof SceneGISWeather.prototype
    * @type {number}
    * @readonly
@@ -424,73 +364,8 @@ SceneGISWeather.prototype.update = function (frameState) {
     frameState.time,
     this._lastParticleTime,
   );
-  const rewind = dt < 0;
-  if (!this.show) {
-    if (this._layers) {
-      for (const layer of this._layers) {
-        layer.show = false;
-        layer.update(frameState);
-      }
-    }
-    return;
-  }
-  const camera = frameState.camera;
-  if (this.mode === "globe") {
-    const ellipsoid = frameState.mapProjection.ellipsoid;
-    Transforms.eastNorthUpToFixedFrame(
-      camera.positionWC,
-      ellipsoid,
-      this._matrix,
-    );
-    this._cameraHeight = ellipsoid.cartesianToCartographic(
-      camera.positionWC,
-      this._cartographic,
-    ).height;
-  } else {
-    Matrix4.fromTranslation(camera.positionWC, this._matrix);
-    this._cameraHeight = camera.positionWC.z;
-  }
-  const visible =
-    this._currentIntensity > 0 &&
-    this._cameraHeight < this.ceilingHeight + this.radius;
-  if (
-    this._layers &&
-    (this._allocatedQuality !== this.quality ||
-      this._allocatedRadius !== this.radius)
-  ) {
-    releasePools(this);
-  }
-  if (!this._layers && visible && !this.paused) {
-    this._layers = createPools(this);
-  }
-  if (!this._layers) {
-    return;
-  }
-  const initialize = !this._layers[0].ready || rewind;
-  if (initialize) {
-    Matrix4.clone(this._matrix, this._stateMatrix);
-    for (const layer of this._layers) {
-      layer.reset();
-    }
-  }
-  Matrix4.inverseTransformation(this._matrix, this._inverse);
-  Matrix4.multiply(this._inverse, this._stateMatrix, this._updateTransform);
-  Matrix4.clone(this._updateTransform, this._renderTransform);
-  const advance = visible && !this.paused && (initialize || dt > 0);
-  try {
-    for (const layer of this._layers) {
-      Matrix4.clone(this._matrix, layer.modelMatrix);
-      layer.show = visible;
-      layer.paused = this.paused;
-      layer.update(frameState);
-    }
-  } catch (error) {
-    releasePools(this);
-    throw error;
-  }
-  if (advance) {
-    Matrix4.clone(this._matrix, this._stateMatrix);
-    Matrix4.clone(Matrix4.IDENTITY, this._renderTransform);
+  if (this.show) {
+    WeatherParticles.update(this, frameState, dt);
   }
 };
 
@@ -510,7 +385,7 @@ SceneGISWeather.prototype.destroy = function () {
   this._removePreUpdate = undefined;
   this._effects?.destroy();
   this._effects = undefined;
-  releasePools(this);
+  WeatherParticles.release(this);
   return destroyObject(this);
 };
 

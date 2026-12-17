@@ -1,4 +1,5 @@
 uniform float u_sgCapacity;
+uniform float u_sgUsed;
 uniform float u_sgDeltaTime;
 uniform bool u_sgReset;
 // First slot, birth count, age of first birth, interval between births.
@@ -22,12 +23,10 @@ void main() {
     int width = textureSize(u_sgPosition, 0).x;
     float index = float(texel.y * width + texel.x);
     SceneGISParticle p = sceneGISNewParticle();
-    if (index < u_sgCapacity) {
-        if (!u_sgReset) { p = sceneGISReadParticle(texel); }
+    if (index < u_sgUsed) {
         float offset = mod(index - u_sgSpawn.x + u_sgCapacity, u_sgCapacity);
         float dt = u_sgDeltaTime;
         if (offset < u_sgSpawn.y) {
-            p = sceneGISNewParticle();
             p.seed = float((uint(u_sgSerial) + uint(offset) + uint(u_sgSeed)) & 16777215u);
             float seed = p.seed;
             p.age = 0.0;
@@ -35,6 +34,8 @@ void main() {
             p.seed = seed;
             p.age = 0.0;
             dt = max(0.0, u_sgSpawn.z - offset * u_sgSpawn.w);
+        } else if (!u_sgReset) {
+            p = sceneGISReadParticle(texel, texelFetch(u_sgPosition, texel, 0));
         }
         if (p.age >= 0.0) {
             float age = p.age + dt;
