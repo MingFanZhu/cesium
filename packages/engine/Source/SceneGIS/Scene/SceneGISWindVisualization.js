@@ -1,27 +1,15 @@
 import BoundingSphere from "../../Core/BoundingSphere.js";
 import Cartesian3 from "../../Core/Cartesian3.js";
-import ComponentDatatype from "../../Core/ComponentDatatype.js";
 import destroyObject from "../../Core/destroyObject.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import Matrix4 from "../../Core/Matrix4.js";
-import PrimitiveType from "../../Core/PrimitiveType.js";
-import BlendingState from "../../Scene/BlendingState.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
-import Buffer from "../../Renderer/Buffer.js";
-import BufferUsage from "../../Renderer/BufferUsage.js";
-import DrawCommand from "../../Renderer/DrawCommand.js";
-import Pass from "../../Renderer/Pass.js";
-import RenderState from "../../Renderer/RenderState.js";
-import ShaderProgram from "../../Renderer/ShaderProgram.js";
-import ShaderSource from "../../Renderer/ShaderSource.js";
-import VertexArray from "../../Renderer/VertexArray.js";
 import sampling from "./SceneGISWindFieldSampling.js";
 import model from "../Core/_private/_SceneGISWindModel.js";
 import display from "../../Shaders/SceneGIS/Wind/SceneGISWindDisplay.js";
 import volume from "../../Shaders/SceneGIS/Wind/SceneGISWindVolume.js";
-import vertex from "../../Shaders/SceneGIS/Wind/SceneGISWindStreamlineVS.js";
-import fragment from "../../Shaders/SceneGIS/Wind/SceneGISWindStreamlineFS.js";
 import createWindParticles from "./_private/_SceneGISWindParticles.js";
+import Streamlines from "./_private/_SceneGISWindStreamlines.js";
 
 function validate(v) {
   if (
@@ -66,14 +54,22 @@ function release(v) {
     v._stage.destroy();
   }
   v._stage = undefined;
-  v._command?.shaderProgram.destroy();
-  v._array?.destroy();
-  v._command = v._array = undefined;
+  v._streamlines = v._streamlines?.destroy();
 }
-function create(v, context, field) {
-  const n = field.dimensions,
-    dx = field.cellSize,
-    min = field.minimum;
+function localBounds(field) {
+  const half = Cartesian3.multiplyByScalar(
+    field.dimensions,
+    field.cellSize * 0.5,
+    new Cartesian3(),
+  );
+  return new BoundingSphere(
+    Cartesian3.add(field.minimum, half, new Cartesian3()),
+    Cartesian3.magnitude(half),
+  );
+}
+function createStage(v, field) {
+  v._eyeToLocal = new Matrix4();
+  v._inverseModel = new Matrix4();
   const uniforms = {
     ...sampling.createUniformMap(field),
     u_colorMaximum: () => v.colorMaximum,
@@ -82,114 +78,22 @@ function create(v, context, field) {
     u_extinction: () => v.extinction,
     u_slice: () => v.mode === "slice",
     u_sliceHeight: () => v.sliceHeight,
-    u_lineStep: () => dx * 0.5,
   };
-  const seedList =
-    v._seeds ??
-    Array.from(
-      { length: 32 },
-      (_, i) =>
-        new Cartesian3(
-          min.x + dx * 1.5,
-          min.y + (((i % 8) + 0.5) * n.y * dx) / 8,
-          min.z + ((Math.floor(i / 8) + 0.5) * n.z * dx) / 4,
-        ),
-    );
-  const seedData = new Float32Array(seedList.length * 3);
-  seedList.forEach((p, i) => Cartesian3.pack(p, seedData, i * 3));
-  const steps = new Float32Array(v._segments * 2);
-  for (let i = 0; i < v._segments; i++) {
-    steps[2 * i] = i;
-    steps[2 * i + 1] = i + 1;
-  }
-  const buffers = [];
-  try {
-    buffers.push(
-      Buffer.createVertexBuffer({
-        context,
-        typedArray: steps,
-        usage: BufferUsage.STATIC_DRAW,
-      }),
-    );
-    buffers.push(
-      Buffer.createVertexBuffer({
-        context,
-        typedArray: seedData,
-        usage: BufferUsage.STATIC_DRAW,
-      }),
-    );
-    v._array = new VertexArray({
-      context,
-      attributes: [
-        {
-          index: 0,
-          vertexBuffer: buffers[0],
-          componentDatatype: ComponentDatatype.FLOAT,
-          componentsPerAttribute: 1,
-        },
-        {
-          index: 1,
-          vertexBuffer: buffers[1],
-          componentDatatype: ComponentDatatype.FLOAT,
-          componentsPerAttribute: 3,
-          instanceDivisor: 1,
-        },
-      ],
-    });
-    v._command = new DrawCommand({
-      owner: v,
-      vertexArray: v._array,
-      count: steps.length,
-      instanceCount: seedList.length,
-      primitiveType: PrimitiveType.LINES,
-      pass: Pass.TRANSLUCENT,
-      shaderProgram: ShaderProgram.fromCache({
-        context,
-        vertexShaderSource: new ShaderSource({
-          sources: [sampling.shaderSource, display, vertex],
-        }),
-        fragmentShaderSource: fragment,
-        attributeLocations: { a_step: 0, a_seed: 1 },
-      }),
-      uniformMap: uniforms,
-      modelMatrix: field.modelMatrix,
-      boundingVolume: new BoundingSphere(),
-      renderState: RenderState.fromCache({
-        depthTest: { enabled: true },
-        depthMask: false,
-        blending: BlendingState.ALPHA_BLEND,
-      }),
-    });
-    void v._command.shaderProgram.allUniforms;
-    v._stage = v._scene.postProcessStages.add(
-      new PostProcessStage({
-        fragmentShader: [sampling.shaderSource, display, volume].join("\n"),
-        uniforms,
-      }),
-    );
-    // Scene configures the post-process chain before primitive updates. Publish enable changes
-    // at preUpdate, so allocation, execution and output selection use the same stage set.
-    v._stage.enabled = false;
-    v._removePreUpdate = v._scene.preUpdate.addEventListener(() => {
-      validate(v);
-      v._stage.enabled = v.show && v.mode !== "none";
-    });
-    const size = Cartesian3.multiplyByScalar(n, dx, new Cartesian3());
-    v._bounds = new BoundingSphere(
-      Cartesian3.add(
-        min,
-        Cartesian3.multiplyByScalar(size, 0.5, new Cartesian3()),
-        new Cartesian3(),
-      ),
-      Cartesian3.magnitude(size) * 0.5,
-    );
-  } catch (error) {
-    if (!v._array) {
-      buffers.forEach((b) => b.destroy());
-    }
-    release(v);
-    throw error;
-  }
+  v._stage = v._scene.postProcessStages.add(
+    new PostProcessStage({
+      fragmentShader: [sampling.shaderSource, display, volume].join("\n"),
+      uniforms,
+    }),
+  );
+  // Scene configures the post-process chain before primitive updates. Publish enable changes
+  // at preUpdate, so allocation, execution and output selection use the same stage set.
+  v._stage.enabled = false;
+  v._removePreUpdate = v._scene.preUpdate.addEventListener(() => {
+    validate(v);
+    v._stage.enabled = v.show && v.mode !== "none";
+  });
+  // The first activation is published by preUpdate of the next normal frame.
+  v._scene.requestRender();
 }
 
 /**
@@ -295,9 +199,7 @@ function SceneGISWindVisualization(options) {
       return Cartesian3.clone(p);
     });
   }
-  this._eyeToLocal = new Matrix4();
-  this._inverseModel = new Matrix4();
-  this._stage = this._command = this._array = undefined;
+  this._stage = this._streamlines = this._particles = undefined;
   validate(this);
 }
 Object.defineProperties(SceneGISWindVisualization.prototype, {
@@ -364,15 +266,20 @@ SceneGISWindVisualization.prototype.update = function (frameState) {
       "Wind producer and visualization must belong to the same Scene context.",
     );
   }
-  if (!this._command) {
-    create(this, frameState.context, field);
+  if (this.show && this.mode !== "none") {
+    if (!this._stage) {
+      createStage(this, field);
+    }
+    Matrix4.inverseTransformation(field.modelMatrix, this._inverseModel);
+    Matrix4.multiply(
+      this._inverseModel,
+      this._scene.camera.inverseViewMatrix,
+      this._eyeToLocal,
+    );
   }
-  Matrix4.inverseTransformation(field.modelMatrix, this._inverseModel);
-  Matrix4.multiply(
-    this._inverseModel,
-    this._scene.camera.inverseViewMatrix,
-    this._eyeToLocal,
-  );
+  if (this.show && (this.showParticles || this.showStreamlines)) {
+    this._bounds ??= localBounds(field);
+  }
   if (this.show && this.showParticles && !this._particles) {
     this._particles = createWindParticles(
       this,
@@ -389,13 +296,8 @@ SceneGISWindVisualization.prototype.update = function (frameState) {
     this._particles.update(frameState);
   }
   if (this.show && this.showStreamlines) {
-    this._command.modelMatrix = field.modelMatrix;
-    BoundingSphere.transform(
-      this._bounds,
-      field.modelMatrix,
-      this._command.boundingVolume,
-    );
-    frameState.commandList.push(this._command);
+    this._streamlines ??= new Streamlines(this, field, frameState.context);
+    this._streamlines.update(frameState, field, this._bounds);
   }
 };
 /**

@@ -5,6 +5,9 @@ layout(location = 0) out vec4 out_FragData_0;
 layout(location = 1) out vec4 out_FragData_1;
 layout(location = 2) out vec4 out_FragData_2;
 layout(location = 3) out vec4 out_FragData_3;
+#ifdef WIND_ALL
+layout(location = 4) out vec4 out_FragData_4;
+#endif
 #endif
 uniform bool u_reset;
 
@@ -62,5 +65,8 @@ void main() {
     out_FragData_1 = vec4(g[4], g[5], g[6], g[7]);
     out_FragData_2 = vec4(g[8], g[9], g[10], g[11]);
     out_FragData_3 = vec4(g[12], g[13], g[14], g[15]);
+#ifdef WIND_ALL
+    out_FragData_4 = vec4(g[16], g[17], g[18], 0.0);
+#endif
 #endif
 }

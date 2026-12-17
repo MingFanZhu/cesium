@@ -78,6 +78,7 @@ function capture(p, time) {
   p.head = index;
   p.count = Math.min(p.count + 1, p.capacity);
   p.times[index] = time;
+  p.ages[index] = 0;
 }
 function integrate(p, dt, reset = false) {
   p.deltaTime = dt;
@@ -94,6 +95,7 @@ function history(p) {
       "Wind trajectory atlas exceeds this context's texture size limit.",
     );
   }
+  p.trails = drawCommand(p, trail, true);
   p.history = target(p, width, height, 1);
   p.historyByteLength = width * height * 16;
   p.copy = compute(p, copy);
@@ -188,8 +190,8 @@ function SceneGISWindParticles(view, field, bounds, context) {
     u_style: () => this.buffers[this.index].getColorTexture(1),
     u_history: () => this.history?.getColorTexture(0) ?? context.defaultTexture,
     u_historyColumns: () => this.columns,
-    u_historyHead: () => this.head,
-    u_historyCount: () => this.count,
+    u_historyHead: () => this.drawHead,
+    u_historyCount: () => this.drawCount,
     u_historyAges: () => this.ages,
     u_trailDuration: () => view.trailDuration,
     u_trailFade: () => view.trailFade,
@@ -227,7 +229,6 @@ function SceneGISWindParticles(view, field, bounds, context) {
       ],
     });
     this.draw = drawCommand(this, vertex, false);
-    this.trails = drawCommand(this, trail, true);
   } catch (error) {
     this.destroy();
     throw error;
@@ -294,8 +295,11 @@ SceneGISWindParticles.prototype.update = function (frameState) {
       if (time > cursor + 1e-10) {
         integrate(this, time - cursor);
       }
-      for (let i = 0; i < this.capacity; i++) {
-        this.ages[i] = Math.max(0, time - this.times[i]);
+      if (v.showTrails && time !== start) {
+        // Before the first wrap all live slots are consecutive from zero.
+        for (let i = 0; i < this.count; i++) {
+          this.ages[i] = Math.max(0, time - this.times[i]);
+        }
       }
     }
     this.wasVisible = visible;
@@ -310,7 +314,14 @@ SceneGISWindParticles.prototype.update = function (frameState) {
   );
   enqueue(this, this.draw, frameState, extent);
   if (this.view.showTrails && this.count > 0) {
-    this.trails.instanceCount = this.view.particleCount * this.count;
+    // The live head and a sample captured at this instant are coincident.
+    const skip = this.times[this.head] === time ? 1 : 0;
+    this.drawCount = this.count - skip;
+    if (this.drawCount === 0) {
+      return;
+    }
+    this.drawHead = (this.head - skip + this.capacity) % this.capacity;
+    this.trails.instanceCount = this.view.particleCount * this.drawCount;
     enqueue(this, this.trails, frameState, extent);
   }
 };

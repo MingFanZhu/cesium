@@ -1,5 +1,6 @@
 import {
   Cartesian3,
+  ContextLimits,
   Framebuffer,
   JulianDate,
   SceneGISWindSimulation,
@@ -83,10 +84,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
       }
     }
     for (let i = 0; i < 5; i++) {
-      const t =
-        i < 4
-          ? solver.buffers[solver.index][0].getColorTexture(i)
-          : solver.buffers[solver.index][1].getColorTexture(0);
+      const t = solver.buffers[solver.index].textures[i];
       t.copyFrom({
         source: {
           width: solver.width,
@@ -110,6 +108,23 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     context.destroyForSpecs();
   });
 
+  it("publishes all five populations on four-output contexts", function () {
+    const limit = ContextLimits._maximumDrawBuffers;
+    try {
+      ContextLimits._maximumDrawBuffers = 4;
+      solver = new Solver(context, config());
+    } finally {
+      ContextLimits._maximumDrawBuffers = limit;
+    }
+    solver.step();
+    expect(solver.drawCount).toBe(6);
+    expect(read(solver.velocity)[0]).toEqualEpsilon(0.02, 1e-6);
+    expect(read(solver.buffers[solver.index].textures[4])[0]).toEqualEpsilon(
+      equilibrium([0.02, 0, 0])[16],
+      1e-7,
+    );
+  });
+
   it("preserves uniform flow and the exact requested molecular viscosity", function () {
     solver = new Solver(context, config());
     for (let i = 0; i < 30; i++) {
@@ -120,7 +135,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     expect(v[1]).toEqualEpsilon(0, 1e-7);
     expect(v[3]).toEqualEpsilon(1, 1e-6);
     expect(solver.config.viscosity).toEqual(0.1);
-    expect(solver.drawCount).toEqual(93);
+    expect(solver.drawCount).toEqual(31 * (solver.collideLast ? 3 : 2));
   });
 
   it("matches independent moment-space collision and conserves mass/momentum with LES", function () {
@@ -171,10 +186,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     solver.step();
     const output = [];
     for (let i = 0; i < 5; i++) {
-      const t =
-        i < 4
-          ? solver.buffers[solver.index][0].getColorTexture(i)
-          : solver.buffers[solver.index][1].getColorTexture(0);
+      const t = solver.buffers[solver.index].textures[i];
       output.push(...read(t).slice(0, 4));
     }
     for (let i = 0; i < 19; i++) {
@@ -347,6 +359,42 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     }
     expect(Math.abs(probes[0] - probes[1]) / 0.03).toBeLessThan(0.08);
     console.log("Wind downstream buffer wake probes", probes);
+  });
+
+  it("initializes once on first reset and honors manual work before automatic debt", function () {
+    simulation = new SceneGISWindSimulation({
+      dimensions: new Cartesian3(4, 4, 4),
+      maximumStepsPerFrame: 1,
+      paused: true,
+    });
+    const frame = createFrameState(context);
+    simulation.step(5);
+    simulation.reset();
+    simulation.step(2);
+    frame.passes.pick = true;
+    simulation.update(frame);
+    expect(simulation.ready).toBeFalse();
+    frame.passes.pick = false;
+    simulation.update(frame);
+    const field = simulation.getGpuField();
+    expect(field.generation).toBe(1);
+    expect(field.version).toBe(3);
+    expect(simulation._solver.drawCount).toBe(
+      simulation._solver.collideLast ? 6 : 4,
+    );
+    expect(simulation.pendingTime).toBe(simulation.timeStep);
+    simulation.paused = false;
+    frame.frameNumber++;
+    frame.time = JulianDate.addSeconds(frame.time, 1, frame.time);
+    simulation.update(frame);
+    expect(simulation.pendingTime).toEqualEpsilon(1, 1e-9);
+    simulation.step(2);
+    frame.frameNumber++;
+    frame.time = JulianDate.addSeconds(frame.time, -1, frame.time);
+    simulation.update(frame);
+    expect(field.generation).toBe(2);
+    expect(simulation.stepsLastFrame).toBe(0);
+    expect(simulation.pendingTime).toBe(0);
   });
 
   it("owns fixed stepping once per normal frame and releases shared field textures", function () {

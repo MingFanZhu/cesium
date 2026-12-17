@@ -124,6 +124,60 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
       target.destroy();
     }
   });
+  it("creates only enabled consumers and detaches the stage listener on removal", function () {
+    scene = createScene({ canvas: createCanvas(32, 32) });
+    wind = scene.primitives.add(
+      new SceneGISWindSimulation({
+        dimensions: new Cartesian3(8, 8, 8),
+        paused: true,
+      }),
+    );
+    view = scene.primitives.add(
+      new SceneGISWindVisualization({
+        scene,
+        simulation: wind,
+        show: false,
+        particleCount: 32,
+      }),
+    );
+    const render = () => scene.renderForSpecs(time);
+    const stages = scene.postProcessStages.length;
+    const listeners = scene.preUpdate.numberOfListeners;
+    render();
+    expect(scene.postProcessStages.length).toBe(stages);
+    expect(view._streamlines).toBeUndefined();
+    expect(view._particles).toBeUndefined();
+    expect(view._bounds).toBeUndefined();
+    view.show = true;
+    view.mode = "none";
+    render();
+    expect(view._stage).toBeUndefined();
+    expect(view._streamlines).toBeUndefined();
+    expect(view._particles.trails).toBeUndefined();
+    expect(view.trailTextureByteLength).toBe(0);
+    view.showParticles = false;
+    view.showStreamlines = true;
+    render();
+    const lines = view._streamlines;
+    expect(lines).toBeDefined();
+    expect(view._stage).toBeUndefined();
+    view.showStreamlines = false;
+    view.mode = "slice";
+    render();
+    render();
+    expect(view._stage.enabled).toBeTrue();
+    view.showStreamlines = true;
+    view.mode = "none";
+    render();
+    expect(view._stage.enabled).toBeFalse();
+    expect(view._streamlines).toBe(lines);
+    scene.primitives.remove(view);
+    expect(scene.preUpdate.numberOfListeners).toBe(listeners);
+    expect(scene.postProcessStages.length).toBe(stages);
+    expect(lines.array.isDestroyed()).toBeTrue();
+    expect(wind.getGpuField().velocityTexture.isDestroyed()).toBeFalse();
+  });
+
   it("advects GPU markers by completed physical time, freezes, resets and releases borrowed-field consumers", function () {
     scene = createScene({ canvas: createCanvas(32, 32) });
     wind = scene.primitives.add(
@@ -312,8 +366,8 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
       scene.renderForSpecs(later);
       expect(pixel()).toEqual(covered);
       const stage = view._stage,
-        program = view._command.shaderProgram,
-        array = view._array,
+        program = view._streamlines.command.shaderProgram,
+        array = view._streamlines.array,
         particleBuffers = view._particles.buffers.slice();
       view.show = true;
       scene.renderForSpecs(later);

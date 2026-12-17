@@ -60,6 +60,8 @@ for (const world of ["planar", "globe"]) {
       const count = p.count,
         times = Array.from(p.times),
         version = w.getGpuField().version;
+      const C = await import("/Build/CesiumUnminified/index.js");
+      const probe = await w.sampleAsync(new C.Cartesian3(-100, -20, 10));
       d.particleWidth = 1.1;
       d.particleLength = 3;
       d.trailFade = 1.4;
@@ -70,6 +72,19 @@ for (const world of ["planar", "globe"]) {
         count === p.count;
       return {
         gpu,
+        simulationBytes: w.textureByteLength,
+        standaloneParticles: !d._stage && !d._streamlines,
+        currentSample:
+          probe.version === version &&
+          probe.simulationTime === w.simulationTime,
+        finiteFlow: [
+          probe.velocity.x,
+          probe.velocity.y,
+          probe.velocity.z,
+          probe.density,
+          probe.concentration,
+          probe.tracerCfl,
+        ].every(Number.isFinite),
         bytes,
         historyBytes: d.trailTextureByteLength,
         count,
@@ -89,6 +104,10 @@ for (const world of ["planar", "globe"]) {
     });
     console.log(world, result);
     expect(result.unchanged).toBe(true);
+    expect(result.simulationBytes).toBe(106 * 1048576);
+    expect(result.standaloneParticles).toBe(true);
+    expect(result.currentSample).toBe(true);
+    expect(result.finiteFlow).toBe(true);
     expect(result.units).toBe("pixels");
     expect(result.count).toBe(65);
     expect(result.bytes).toBeLessThanOrEqual(64 * 1048576);

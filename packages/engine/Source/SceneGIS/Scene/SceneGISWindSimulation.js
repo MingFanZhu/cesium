@@ -100,6 +100,7 @@ function SceneGISWindSimulation(options = {}) {
   this._sources = Tracer.sources(options.tracerSources ?? []);
   this._tracer = undefined;
   this._queries = new Set();
+  this._pendingSamples = 0;
   /**
    * 刚体放置，移动不改变局部解。
    * @type {Matrix4}
@@ -295,7 +296,7 @@ SceneGISWindSimulation.prototype.setTracerSources = function (sources) {
  */
 SceneGISWindSimulation.prototype.sampleAsync = function (position) {
   model.finiteVector("sample position", position);
-  if (!this.ready || this._queries.size >= 16) {
+  if (!this.ready || this._pendingSamples >= 16) {
     throw new DeveloperError(
       "sampleAsync requires ready state and fewer than 16 outstanding requests.",
     );
@@ -361,9 +362,89 @@ function createField(simulation) {
   });
 }
 
+function initialize(simulation, context) {
+  const solver = new Solver(context, simulation._config);
+  try {
+    simulation._tracer = new Tracer(
+      solver,
+      simulation._diffusivity,
+      simulation._sources,
+    );
+  } catch (error) {
+    solver.destroy();
+    throw error;
+  }
+  simulation._solver = solver;
+  simulation._field = createField(simulation);
+  if (simulation._enableGpuTiming) {
+    simulation._timer = new GpuTimer(context);
+  }
+  simulation._version++;
+}
+
+function schedule(simulation, time) {
+  const first = !simulation._lastTime;
+  const elapsed = first
+    ? 0
+    : JulianDate.secondsDifference(time, simulation._lastTime);
+  simulation._lastTime = JulianDate.clone(time, simulation._lastTime);
+  if (simulation._reset || elapsed < 0) {
+    // Construction already wrote the initial state to both fields.
+    if (!first) {
+      simulation._solver.reset();
+      simulation._tracer.reset();
+      simulation._timer?.clear();
+    }
+    simulation._debt = simulation._steps = 0;
+    if (!simulation._reset) {
+      simulation._queued = 0;
+    }
+    simulation._generation++;
+    simulation._version++;
+    simulation._reset = false;
+  } else if (!simulation.paused) {
+    simulation._debt += elapsed;
+  }
+  const dt = simulation.timeStep;
+  const automatic = simulation.paused
+    ? 0
+    : Math.floor((simulation._debt + dt * 1e-9) / dt);
+  return Math.min(
+    simulation.maximumStepsPerFrame,
+    automatic + simulation._queued,
+  );
+}
+
+function advance(simulation, count) {
+  simulation._tracer.prepare();
+  simulation._timer?.begin();
+  try {
+    for (let i = 0; i < count; i++) {
+      simulation._solver.step();
+      simulation._tracer.step();
+      simulation._steps++;
+      simulation._version++;
+      simulation._lastSteps++;
+    }
+  } finally {
+    const completed = simulation._lastSteps;
+    const manual = Math.min(simulation._queued, completed);
+    simulation._queued -= manual;
+    simulation._debt = Math.max(
+      0,
+      simulation._debt - (completed - manual) * simulation.timeStep,
+    );
+    simulation._timer?.end(completed, simulation._version);
+  }
+}
+
 /** @private */
 SceneGISWindSimulation.prototype.update = function (frameState) {
-  if (!frameState.passes.render || this._lastFrame === frameState.frameNumber) {
+  if (
+    !frameState.passes.render ||
+    frameState.passes.pick ||
+    this._lastFrame === frameState.frameNumber
+  ) {
     return;
   }
   validateControls(this);
@@ -373,64 +454,16 @@ SceneGISWindSimulation.prototype.update = function (frameState) {
   if (this._solver && this._solver.context !== frameState.context) {
     throw new DeveloperError("A wind simulation belongs to one Context.");
   }
-  let elapsed = this._lastTime
-    ? JulianDate.secondsDifference(frameState.time, this._lastTime)
-    : 0;
   if (!this._solver) {
-    this._solver = new Solver(frameState.context, this._config);
-    try {
-      this._tracer = new Tracer(this._solver, this._diffusivity, this._sources);
-    } catch (error) {
-      this._solver = this._solver.destroy();
-      throw error;
-    }
-    this._field = createField(this);
-    if (this._enableGpuTiming) {
-      this._timer = new GpuTimer(frameState.context);
-    }
-    this._version++;
-    elapsed = 0;
+    initialize(this, frameState.context);
   }
   this._lastFrame = frameState.frameNumber;
-  this._lastTime = JulianDate.clone(frameState.time, this._lastTime);
   this._lastSteps = 0;
   this._timer?.poll();
-  if (this._reset || elapsed < 0) {
-    this._solver.reset();
-    this._tracer.reset();
-    this._timer?.clear();
-    this._debt = this._steps = 0;
-    if (!this._reset) {
-      this._queued = 0;
-    }
-    this._generation++;
-    this._version++;
-    this._reset = false;
-    elapsed = 0;
-  }
-  if (!this.paused) {
-    this._debt += elapsed;
-  }
-  const dt = this.timeStep;
-  const automatic = this.paused ? 0 : Math.floor((this._debt + dt * 1e-9) / dt);
-  const count = Math.min(this.maximumStepsPerFrame, automatic + this._queued);
-  const manual = Math.min(this._queued, count);
+  const count = schedule(this, frameState.time);
   if (count > 0) {
-    this._timer?.begin();
+    advance(this, count);
   }
-  try {
-    for (let i = 0; i < count; i++) {
-      this._solver.step();
-      this._tracer.step();
-      this._steps++;
-      this._version++;
-      this._lastSteps++;
-    }
-  } finally {
-    this._timer?.end(this._lastSteps, this._version);
-  }
-  this._queued -= manual;
-  this._debt = Math.max(0, this._debt - (count - manual) * dt);
 };
 /**
  * @returns {boolean} 此模拟是否已销毁。

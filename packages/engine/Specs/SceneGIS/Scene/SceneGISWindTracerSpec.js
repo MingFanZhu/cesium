@@ -84,6 +84,32 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     context?.destroyForSpecs();
     context = undefined;
   });
+  it("keeps live CFL in one atlas until injection and releases spare storage on reset", async function () {
+    create({ tracerSources: [{ ...source, enabled: false }] });
+    advance();
+    const field = wind.getGpuField();
+    const texture = field.concentrationTexture;
+    expect(texture.width * texture.height).toBe(512);
+    expect(wind.textureByteLength).toBe(512 * 196);
+    const sample = await wind.sampleAsync(source.position);
+    expect(sample.concentration).toBe(0);
+    expect(sample.tracerCfl).toEqualEpsilon(0.08, 1e-6);
+    wind.setTracerSources([source]);
+    advance();
+    const spare = field.concentrationTexture;
+    expect(spare).not.toBe(texture);
+    expect(wind.textureByteLength).toBe(512 * 212);
+    wind.setTracerSources([]);
+    advance();
+    expect(read().reduce((sum, p) => sum + p.c, 0)).toEqualEpsilon(0.1, 1e-6);
+    wind.reset();
+    frame.frameNumber++;
+    wind.update(frame);
+    expect(spare.isDestroyed()).toBeTrue();
+    expect(wind.textureByteLength).toBe(512 * 196);
+    expect(read().every((p) => p.c === 0 && p.cfl === 0)).toBeTrue();
+  });
+
   it("conserves a transported pulse and reproduces transverse diffusion variance", function () {
     create();
     advance();
@@ -141,6 +167,27 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     wind.update(frame);
     expect(read().every((p) => p.c === 0)).toBeTrue();
   });
+  it("shares a readback per cell and version while bounding independent callers", async function () {
+    create();
+    spyOn(context, "readPixelsToPBO").and.callThrough();
+    const group = Array.from({ length: 14 }, () =>
+      wind.sampleAsync(source.position),
+    );
+    expect(context.readPixelsToPBO).toHaveBeenCalledTimes(2);
+    group.push(wind.sampleAsync(new Cartesian3(4.5, 3.5, 3.5)));
+    advance();
+    group.push(wind.sampleAsync(source.position));
+    expect(context.readPixelsToPBO).toHaveBeenCalledTimes(6);
+    expect(() => wind.sampleAsync(source.position)).toThrowDeveloperError();
+    const results = await Promise.all(group);
+    expect(results[0].concentration).toEqual(0);
+    expect(results[15].concentration).toEqualEpsilon(0.1, 1e-6);
+    expect(results[15].version).toBe(results[0].version + 1);
+    expect(results[14].cell.x).toBe(4);
+    expect(results[0].cell).not.toBe(results[1].cell);
+    expect(results[0].velocity).not.toBe(results[1].velocity);
+    expect(wind._pendingSamples).toBe(0);
+  });
   it("snapshots a small asynchronous sample and cancels pending queries on destruction", async function () {
     create();
     advance();
@@ -154,10 +201,16 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     frame.frameNumber++;
     wind.update(frame);
     expect(field.version).toEqual(version);
-    const pending = wind.sampleAsync(source.position);
+    const pending = Promise.allSettled([
+      wind.sampleAsync(source.position),
+      wind.sampleAsync(source.position),
+    ]);
     wind.destroy();
     wind = undefined;
-    await expectAsync(pending).toBeRejected();
+    expect((await pending).map((result) => result.status)).toEqual([
+      "rejected",
+      "rejected",
+    ]);
     expect(texture.isDestroyed()).toBeTrue();
   });
   it("rejects invalid source and diffusion contracts before GPU allocation", function () {

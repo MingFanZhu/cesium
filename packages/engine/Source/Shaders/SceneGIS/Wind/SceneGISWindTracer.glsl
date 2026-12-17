@@ -10,6 +10,7 @@ uniform float u_diffusivity;
 uniform vec3 u_boundaryMin;
 uniform vec3 u_boundaryMax;
 uniform bool u_reset;
+uniform bool u_transport;
 uniform int u_sourceCount;
 uniform vec4 u_sources[16];
 uniform float u_rates[16];
@@ -24,7 +25,7 @@ void main() {
     if(u_reset || p.z>=n.z || texelFetch(u_solid,pixel(p),0).r>0.5) {
         out_FragColor=vec4(0.0); return;
     }
-    float current=texelFetch(u_concentration,pixel(p),0).r;
+    float current=u_transport ? texelFetch(u_concentration,fragment,0).r : 0.0;
     vec3 velocity=texelFetch(u_velocity,pixel(p),0).xyz;
     float divergence=0.0;
     float cfl=0.0;
@@ -38,13 +39,19 @@ void main() {
         float normalVelocity=velocity[a]*float(side);
         if(!outside) {
             if(texelFetch(u_solid,pixel(q),0).r>0.5) continue;
-            neighbor=texelFetch(u_concentration,pixel(q),0).r;
+            if(u_transport) neighbor=texelFetch(u_concentration,pixel(q),0).r;
             normalVelocity=0.5*(velocity[a]+texelFetch(u_velocity,pixel(q),0)[a])*float(side);
         }
-        float upwind=normalVelocity>=0.0?current:(outside?0.0:neighbor);
-        float diffusion=outside?0.0:u_diffusivity*(neighbor-current)/u_dx;
-        divergence+=normalVelocity*upwind-diffusion;
+        if(u_transport) {
+            float upwind=normalVelocity>=0.0?current:(outside?0.0:neighbor);
+            float diffusion=outside?0.0:u_diffusivity*(neighbor-current)/u_dx;
+            divergence+=normalVelocity*upwind-diffusion;
+        }
         cfl+=(max(normalVelocity,0.0)+(outside?0.0:u_diffusivity/u_dx))*u_dt/u_dx;
+    }
+    if(!u_transport) {
+        out_FragColor=vec4(0.0,cfl,0.0,0.0);
+        return;
     }
     float value=current-divergence*u_dt/u_dx;
     vec3 position=u_minimum+(vec3(p)+0.5)*u_dx;

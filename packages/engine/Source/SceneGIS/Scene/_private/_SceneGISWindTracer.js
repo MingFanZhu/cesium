@@ -37,6 +37,29 @@ function sources(values) {
     };
   });
 }
+function addTarget(tracer) {
+  const solver = tracer.solver;
+  const texture = new Texture({
+    context: solver.context,
+    width: solver.width,
+    height: solver.height,
+    pixelFormat: PixelFormat.RGBA,
+    pixelDatatype: PixelDatatype.FLOAT,
+    sampler: Sampler.NEAREST,
+    flipY: false,
+  });
+  try {
+    tracer.buffers.push(
+      new Framebuffer({
+        context: solver.context,
+        colorTextures: [texture],
+      }),
+    );
+  } catch (error) {
+    texture.destroy();
+    throw error;
+  }
+}
 function release(t) {
   t.command?.shaderProgram.destroy();
   t.buffers.forEach((b) => b.destroy());
@@ -53,33 +76,15 @@ function SceneGISWindTracer(solver, diffusivity, sourceValues) {
   this.setSources(sourceValues);
   const c = solver.config;
   try {
-    for (let i = 0; i < 2; i++) {
-      const texture = new Texture({
-        context: solver.context,
-        width: solver.width,
-        height: solver.height,
-        pixelFormat: PixelFormat.RGBA,
-        pixelDatatype: PixelDatatype.FLOAT,
-        sampler: Sampler.NEAREST,
-        flipY: false,
-      });
-      try {
-        this.buffers.push(
-          new Framebuffer({
-            context: solver.context,
-            colorTextures: [texture],
-          }),
-        );
-      } catch (error) {
-        texture.destroy();
-        throw error;
-      }
-    }
+    addTarget(this);
     this.command = solver.context.createViewportQuadCommand(tracerShader, {
       owner: this,
       renderState: solver.renderState,
       uniformMap: {
-        u_concentration: () => this.texture,
+        // A sampled texture cannot also be the current color attachment.
+        u_concentration: () =>
+          this.buffers.length === 2 ? this.texture : solver.solid,
+        u_transport: () => this.buffers.length === 2,
         u_velocity: () => solver.velocity,
         u_solid: () => solver.solid,
         u_dimensions: () => c.dimensions,
@@ -111,13 +116,14 @@ Object.defineProperties(SceneGISWindTracer.prototype, {
   },
   byteLength: {
     get() {
-      return this.solver.width * this.solver.height * 32;
+      return this.solver.width * this.solver.height * 16 * this.buffers.length;
     },
   },
 });
 SceneGISWindTracer.sources = sources;
 SceneGISWindTracer.prototype.setSources = function (values) {
   this.sources = values;
+  this.injecting = values.some((source) => source.rate > 0);
   this.spheres = Array.from(
     { length: 16 },
     (_, i) => values[i]?.sphere ?? Cartesian4.ZERO,
@@ -135,12 +141,23 @@ SceneGISWindTracer.validateDiffusivity = function (value, config) {
     );
   }
 };
+SceneGISWindTracer.prototype.prepare = function () {
+  // Once injected, the pulse must keep moving even after all sources stop.
+  if (this.injecting && this.buffers.length === 1) {
+    addTarget(this);
+  }
+};
 SceneGISWindTracer.prototype.step = function () {
-  this.command.framebuffer = this.buffers[1 - this.index];
+  const next = this.buffers.length === 1 ? 0 : 1 - this.index;
+  this.command.framebuffer = this.buffers[next];
   this.command.execute(this.solver.context);
-  this.index = 1 - this.index;
+  this.index = next;
 };
 SceneGISWindTracer.prototype.reset = function () {
+  if (!this.injecting && this.buffers.length === 2) {
+    this.buffers.pop().destroy();
+    this.index = 0;
+  }
   this.resetting = true;
   this.step();
   this.resetting = false;

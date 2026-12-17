@@ -33,8 +33,6 @@ void windParticleSeed(inout SceneGISParticle p, bool initial) {
     p.position = u_sgWindMinimum + (0.5 + random * (u_sgWindDimensions - 1.0)) * u_sgWindCellSize;
     p.size.y = 8.0 + 8.0 * sceneGISParticleRandom(p.seed, stream + 3.0);
     p.size.x = initial ? random.x * p.size.y : 0.0;
-    p.velocity = sceneGISWindSample(p.position).xyz;
-    p.color = vec4(1.0);
 }
 void initializeParticle(inout SceneGISParticle p) {
     p.life = 1e20;
@@ -51,8 +49,8 @@ void updateParticle(inout SceneGISParticle p, float dt) {
         if (p.size.x >= p.size.y || sceneGISWindSolid(p.position)) {
             p.rotation = mod(p.rotation + 1.0, 1048576.0);
             windParticleSeed(p, false);
+            if (sceneGISWindSolid(p.position)) continue;
         }
-        if (sceneGISWindSolid(p.position)) continue;
         vec3 velocity = sceneGISWindSample(p.position).xyz;
         vec3 mid = p.position + 0.5 * h * velocity;
         vec3 next = p.position + h * sceneGISWindSample(mid).xyz;
@@ -61,7 +59,6 @@ void updateParticle(inout SceneGISParticle p, float dt) {
             windParticleSeed(p, false);
         } else {
             p.position = next;
-            p.velocity = sceneGISWindSample(next).xyz;
         }
     }
 }

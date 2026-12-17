@@ -3,11 +3,7 @@ import RuntimeError from "../../../Core/RuntimeError.js";
 import WebGLConstants from "../../../Core/WebGLConstants.js";
 import Sync from "../../../Renderer/Sync.js";
 
-/**
- * Snapshot one cell through existing native PBO/fence resources.
- * @private
- */
-function SceneGISWindQuery(simulation, cell) {
+function readCell(simulation, cell, index) {
   const solver = simulation._solver,
     tracer = simulation._tracer,
     c = simulation._config;
@@ -17,8 +13,7 @@ function SceneGISWindQuery(simulation, cell) {
   let fence,
     timer,
     done = false;
-  const version = simulation._version,
-    time = simulation.simulationTime;
+  const version = simulation._version;
   let rejectPromise;
   function cleanup() {
     done = true;
@@ -26,8 +21,12 @@ function SceneGISWindQuery(simulation, cell) {
     fence?.destroy();
     buffers.forEach((b) => b.destroy());
     simulation._queries.delete(query);
+    simulation._pendingSamples -= query.count;
   }
   const query = {
+    version,
+    index,
+    count: 1,
     cancel() {
       if (!done) {
         cleanup();
@@ -38,7 +37,7 @@ function SceneGISWindQuery(simulation, cell) {
     },
   };
   simulation._queries.add(query);
-  return new Promise((resolve, reject) => {
+  query.promise = new Promise((resolve, reject) => {
     rejectPromise = reject;
     try {
       for (const framebuffer of [solver.macros, tracer.buffers[tracer.index]]) {
@@ -64,21 +63,8 @@ function SceneGISWindQuery(simulation, cell) {
               t = new Float32Array(4);
             buffers[0].getBufferData(v);
             buffers[1].getBufferData(t);
-            const solid =
-              c.solidMask[
-                cell.x + c.dimensions.x * (cell.y + c.dimensions.y * cell.z)
-              ] === 1;
             cleanup();
-            resolve({
-              velocity: new Cartesian3(v[0], v[1], v[2]),
-              density: v[3],
-              concentration: t[0],
-              tracerCfl: t[1],
-              solid,
-              cell,
-              version,
-              simulationTime: time,
-            });
+            resolve({ v, t, solid: c.solidMask[index] === 1 });
           } else if (performance.now() >= deadline) {
             cleanup();
             reject(new RuntimeError("Wind sample GPU fence timed out."));
@@ -96,5 +82,34 @@ function SceneGISWindQuery(simulation, cell) {
       reject(error);
     }
   });
+  return query;
+}
+
+/** Share in-flight readback, never the caller's mutable result. @private */
+function SceneGISWindQuery(simulation, cell) {
+  const n = simulation._config.dimensions;
+  const index = cell.x + n.x * (cell.y + n.y * cell.z);
+  const version = simulation._version;
+  const simulationTime = simulation.simulationTime;
+  simulation._pendingSamples++;
+  let query;
+  for (const pending of simulation._queries) {
+    if (pending.version === version && pending.index === index) {
+      query = pending;
+      query.count++;
+      break;
+    }
+  }
+  query ??= readCell(simulation, cell, index);
+  return query.promise.then(({ v, t, solid }) => ({
+    velocity: new Cartesian3(v[0], v[1], v[2]),
+    density: v[3],
+    concentration: t[0],
+    tracerCfl: t[1],
+    solid,
+    cell,
+    version,
+    simulationTime,
+  }));
 }
 export default SceneGISWindQuery;

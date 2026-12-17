@@ -14,6 +14,32 @@ import lattice from "../../../Shaders/SceneGIS/Wind/SceneGISWindLattice.js";
 import collision from "../../../Shaders/SceneGIS/Wind/SceneGISWindCollision.js";
 import macro from "../../../Shaders/SceneGIS/Wind/SceneGISWindMacro.js";
 
+function atlasColumns(n, limit) {
+  const max = Math.min(n.z, Math.floor(limit / n.x));
+  let columns = 0;
+  let slots = Infinity;
+  let edge = Infinity;
+  for (let i = 1; i <= max; i++) {
+    const rows = Math.ceil(n.z / i);
+    const longest = Math.max(i * n.x, rows * n.y);
+    const capacity = i * rows;
+    if (
+      longest <= limit &&
+      (capacity < slots || (capacity === slots && longest < edge))
+    ) {
+      columns = i;
+      slots = capacity;
+      edge = longest;
+    }
+  }
+  if (!columns) {
+    throw new RuntimeError(
+      "Wind atlas exceeds the context texture dimension limit.",
+    );
+  }
+  return columns;
+}
+
 function target(solver, count) {
   const textures = [];
   try {
@@ -85,14 +111,10 @@ function SceneGISWindSolver(context, config) {
     );
   }
   const n = config.dimensions;
-  this.columns = Math.min(n.z, Math.ceil(Math.sqrt((n.y * n.z) / n.x)));
+  this.columns = atlasColumns(n, ContextLimits.maximumTextureSize);
   this.width = this.columns * n.x;
   this.height = Math.ceil(n.z / this.columns) * n.y;
-  if (Math.max(this.width, this.height) > ContextLimits.maximumTextureSize) {
-    throw new RuntimeError(
-      "Wind atlas exceeds the context texture dimension limit.",
-    );
-  }
+
   this.context = context;
   this.config = config;
   this.targets = [];
@@ -106,12 +128,15 @@ function SceneGISWindSolver(context, config) {
   this.renderState = RenderState.fromCache({
     viewport: new BoundingRectangle(0, 0, this.width, this.height),
   });
+  const singlePass =
+    ContextLimits.maximumColorAttachments >= 5 &&
+    ContextLimits.maximumDrawBuffers >= 5;
   this.uniforms = {
-    u_f0: () => this.buffers[this.index][0].getColorTexture(0),
-    u_f1: () => this.buffers[this.index][0].getColorTexture(1),
-    u_f2: () => this.buffers[this.index][0].getColorTexture(2),
-    u_f3: () => this.buffers[this.index][0].getColorTexture(3),
-    u_f4: () => this.buffers[this.index][1].getColorTexture(0),
+    u_f0: () => this.buffers[this.index].textures[0],
+    u_f1: () => this.buffers[this.index].textures[1],
+    u_f2: () => this.buffers[this.index].textures[2],
+    u_f3: () => this.buffers[this.index].textures[3],
+    u_f4: () => this.buffers[this.index].textures[4],
     u_solid: () => this.solid,
     u_dimensions: () => config.dimensions,
     u_columns: () => this.columns,
@@ -128,19 +153,24 @@ function SceneGISWindSolver(context, config) {
   };
   try {
     for (let i = 0; i < 2; i++) {
-      this.buffers.push([target(this, 4), target(this, 1)]);
+      const main = target(this, singlePass ? 5 : 4);
+      const last = singlePass ? undefined : target(this, 1);
+      const textures = Array.from({ length: 5 }, (_, j) =>
+        j === 4 && last ? last.getColorTexture(0) : main.getColorTexture(j),
+      );
+      this.buffers.push({ main, last, textures });
     }
     this.macros = target(this, 1);
     this.velocity = this.macros.getColorTexture(0);
     const mask = new Uint8Array(this.width * this.height * 4);
     for (let z = 0; z < n.z; z++) {
+      const start =
+        (z % this.columns) * n.x +
+        this.width * Math.floor(z / this.columns) * n.y;
       for (let y = 0; y < n.y; y++) {
         for (let x = 0; x < n.x; x++) {
-          const pixel =
-            x +
-            (z % this.columns) * n.x +
-            this.width * (y + Math.floor(z / this.columns) * n.y);
-          mask[pixel * 4] = config.solidMask[x + n.x * (y + n.y * z)] * 255;
+          mask[(start + y * this.width + x) * 4] =
+            config.solidMask[x + n.x * (y + n.y * z)] * 255;
         }
       }
     }
@@ -155,8 +185,10 @@ function SceneGISWindSolver(context, config) {
       source: { width: this.width, height: this.height, arrayBufferView: mask },
     });
     this.byteLength += mask.byteLength;
-    this.collide = command(this, collision);
-    this.collideLast = command(this, collision, ["WIND_LAST"]);
+    this.collide = command(this, collision, singlePass ? ["WIND_ALL"] : []);
+    this.collideLast = singlePass
+      ? undefined
+      : command(this, collision, ["WIND_LAST"]);
     this.publish = command(this, macro);
     this.reset();
   } catch (error) {
@@ -166,8 +198,10 @@ function SceneGISWindSolver(context, config) {
 }
 SceneGISWindSolver.prototype.step = function () {
   const output = this.buffers[1 - this.index];
-  draw(this, this.collide, output[0]);
-  draw(this, this.collideLast, output[1]);
+  draw(this, this.collide, output.main);
+  if (this.collideLast) {
+    draw(this, this.collideLast, output.last);
+  }
   this.index = 1 - this.index;
   draw(this, this.publish, this.macros);
 };

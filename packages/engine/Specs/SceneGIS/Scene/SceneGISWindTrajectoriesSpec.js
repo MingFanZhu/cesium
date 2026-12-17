@@ -301,6 +301,55 @@ describe("SceneGIS/Scene/SceneGISWindTrajectories", function () {
     expect(targets.every((t) => t.isDestroyed())).toBeTrue();
     expect(textures.every((t) => !t.isDestroyed())).toBeTrue();
   });
+  it("caches adjacent RK2 endpoints until the field changes and stops at solids", function () {
+    setup({
+      showParticles: false,
+      showStreamlines: true,
+      obstacle: true,
+      streamlineSeeds: [
+        new Cartesian3(-2, 0.5, 4.5),
+        new Cartesian3(-2, 2.5, 4.5),
+      ],
+      streamlineSegments: 9,
+    });
+    const lines = view._streamlines;
+    expect(lines.trace).toBeUndefined();
+    const direct = scene.context.readPixels();
+    render();
+    expect(scene.context.readPixels()).toEqual(direct);
+    const target = lines.trace.framebuffer;
+    const points = read(target.getColorTexture(0));
+    expect(points.slice(32, 36)).toEqualEpsilon([0, 0.5, 4.5, 1], 1e-6);
+    expect(points.slice(40, 44)).toEqualEpsilon([0.5, 0.5, 4.5, 1], 1e-6);
+    expect(points.slice(72, 76)).toEqualEpsilon([1, 0.5, 4.5, 0], 1e-6);
+    expect(points.slice(76, 80)).toEqualEpsilon([2.5, 2.5, 4.5, 1], 1e-6);
+    expect(lines.command.count).toBe(10);
+    spyOn(lines.trace, "execute").and.callThrough();
+    view.colorMaximum = 2;
+    camera(30);
+    render();
+    expect(lines.trace.execute).not.toHaveBeenCalled();
+    field.version++;
+    render();
+    expect(lines.cached).toBeFalse();
+    expect(lines.trace.execute).not.toHaveBeenCalled();
+    render();
+    expect(lines.trace.execute).toHaveBeenCalledTimes(1);
+    scene.primitives.remove(view);
+    expect(target.isDestroyed()).toBeTrue();
+    expect(lines.seeds.isDestroyed()).toBeTrue();
+  });
+  it("omits coincident heads only at exact history ticks", function () {
+    setup({ showTrails: true, trailDuration: 4, trailSegments: 8 });
+    const p = view._particles;
+    expect(p.drawCount).toBe(0);
+    render(0.5);
+    expect(p.count).toBe(2);
+    expect(p.trails.instanceCount).toBe(view.particleCount);
+    render(0.6);
+    expect(p.trails.instanceCount).toBe(2 * view.particleCount);
+    expect(p.ages[p.head]).toEqualEpsilon(0.1, 1e-8);
+  });
   it("bounds retained samples when a batch exceeds the trail duration", function () {
     setup({ showTrails: true, trailDuration: 2, trailSegments: 4 });
     const p = view._particles;
