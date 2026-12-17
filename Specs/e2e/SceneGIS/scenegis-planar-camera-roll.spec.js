@@ -147,3 +147,111 @@ for (const projection of ["perspective", "orthographic"]) {
     );
   });
 }
+
+test("Planar quantized terrain keeps drag, orbit and repeated center zoom anchored", async ({
+  page,
+}, info) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(
+    "/Specs/e2e/SceneGIS/fixtures/Planar/地形服务.html?format=mesh",
+  );
+  await page.waitForFunction(() => window.example?.world.tilesLoaded);
+  const center = await page.evaluate(async () => {
+    const C = await import("/Build/CesiumUnminified/index.js");
+    const { viewer } = window.example;
+    const controller = viewer.planarCameraController;
+    controller.inertiaTranslate =
+      controller.inertiaSpin =
+      controller.inertiaZoom =
+        0;
+    viewer.camera.setView({
+      destination: new C.Cartesian3(0, -90, 70),
+      orientation: { heading: 0, pitch: -Math.atan(70 / 90), roll: 0 },
+    });
+    viewer.render();
+    return {
+      x: viewer.canvas.clientWidth / 2,
+      y: viewer.canvas.clientHeight / 2,
+    };
+  });
+  await page.waitForFunction((pointer) => {
+    const { viewer, world } = window.example;
+    return (
+      world.tilesLoaded &&
+      !!world.pickTerrainFromWindowPosition(pointer, viewer.scene)
+    );
+  }, center);
+  await page.evaluate(() => {
+    window.example.viewer.useDefaultRenderLoop = false;
+  });
+  for (const button of ["left", "middle"]) {
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down({ button });
+    for (let step = 1; step <= 8; step++) {
+      await page.mouse.move(center.x + step * 4, center.y + step);
+      const pixel = await page.evaluate((button) => {
+        const { viewer } = window.example;
+        viewer.render();
+        const c = viewer.planarCameraController;
+        return viewer.scene.cartesianToCanvasCoordinates(
+          button === "left" ? c._panAnchor : c._rotatePivot,
+        );
+      }, button);
+      expect(pixel.x).toBeCloseTo(
+        center.x + (button === "left" ? step * 4 : 0),
+        0,
+      );
+      expect(pixel.y).toBeCloseTo(center.y + (button === "left" ? step : 0), 0);
+    }
+    await page.mouse.up({ button });
+    await page.evaluate(() => window.example.viewer.render());
+  }
+  await page.mouse.move(center.x, center.y);
+  const samples = await page.evaluate(async (center) => {
+    const { viewer, world } = window.example;
+    const result = [];
+    for (let i = 0; i < 24; i++) {
+      await new Promise(requestAnimationFrame);
+      const before = viewer.camera.positionWC.z;
+      const deltaY = i % 2 === 0 ? -40 : 40;
+      viewer.canvas.dispatchEvent(
+        new WheelEvent("wheel", {
+          clientX: center.x,
+          clientY: center.y,
+          deltaY,
+          bubbles: true,
+        }),
+      );
+      const start = performance.now();
+      viewer.render();
+      const renderMs = performance.now() - start;
+      const after = viewer.camera.positionWC.z;
+      const pixel = viewer.scene.cartesianToCanvasCoordinates(
+        viewer.planarCameraController._zoomAnchor,
+      );
+      const hit = world.pickTerrainFromWindowPosition(center, viewer.scene);
+      result.push({ deltaY, before, after, pixel, height: hit?.z, renderMs });
+    }
+    return result;
+  }, center);
+  await writeFile(
+    info.outputPath("terrain-wheel.json"),
+    JSON.stringify(samples, null, 2),
+  );
+  for (const sample of samples) {
+    expect(Number.isFinite(sample.height)).toBe(true);
+    expect((sample.after - sample.before) * sample.deltaY).toBeGreaterThan(0);
+    expect(sample.pixel.x).toBeCloseTo(center.x, 0);
+    expect(sample.pixel.y).toBeCloseTo(center.y, 0);
+  }
+  await expect(page.locator("#error")).toHaveText("");
+  expect(
+    await page.evaluate(() => {
+      const { viewer, destroy } = window.example;
+      destroy();
+      return viewer.isDestroyed();
+    }),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});

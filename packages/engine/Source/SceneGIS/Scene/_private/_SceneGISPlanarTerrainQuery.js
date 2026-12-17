@@ -205,30 +205,82 @@ function intersectsMeshBounds(mesh, ray) {
   );
 }
 
-function intersectTriangles(
-  mesh,
-  localRay,
-  ray,
-  clipping,
-  start,
-  end,
-  nearest,
-) {
-  for (let offset = start; offset < end; offset += 3) {
-    const t = IntersectionTests.rayTriangleParametric(
-      localRay,
-      getVertex(mesh, mesh.indices[offset], scratchVertex0),
-      getVertex(mesh, mesh.indices[offset + 1], scratchVertex1),
-      getVertex(mesh, mesh.indices[offset + 2], scratchVertex2),
-      false,
-    );
+function intersectTriangle(mesh, localRay, ray, clipping, offset, nearest) {
+  const t = IntersectionTests.rayTriangleParametric(
+    localRay,
+    getVertex(mesh, mesh.indices[offset], scratchVertex0),
+    getVertex(mesh, mesh.indices[offset + 1], scratchVertex1),
+    getVertex(mesh, mesh.indices[offset + 2], scratchVertex2),
+    false,
+  );
+  if (
+    defined(t) &&
+    t >= 0.0 &&
+    (!defined(nearest) || t < nearest) &&
+    !isClipped(clipping, ray, t)
+  ) {
+    nearest = t;
+  }
+  return nearest;
+}
+
+// The grid uses quantized coordinates before conversion to Float32. In
+// [-0.5, 0.5] a rounded vertex moves by at most half of a 2^-25 step.
+const gridPadding = 2 ** -26;
+
+function intersectQueryGrid(mesh, localRay, ray, clipping) {
+  const { origin, direction } = localRay;
+  const { minimum, maximum } = scratchInterval;
+  const size = mesh.queryGridDimension;
+  const offsets = mesh.queryGridOffsets;
+  const triangles = mesh.queryGridTriangles;
+  // Unlike heightmap rows, quantized cells run south to north.
+  const y0 = origin.y + direction.y * minimum + 0.5;
+  const y1 = origin.y + direction.y * maximum + 0.5;
+  const firstRow = Math.max(
+    0,
+    Math.floor((Math.min(y0, y1) - gridPadding) * size),
+  );
+  const lastRow = Math.min(
+    size - 1,
+    Math.floor((Math.max(y0, y1) + gridPadding) * size),
+  );
+  const interval = scratchRowInterval;
+  let nearest;
+  for (let row = firstRow; row <= lastRow; ++row) {
+    interval.minimum = minimum;
+    interval.maximum = maximum;
     if (
-      defined(t) &&
-      t >= 0.0 &&
-      (!defined(nearest) || t < nearest) &&
-      !isClipped(clipping, ray, t)
+      !updateSlab(
+        origin.y,
+        direction.y,
+        row / size - 0.5 - gridPadding,
+        (row + 1) / size - 0.5 + gridPadding,
+        interval,
+      )
     ) {
-      nearest = t;
+      continue;
+    }
+    const x0 = origin.x + direction.x * interval.minimum + 0.5;
+    const x1 = origin.x + direction.x * interval.maximum + 0.5;
+    const first = Math.max(
+      0,
+      Math.floor((Math.min(x0, x1) - gridPadding) * size),
+    );
+    const last = Math.min(
+      size - 1,
+      Math.floor((Math.max(x0, x1) + gridPadding) * size),
+    );
+    const end = offsets[row * size + last + 1];
+    for (let i = offsets[row * size + first]; i < end; ++i) {
+      nearest = intersectTriangle(
+        mesh,
+        localRay,
+        ray,
+        clipping,
+        triangles[i] * 3,
+        nearest,
+      );
     }
   }
   return nearest;
@@ -241,14 +293,7 @@ function intersectTerrain(tile, content, ray, clipping) {
     return undefined;
   }
   if (Number.isInteger(mesh.queryGridDimension)) {
-    return intersectTriangles(
-      mesh,
-      localRay,
-      ray,
-      clipping,
-      0,
-      mesh.surfaceIndexCount,
-    );
+    return intersectQueryGrid(mesh, localRay, ray, clipping);
   }
 
   // Heightmap surface indices are row-major, with two triangles per cell.
@@ -283,15 +328,17 @@ function intersectTerrain(tile, content, ray, clipping) {
     const x1 = (origin.x + direction.x * interval.maximum + 0.5) * columns;
     const first = Math.max(0, Math.floor(Math.min(x0, x1)) - 1);
     const last = Math.min(columns - 1, Math.floor(Math.max(x0, x1)) + 1);
-    nearest = intersectTriangles(
-      mesh,
-      localRay,
-      ray,
-      clipping,
-      (row * columns + first) * 6,
-      (row * columns + last + 1) * 6,
-      nearest,
-    );
+    const end = (row * columns + last + 1) * 6;
+    for (let offset = (row * columns + first) * 6; offset < end; offset += 3) {
+      nearest = intersectTriangle(
+        mesh,
+        localRay,
+        ray,
+        clipping,
+        offset,
+        nearest,
+      );
+    }
   }
   return nearest;
 }

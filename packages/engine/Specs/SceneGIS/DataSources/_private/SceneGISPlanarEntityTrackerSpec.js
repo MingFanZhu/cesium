@@ -393,6 +393,26 @@ describe("SceneGIS/DataSources/_private/SceneGISPlanarEntityTracker", function (
     expect(controller._trackingSuspensionCount).toBe(1);
   });
 
+  it("follows without an input controller and suspends one registered later", function () {
+    createWidget(false);
+    const time = widget.clock.currentTime;
+    const entity = createEntity({ viewFrom: new Cartesian3(0, -30, 40) });
+    widget.trackedEntity = entity;
+    const host = widget.scene.controllerHost;
+    host.update(widget.scene, time);
+    entity.position.setValue(new Cartesian3(15, 25, 7));
+    host.update(widget.scene, time);
+    expect(widget.camera.positionWC).toEqual(new Cartesian3(15, -5, 47));
+    controller = new SceneGISPlanarCameraController({
+      world: widget.scene.world,
+    });
+    widget.addController(controller);
+    host.update(widget.scene, time);
+    expect(controller._trackingSuspensionCount).toBe(1);
+    widget.trackedEntity = undefined;
+    expect(controller._trackingSuspensionCount).toBe(0);
+  });
+
   it("reconciles replacement input controllers during position gaps and direct flights", function () {
     createWidget();
     const world = widget.scene.world;

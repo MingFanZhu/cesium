@@ -326,24 +326,12 @@ describe("SceneGIS/Scene/_SceneGISPlanarTerrainQuery", function () {
     ).toBeUndefined();
   });
 
-  it("uses the bounded quantized query grid and true irregular triangles", function () {
+  function createQuantizedTile(terrainData) {
     const extent = new DirectSceneGISPlanarExtent({
       minimumX: -128.0,
       minimumY: -128.0,
       maximumX: 128.0,
       maximumY: 128.0,
-    });
-    const terrainData = new SceneGISPlanarQuantizedMeshTerrainData({
-      quantizedVertices: new Uint16Array([
-        0, 32767, 0, 32767, 0, 0, 32767, 32767, 0, 32767, 16384, 8192,
-      ]),
-      indices: new Uint16Array([0, 1, 2, 1, 3, 2]),
-      westIndices: new Uint16Array([0, 2]),
-      southIndices: new Uint16Array([0, 1]),
-      eastIndices: new Uint16Array([1, 3]),
-      northIndices: new Uint16Array([2, 3]),
-      quantizedMinimumHeight: -10.0,
-      quantizedMaximumHeight: 90.0,
     });
     const task = terrainData._createMeshTaskPayload(extent, 4.0, -100.0);
     const mesh = finalizeSceneGISPlanarTerrainMesh(
@@ -359,23 +347,114 @@ describe("SceneGIS/Scene/_SceneGISPlanarTerrainQuery", function () {
         return false;
       },
     };
+
+    return { tile, content };
+  }
+
+  function createValley() {
+    const size = 33;
+    const count = size * size;
+    const vertices = new Uint16Array(count * 3);
+    const indices = [];
+    for (let y = 0; y < size; ++y) {
+      for (let x = 0; x < size; ++x) {
+        const i = y * size + x;
+        vertices[i] = Math.round((32767 * x) / (size - 1));
+        vertices[count + i] = Math.round((32767 * y) / (size - 1));
+        vertices[2 * count + i] = Math.abs(2 * vertices[i] - 32767);
+        if (x < size - 1 && y < size - 1) {
+          indices.push(i, i + 1, i + size, i + 1, i + 1 + size, i + size);
+        }
+      }
+    }
+    const edge = (index) =>
+      Uint16Array.from({ length: size }, (_, i) => index(i));
+    return createQuantizedTile(
+      new SceneGISPlanarQuantizedMeshTerrainData({
+        quantizedVertices: vertices,
+        indices: new Uint16Array(indices),
+        westIndices: edge((i) => i * size),
+        eastIndices: edge((i) => i * size + size - 1),
+        southIndices: edge((i) => i),
+        northIndices: edge((i) => (size - 1) * size + i),
+        quantizedMinimumHeight: 0,
+        quantizedMaximumHeight: 128,
+      }),
+    );
+  }
+
+  it("only tests the occupied quantized cell for an interior vertical ray", function () {
+    const fixture = createValley();
+    const snapshot = [snapshotEntry(fixture)];
+    const mesh = fixture.content.mesh;
+    const intersect = spyOn(
+      IntersectionTests,
+      "rayTriangleParametric",
+    ).and.callThrough();
+    const hit = SceneGISPlanarTerrainQuery.pick(
+      snapshot,
+      1,
+      new Ray(new Cartesian3(32.25, -48.375, -10), Cartesian3.UNIT_Z),
+    );
+    expect(hit.z).toBeCloseTo(32.25, 4);
+    const size = mesh.queryGridDimension;
+    const cell =
+      Math.floor(((128 - 48.375) * size) / 256) * size +
+      Math.floor(((128 + 32.25) * size) / 256);
+    expect(intersect.calls.count()).toBe(
+      mesh.queryGridOffsets[cell + 1] - mesh.queryGridOffsets[cell],
+    );
+    expect(intersect.calls.count()).toBeLessThan(mesh.surfaceIndexCount / 3);
+  });
+
+  it("keeps both quantized slopes at grid boundaries and continues past a clipped slope", function () {
+    const snapshot = [snapshotEntry(createValley())];
+    for (const sign of [-1, 1]) {
+      const ray = {
+        origin: new Cartesian3(-200 * sign, 200 * sign, 64),
+        direction: new Cartesian3(2 * sign, -2 * sign, 0),
+      };
+      const near = SceneGISPlanarTerrainQuery.pick(snapshot, 1, ray);
+      expect(near.x).toBeCloseTo(-64 * sign, 4);
+      const far = SceneGISPlanarTerrainQuery.pick(snapshot, 1, ray, undefined, {
+        isClipped: (point) => point.x * sign < 0,
+      });
+      expect(far.x).toBeCloseTo(64 * sign, 4);
+    }
+    const edge = SceneGISPlanarTerrainQuery.pick(
+      snapshot,
+      1,
+      new Ray(new Cartesian3(128, 128, 150), new Cartesian3(0, 0, -1)),
+    );
+    expect(edge.z).toBeCloseTo(128, 6);
+  });
+
+  it("uses the bounded quantized query grid and true irregular triangles", function () {
+    const terrainData = new SceneGISPlanarQuantizedMeshTerrainData({
+      quantizedVertices: new Uint16Array([
+        0, 32767, 0, 32767, 0, 0, 32767, 32767, 0, 32767, 16384, 8192,
+      ]),
+      indices: new Uint16Array([0, 1, 2, 1, 3, 2]),
+      westIndices: new Uint16Array([0, 2]),
+      southIndices: new Uint16Array([0, 1]),
+      eastIndices: new Uint16Array([1, 3]),
+      northIndices: new Uint16Array([2, 3]),
+      quantizedMinimumHeight: -10.0,
+      quantizedMaximumHeight: 90.0,
+    });
+    const fixture = createQuantizedTile(terrainData);
+    const { tile, content } = fixture;
     const x = 32.0;
     const y = -48.0;
     const height = SceneGISPlanarTerrainQuery.getHeight(tile, content, x, y);
     expect(height).toBeDefined();
-    expect(height).toBeCloseTo(terrainData.interpolateHeight(extent, x, y), 4);
+    expect(height).toBeCloseTo(
+      terrainData.interpolateHeight(tile.extent, x, y),
+      4,
+    );
     expect(
       SceneGISPlanarTerrainQuery.pick(
-        [
-          {
-            tile,
-            content,
-            mesh,
-            source: "DIRECT",
-            revision: 1,
-            key: tile.key,
-          },
-        ],
+        [snapshotEntry(fixture)],
         1,
         new Ray(new Cartesian3(x, y, 100.0), new Cartesian3(0, 0, -1)),
       ).z,

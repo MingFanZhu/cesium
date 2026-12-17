@@ -1730,6 +1730,46 @@ describe("SceneGIS/Scene/SceneGISPlanarCameraController", function () {
     expect(homeSpy).not.toHaveBeenCalled();
   });
 
+  it("shares one center terrain query per wheel update without caching depth or the relationship plane", function () {
+    const scene = createWidget();
+    scene.camera.frustum = perspective();
+    controller = new SceneGISPlanarCameraController({ world });
+    widget.addController(controller);
+    controller.viewHome(scene);
+    controller.firstUpdate(scene, JulianDate.now());
+    const center = new Cartesian2(
+      scene.canvas.clientWidth / 2,
+      scene.canvas.clientHeight / 2,
+    );
+    const depth = spyOn(scene, "pickPosition").and.returnValue(undefined);
+    const terrain = spyOn(world, "pickTerrain").and.callFake((ray, result) =>
+      intersectRayAtHeight(ray, 15, result),
+    );
+    const plane = spyOn(world, "pick").and.callThrough();
+    spyOn(world, "getTerrainHeight").and.returnValue(5);
+    function wheel(pointer) {
+      queueMovement(CameraEventType.WHEEL, pointer, new Cartesian2(0, 1));
+      Cartesian2.clone(pointer, controller._aggregator._currentMousePosition);
+      controller.update(scene, JulianDate.now());
+    }
+    wheel(center);
+    expect(controller._zoomAnchor.z).toBeCloseTo(15, 8);
+    expect(terrain).toHaveBeenCalledTimes(1);
+    depth.and.returnValue(new Cartesian3(0, 0, 25));
+    wheel(center);
+    expect(controller._zoomAnchor.z).toBe(25);
+    expect(terrain).toHaveBeenCalledTimes(2);
+    depth.and.returnValue(undefined);
+    terrain.and.returnValue(undefined);
+    wheel(center);
+    expect(terrain).toHaveBeenCalledTimes(3);
+    expect(plane).toHaveBeenCalledTimes(1);
+    expect(controller._zoomAnchor.z).toBe(0);
+    wheel(new Cartesian2(center.x + 0.1, center.y));
+    expect(terrain).toHaveBeenCalledTimes(5);
+    expect(depth).toHaveBeenCalledTimes(4);
+  });
+
   it("keeps reusable nonzero zoom anchors for perspective and orthographic views", function () {
     const scene = createWidget();
     controller = new SceneGISPlanarCameraController({ world });
@@ -1783,6 +1823,37 @@ describe("SceneGIS/Scene/SceneGISPlanarCameraController", function () {
     widget.addController(controller);
     expect(controller._aggregator).not.toBe(first);
     expect(controller._aggregator.isDestroyed()).toBe(false);
+  });
+
+  it("keeps replacement input suspended until the current camera flight ends", function () {
+    const scene = createWidget();
+    scene.camera.frustum = perspective();
+    const previous = new SceneGISPlanarCameraController({ world });
+    widget.addController(previous);
+    previous.viewHome(scene);
+    scene.camera.flyTo({
+      destination: new Cartesian3(40, -20, 90),
+      duration: 1,
+    });
+    widget.removeController(previous);
+    controller = new SceneGISPlanarCameraController({ world });
+    widget.addController(controller);
+    const before = Cartesian3.clone(scene.camera.positionWC);
+    const height = spyOn(world, "getTerrainHeight").and.callThrough();
+    controller.firstUpdate(scene, JulianDate.now());
+    queueMovement(
+      CameraEventType.WHEEL,
+      new Cartesian2(100, 50),
+      new Cartesian2(0, 10),
+    );
+    controller.update(scene, JulianDate.now());
+    expect(height).not.toHaveBeenCalled();
+    expect(scene.camera.positionWC).toEqual(before);
+    scene.camera.cancelFlight();
+    expect(previous._flightSuspensionCount).toBe(0);
+    controller.update(scene, JulianDate.now());
+    expect(scene.camera.positionWC).toEqual(before);
+    expect(height).toHaveBeenCalled();
   });
 
   it("processes drag before wheel and has no residual input", function () {
@@ -2941,6 +3012,10 @@ describe("Scene/Controllers/ControllerHost/SceneGISPlanarCameraController", func
     expect(localController._flightSuspensionCount).toBe(1);
     expect(localController._trackingSuspensionCount).toBe(2);
 
+    localController._resumeFromCameraFlight(firstTrackingToken);
+    localController._resumeFromEntityTracking(flightToken);
+    expect(localController._flightSuspensionCount).toBe(1);
+    expect(localController._trackingSuspensionCount).toBe(2);
     localController._resumeFromEntityTracking(firstTrackingToken);
     localController._resumeFromCameraFlight(flightToken);
     localController._resumeFromEntityTracking(firstTrackingToken);

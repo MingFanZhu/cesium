@@ -59,7 +59,7 @@ const scratchWorldPose = {
   right: new Cartesian3(),
 };
 
-function validatePlanarCamera(camera) {
+function validatePlanarCamera(camera, frustumInfo = scratchFrustumInfo) {
   const scene = camera?._scene;
   const world = scene?.world;
   if (!(world instanceof SceneGISPlanarWorld)) {
@@ -75,7 +75,7 @@ function validatePlanarCamera(camera) {
       "Planar Camera view APIs require SceneMode.SCENE3D.",
     );
   }
-  getFrustumInfo(camera.frustum, scratchFrustumInfo);
+  getFrustumInfo(camera.frustum, frustumInfo);
   return world;
 }
 
@@ -206,7 +206,12 @@ function getExtentCenter(extent, result) {
 }
 
 function computeHomeState(camera, element, extent, padding, result) {
-  validatePlanarCamera(camera);
+  result = result ?? {
+    info: {},
+    target: new Cartesian3(),
+    position: new Cartesian3(),
+  };
+  validatePlanarCamera(camera, result.info);
   if (
     !defined(element) ||
     !Number.isFinite(element.clientWidth) ||
@@ -223,12 +228,7 @@ function computeHomeState(camera, element, extent, padding, result) {
       "The planar home padding must be finite and at least 1.0.",
     );
   }
-  result = result ?? {
-    info: {},
-    target: new Cartesian3(),
-    position: new Cartesian3(),
-  };
-  const info = getFrustumInfo(camera.frustum, result.info);
+  const info = result.info;
   const target = getExtentCenter(extent, result.target);
   const halfWidth = extent.width * padding * 0.5;
   const halfHeight = extent.height * padding * 0.5;
@@ -348,7 +348,13 @@ function getAxes(heading, pitch, direction, up, right, roll) {
 }
 
 function getHeadingPitch(camera, result) {
-  const pose = getWorldPose(camera, scratchWorldPose);
+  return getHeadingPitchFromPose(
+    getWorldPose(camera, scratchWorldPose),
+    result,
+  );
+}
+
+function getHeadingPitchFromPose(pose, result) {
   validateCameraAxes(pose);
   const direction = Cartesian3.normalize(pose.direction, scratchLocalDirection);
   const horizontalMagnitude = Math.hypot(direction.x, direction.y);
@@ -875,6 +881,7 @@ const SceneGISPlanarCamera = {
   getExtentCenter: getExtentCenter,
   getFrustumInfo: getFrustumInfo,
   getHeadingPitch: getHeadingPitch,
+  getHeadingPitchFromPose,
   getHeadingPitchRoll: getHeadingPitchRoll,
   getOrthographicWidth: getOrthographicWidth,
   getChangedPercentage: getChangedPercentage,

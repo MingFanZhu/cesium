@@ -9,6 +9,8 @@ import CameraEventType from "../../Scene/CameraEventType.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import SceneGISPlanarWorld from "./SceneGISPlanarWorld.js";
 import SceneGISPlanarCamera from "./_private/_SceneGISPlanarCamera.js";
+import Inertia from "./_private/_SceneGISPlanarCameraInertia.js";
+import Anchor from "./_private/_SceneGISPlanarNavigationAnchor.js";
 
 const MINIMUM_PITCH = -CesiumMath.PI_OVER_TWO;
 const MAXIMUM_PITCH = -CesiumMath.toRadians(5.0);
@@ -20,10 +22,7 @@ const MAXIMUM_WHEEL_RATIO = 0.1;
 const WHEEL_ZOOM_RATE = 5.0;
 const DEFAULT_MINIMUM_TERRAIN_CLEARANCE = 1.0;
 const TANGENT_RELEASE_PITCH_EPSILON = CesiumMath.EPSILON6;
-const INERTIA_MAXIMUM_CLICK_TIME = 0.4;
-const INERTIA_MINIMUM_MOVEMENT = 0.5;
 
-const scratchCenter = new Cartesian2();
 const scratchRay = { origin: new Cartesian3(), direction: new Cartesian3() };
 const scratchPoint = new Cartesian3();
 const scratchPoint2 = new Cartesian3();
@@ -37,6 +36,8 @@ const scratchCameraPose = {
   up: new Cartesian3(),
   right: new Cartesian3(),
 };
+const scratchOrientation = {};
+const scratchFrustumInfo = {};
 const scratchHome = {
   info: {},
   target: new Cartesian3(),
@@ -46,118 +47,6 @@ const scratchHome = {
 function validateBoolean(name, value) {
   if (typeof value !== "boolean") {
     throw new DeveloperError(`${name} must be a boolean.`);
-  }
-}
-
-function validateInertia(name, value) {
-  if (!Number.isFinite(value) || value < 0.0 || value >= 1.0) {
-    throw new DeveloperError(`${name} must be a finite number in [0.0, 1.0).`);
-  }
-}
-
-function getInertiaCoefficient(controller, type) {
-  if (type === CameraEventType.MIDDLE_DRAG) {
-    return controller._inertiaSpin;
-  }
-  return type === CameraEventType.LEFT_DRAG
-    ? controller._inertiaTranslate
-    : controller._inertiaZoom;
-}
-
-function recordInertia(controller, type, movement) {
-  const inertia = controller._inertia;
-  inertia.type = type;
-  inertia.running = false;
-  inertia.pressTime = controller._aggregator.getButtonPressTime(type);
-  Cartesian2.subtract(
-    movement.endPosition,
-    movement.startPosition,
-    inertia.delta,
-  );
-  Cartesian2.clone(movement.endPosition, inertia.movement.endPosition);
-}
-
-function getInertiaMovement(controller) {
-  const inertia = controller._inertia;
-  const type = inertia.type;
-  const aggregator = controller._aggregator;
-  if (!defined(type) || aggregator.isButtonDown(type)) {
-    return undefined;
-  }
-  const pressTime = inertia.pressTime;
-  const releaseTime = aggregator.getButtonReleaseTime(type);
-  const coefficient = getInertiaCoefficient(controller, type);
-  const clickTime = (releaseTime - pressTime) / 1000.0;
-  const elapsed = (Date.now() - releaseTime) / 1000.0;
-  if (
-    coefficient === 0.0 ||
-    !(clickTime >= 0.0 && clickTime < INERTIA_MAXIMUM_CLICK_TIME) ||
-    !(elapsed >= 0.0)
-  ) {
-    inertia.type = undefined;
-    return undefined;
-  }
-  // Match ScreenSpaceCameraController's release-time exponential decay.
-  const scale = 0.5 * Math.exp(-(1.0 - coefficient) * 25.0 * elapsed);
-  if (Cartesian2.magnitude(inertia.delta) * scale < INERTIA_MINIMUM_MOVEMENT) {
-    inertia.type = undefined;
-    return undefined;
-  }
-  const movement = inertia.movement;
-  Cartesian2.clone(movement.endPosition, movement.startPosition);
-  Cartesian2.multiplyByScalar(inertia.delta, scale, movement.endPosition);
-  Cartesian2.add(
-    movement.startPosition,
-    movement.endPosition,
-    movement.endPosition,
-  );
-  inertia.running = true;
-  return movement;
-}
-
-function cancelInterruptedInertia(controller, scene) {
-  const inertia = controller._inertia;
-  if (!defined(inertia.type)) {
-    return;
-  }
-  const aggregator = controller._aggregator;
-  const pose = SceneGISPlanarCamera.getWorldPose(
-    scene.camera,
-    scratchCameraPose,
-  );
-  const previous = inertia.pose;
-  const changedPress =
-    aggregator.getButtonPressTime(inertia.type) !== inertia.pressTime;
-  const newPress =
-    changedPress ||
-    (aggregator.anyButtonDown && !aggregator.isButtonDown(inertia.type));
-  // Camera's world-coordinate getters can normalize its axes between updates.
-  const changedPose =
-    !Cartesian3.equals(pose.position, previous.position) ||
-    !Cartesian3.equalsEpsilon(
-      pose.direction,
-      previous.direction,
-      CesiumMath.EPSILON12,
-    ) ||
-    !Cartesian3.equalsEpsilon(pose.up, previous.up, CesiumMath.EPSILON12);
-  if (newPress || changedPose) {
-    const type = inertia.type;
-    inertia.type = undefined;
-    inertia.running = false;
-    if (
-      changedPose ||
-      !aggregator.isButtonDown(CameraEventType.LEFT_DRAG) ||
-      (changedPress && type === CameraEventType.LEFT_DRAG)
-    ) {
-      controller._panActive = false;
-    }
-    if (
-      changedPose ||
-      !aggregator.isButtonDown(CameraEventType.MIDDLE_DRAG) ||
-      (changedPress && type === CameraEventType.MIDDLE_DRAG)
-    ) {
-      controller._rotateActive = false;
-    }
   }
 }
 
@@ -181,118 +70,6 @@ function isWorldAlive(world) {
   return !world.isDestroyed();
 }
 
-function getCenter(scene, result) {
-  result.x = scene.canvas.clientWidth * 0.5;
-  result.y = scene.canvas.clientHeight * 0.5;
-  return result;
-}
-
-function getCameraSurfaceHeight(controller, position) {
-  const terrainHeight = controller._world.getTerrainHeight(position);
-  return Number.isFinite(terrainHeight) ? terrainHeight : 0.0;
-}
-
-function getUnboundedCenterTarget(controller, scene, surfaceHeight, result) {
-  const center = getCenter(scene, scratchCenter);
-  const ray = SceneGISPlanarCamera.getWindowRay(
-    scene.camera,
-    scene.canvas,
-    center,
-    scratchRay,
-  );
-  if (!ray) {
-    return undefined;
-  }
-  const terrainPosition = controller._world.pickTerrain(ray, result);
-  if (isFiniteCartesian3(terrainPosition)) {
-    return Cartesian3.clone(terrainPosition, result);
-  }
-  return intersectHorizontalPlane(ray, surfaceHeight, result);
-}
-
-function getCenterPlaneTarget(scene, height, result) {
-  const center = getCenter(scene, scratchCenter);
-  const ray = SceneGISPlanarCamera.getWindowRay(
-    scene.camera,
-    scene.canvas,
-    center,
-    scratchRay,
-  );
-  return ray && intersectHorizontalPlane(ray, height, result);
-}
-
-function isFiniteCartesian3(position) {
-  return (
-    defined(position) &&
-    Number.isFinite(position.x) &&
-    Number.isFinite(position.y) &&
-    Number.isFinite(position.z)
-  );
-}
-
-function isInsideExtent(extent, position) {
-  return (
-    position.x >= extent.minimumX &&
-    position.x <= extent.maximumX &&
-    position.y >= extent.minimumY &&
-    position.y <= extent.maximumY
-  );
-}
-
-function intersectHorizontalPlane(ray, height, result) {
-  if (
-    !defined(ray) ||
-    !isFiniteCartesian3(ray.origin) ||
-    !isFiniteCartesian3(ray.direction) ||
-    !Number.isFinite(height) ||
-    ray.direction.z === 0.0
-  ) {
-    return undefined;
-  }
-
-  const t = (height - ray.origin.z) / ray.direction.z;
-  if (!Number.isFinite(t) || t < 0.0) {
-    return undefined;
-  }
-
-  result.x = ray.origin.x + ray.direction.x * t;
-  result.y = ray.origin.y + ray.direction.y * t;
-  result.z = height;
-  return isFiniteCartesian3(result) ? result : undefined;
-}
-
-function resolveNavigationAnchor(controller, scene, windowPosition, result) {
-  const ray = SceneGISPlanarCamera.getWindowRay(
-    scene.camera,
-    scene.canvas,
-    windowPosition,
-    scratchRay,
-  );
-  if (!ray) {
-    return undefined;
-  }
-
-  const extent = controller._world.coordinateSystem.extent;
-  if (scene.pickPositionSupported) {
-    const depthPosition = scene.pickPosition(windowPosition, result);
-    if (
-      isFiniteCartesian3(depthPosition) &&
-      isInsideExtent(extent, depthPosition)
-    ) {
-      return Cartesian3.clone(depthPosition, result);
-    }
-  }
-
-  const terrainPosition = controller._world.pickTerrain(ray, result);
-  if (isFiniteCartesian3(terrainPosition)) {
-    return Cartesian3.clone(terrainPosition, result);
-  }
-  const referencePosition = controller._world.pick(ray, result);
-  return isFiniteCartesian3(referencePosition)
-    ? Cartesian3.clone(referencePosition, result)
-    : undefined;
-}
-
 function translateCamera(camera, translation) {
   const pose = SceneGISPlanarCamera.getWorldPose(camera, scratchCameraPose);
   Cartesian3.add(pose.position, translation, scratchPosition);
@@ -313,13 +90,16 @@ function applyTerrainClearance(controller, scene) {
     scene.camera,
     scratchCameraPose,
   );
-  if (!isFiniteCartesian3(worldPose.position)) {
+  if (!Anchor.isFiniteCartesian3(worldPose.position)) {
     throw new DeveloperError(
       "The planar camera position must be finite for terrain clearance.",
     );
   }
 
-  const surfaceHeight = getCameraSurfaceHeight(controller, worldPose.position);
+  const surfaceHeight = Anchor.getCameraSurfaceHeight(
+    controller,
+    worldPose.position,
+  );
   const minimumZ = surfaceHeight + controller._minimumTerrainClearance;
   const deltaZ = minimumZ - worldPose.position.z;
   if (!Number.isFinite(minimumZ) || !Number.isFinite(deltaZ)) {
@@ -340,7 +120,10 @@ function applyTerrainClearance(controller, scene) {
 
 function getRotationDistance(scene, pivot, windowAnchor, position) {
   const camera = scene.camera;
-  if (SceneGISPlanarCamera.getFrustumInfo(camera.frustum).perspective) {
+  if (
+    SceneGISPlanarCamera.getFrustumInfo(camera.frustum, scratchFrustumInfo)
+      .perspective
+  ) {
     Cartesian3.subtract(position, pivot, scratchPoint);
     return Math.hypot(scratchPoint.x, scratchPoint.y, scratchPoint.z);
   }
@@ -363,7 +146,10 @@ function positionForWindowAnchor(
   distance,
   result,
 ) {
-  const info = SceneGISPlanarCamera.getFrustumInfo(scene.camera.frustum);
+  const info = SceneGISPlanarCamera.getFrustumInfo(
+    scene.camera.frustum,
+    scratchFrustumInfo,
+  );
   const width = scene.canvas.clientWidth;
   const height = scene.canvas.clientHeight;
   const u = windowPosition.x / width;
@@ -446,7 +232,7 @@ function normalizeUndergroundTangent(controller, scene) {
     controller._rotateDistance,
     scratchPosition,
   );
-  if (!isFiniteCartesian3(scratchPosition)) {
+  if (!Anchor.isFiniteCartesian3(scratchPosition)) {
     return;
   }
   SceneGISPlanarCamera.setWorldPose(
@@ -509,24 +295,7 @@ function SceneGISPlanarCameraController(options) {
   this._inertiaSpin = 0.9;
   this._inertiaTranslate = 0.9;
   this._inertiaZoom = 0.8;
-  this._inertia = {
-    type: undefined,
-    running: false,
-    pressTime: undefined,
-    delta: new Cartesian2(),
-    pointer: new Cartesian2(),
-    zoomAnchorValid: false,
-    movement: {
-      startPosition: new Cartesian2(),
-      endPosition: new Cartesian2(),
-    },
-    pose: {
-      position: new Cartesian3(),
-      direction: new Cartesian3(),
-      up: new Cartesian3(),
-      right: new Cartesian3(),
-    },
-  };
+  this._inertia = Inertia.create();
   this._homePadding = 1.05;
   this._element = undefined;
   this._aggregator = undefined;
@@ -540,6 +309,7 @@ function SceneGISPlanarCameraController(options) {
   this._rotateHasSurfaceAnchor = false;
   this._rotatePitchDirection = 0.0;
   this._zoomAnchor = new Cartesian3();
+  this._centerSample = Anchor.createCenterSample();
   this._dragTarget = new Cartesian3();
   this._dragSurfaceHeight = undefined;
   this._target = new Cartesian3();
@@ -726,7 +496,7 @@ Object.defineProperties(SceneGISPlanarCameraController.prototype, {
       return this._inertiaSpin;
     },
     set: function (value) {
-      validateInertia("inertiaSpin", value);
+      Inertia.validate("inertiaSpin", value);
       this._inertiaSpin = value;
       if (value === 0.0 && this._inertia.type === CameraEventType.MIDDLE_DRAG) {
         this._inertia.type = undefined;
@@ -746,7 +516,7 @@ Object.defineProperties(SceneGISPlanarCameraController.prototype, {
       return this._inertiaTranslate;
     },
     set: function (value) {
-      validateInertia("inertiaTranslate", value);
+      Inertia.validate("inertiaTranslate", value);
       this._inertiaTranslate = value;
       if (value === 0.0 && this._inertia.type === CameraEventType.LEFT_DRAG) {
         this._inertia.type = undefined;
@@ -766,7 +536,7 @@ Object.defineProperties(SceneGISPlanarCameraController.prototype, {
       return this._inertiaZoom;
     },
     set: function (value) {
-      validateInertia("inertiaZoom", value);
+      Inertia.validate("inertiaZoom", value);
       this._inertiaZoom = value;
       if (value === 0.0 && this._inertia.type === CameraEventType.WHEEL) {
         this._inertia.type = undefined;
@@ -862,7 +632,7 @@ SceneGISPlanarCameraController.prototype._validateScene = function (scene) {
   if (scene.mode !== SceneMode.SCENE3D) {
     throw new DeveloperError("Planar navigation requires SceneMode.SCENE3D.");
   }
-  SceneGISPlanarCamera.getFrustumInfo(scene.camera.frustum);
+  SceneGISPlanarCamera.getFrustumInfo(scene.camera.frustum, scratchFrustumInfo);
   if (scene.screenSpaceCameraController.enableInputs !== false) {
     throw new DeveloperError(
       "Disable scene.screenSpaceCameraController.enableInputs before planar navigation.",
@@ -928,24 +698,30 @@ SceneGISPlanarCameraController.prototype._syncRig = function (
   clampTarget = true,
 ) {
   const camera = scene.camera;
-  let worldPose = SceneGISPlanarCamera.getWorldPose(camera, scratchCameraPose);
-  let surfaceHeight = defined(clearanceSurfaceHeight)
-    ? clearanceSurfaceHeight
-    : getCameraSurfaceHeight(this, worldPose.position);
-  let target = getUnboundedCenterTarget(
+  const worldPose = SceneGISPlanarCamera.getWorldPose(
+    camera,
+    scratchCameraPose,
+  );
+  const surfaceHeight =
+    clearanceSurfaceHeight ??
+    Anchor.getCameraSurfaceHeight(this, worldPose.position);
+  const target = Anchor.getUnboundedCenterTarget(
     this,
     scene,
     surfaceHeight,
-    scratchPoint,
+    this._centerSample,
   );
-  let pose = SceneGISPlanarCamera.getHeadingPitch(camera);
-  let locallyAbove = worldPose.position.z > surfaceHeight;
-  let above = defined(target) && worldPose.position.z > target.z;
+  const pose = SceneGISPlanarCamera.getHeadingPitchFromPose(
+    worldPose,
+    scratchOrientation,
+  );
+  const locallyAbove = worldPose.position.z > surfaceHeight;
+  const above = defined(target) && worldPose.position.z > target.z;
   const below = defined(target) && worldPose.position.z < target.z;
-  let negativePitch =
+  const negativePitch =
     pose.pitch >= MINIMUM_PITCH - PITCH_ROUND_TRIP_TOLERANCE &&
     pose.pitch <= MAXIMUM_PITCH + PITCH_ROUND_TRIP_TOLERANCE;
-  let valid =
+  const valid =
     defined(target) &&
     pose.valid &&
     (this._navigationMode === "surface"
@@ -956,33 +732,19 @@ SceneGISPlanarCameraController.prototype._syncRig = function (
       return false;
     }
     this.viewHome(scene);
-    worldPose = SceneGISPlanarCamera.getWorldPose(camera, scratchCameraPose);
-    surfaceHeight = getCameraSurfaceHeight(this, worldPose.position);
-    target = getUnboundedCenterTarget(this, scene, surfaceHeight, scratchPoint);
-    pose = SceneGISPlanarCamera.getHeadingPitch(camera);
-    locallyAbove = worldPose.position.z > surfaceHeight;
-    above = defined(target) && worldPose.position.z > target.z;
-    negativePitch =
-      pose.pitch >= MINIMUM_PITCH - PITCH_ROUND_TRIP_TOLERANCE &&
-      pose.pitch <= MAXIMUM_PITCH + PITCH_ROUND_TRIP_TOLERANCE;
-    valid =
-      defined(target) && pose.valid && locallyAbove && above && negativePitch;
-  }
-  if (!valid) {
-    return false;
+    return this._syncRig(scene, false, undefined, clampTarget);
   }
   if (clampTarget) {
-    this._applyTargetClamp(scene, target);
+    const moved = this._applyTargetClamp(scene, target);
+    if (moved) {
+      SceneGISPlanarCamera.getWorldPose(camera, worldPose);
+      SceneGISPlanarCamera.getHeadingPitchFromPose(worldPose, pose);
+    }
   } else {
     Cartesian3.clone(target, this._target);
   }
   this._surfaceHeight = surfaceHeight;
-  const synchronizedPose = SceneGISPlanarCamera.getHeadingPitch(camera);
-  const synchronizedWorldPose = SceneGISPlanarCamera.getWorldPose(
-    camera,
-    scratchCameraPose,
-  );
-  const synchronizedBelow = synchronizedWorldPose.position.z < this._target.z;
+  const synchronizedBelow = worldPose.position.z < this._target.z;
   const synchronizedMinimumPitch =
     this._navigationMode === "underground" || !synchronizedBelow
       ? MINIMUM_PITCH
@@ -991,10 +753,10 @@ SceneGISPlanarCameraController.prototype._syncRig = function (
     this._navigationMode === "underground" || synchronizedBelow
       ? MAXIMUM_UNDERGROUND_PITCH
       : MAXIMUM_PITCH;
-  this._heading = CesiumMath.zeroToTwoPi(synchronizedPose.heading);
-  this._roll = synchronizedPose.roll;
+  this._heading = CesiumMath.zeroToTwoPi(pose.heading);
+  this._roll = pose.roll;
   this._pitch = CesiumMath.clamp(
-    synchronizedPose.pitch,
+    pose.pitch,
     synchronizedMinimumPitch,
     synchronizedMaximumPitch,
   );
@@ -1016,7 +778,7 @@ SceneGISPlanarCameraController.prototype.firstUpdate = function (scene, time) {
   }
   this._validateScene(scene);
   this._scene = scene;
-  if (this._flightSuspensionCount > 0 || this._trackingSuspensionCount > 0) {
+  if (isInputSuspended(this, scene)) {
     this._clearInputState();
     return;
   }
@@ -1033,7 +795,7 @@ SceneGISPlanarCameraController.prototype._applyTargetClamp = function (
   height,
 ) {
   if (!defined(target)) {
-    target = getCenterPlaneTarget(scene, height, scratchPoint);
+    target = Anchor.getCenterPlaneTarget(scene, height, scratchPoint);
   }
   if (!target) {
     return;
@@ -1046,7 +808,9 @@ SceneGISPlanarCameraController.prototype._applyTargetClamp = function (
   if (!Cartesian3.equals(clamped, target)) {
     Cartesian3.subtract(clamped, target, scratchPoint2);
     translateCamera(scene.camera, scratchPoint2);
+    return true;
   }
+  return false;
 };
 
 SceneGISPlanarCameraController.prototype._pan = function (scene, movement) {
@@ -1054,7 +818,7 @@ SceneGISPlanarCameraController.prototype._pan = function (scene, movement) {
     const start = this._aggregator.getStartMousePosition(
       CameraEventType.LEFT_DRAG,
     );
-    const anchor = resolveNavigationAnchor(this, scene, start, this._panAnchor);
+    const anchor = Anchor.resolve(this, scene, start, this._panAnchor);
     if (!anchor) {
       return;
     }
@@ -1069,7 +833,8 @@ SceneGISPlanarCameraController.prototype._pan = function (scene, movement) {
     scratchRay,
   );
   const current =
-    ray && intersectHorizontalPlane(ray, this._panAnchor.z, scratchPoint);
+    ray &&
+    Anchor.intersectHorizontalPlane(ray, this._panAnchor.z, scratchPoint);
   if (!current) {
     return;
   }
@@ -1086,12 +851,7 @@ SceneGISPlanarCameraController.prototype._rotate = function (scene, movement) {
     const start = this._aggregator.getStartMousePosition(
       CameraEventType.MIDDLE_DRAG,
     );
-    const pivot = resolveNavigationAnchor(
-      this,
-      scene,
-      start,
-      this._rotatePivot,
-    );
+    const pivot = Anchor.resolve(this, scene, start, this._rotatePivot);
     this._rotateHasSurfaceAnchor = defined(pivot);
     if (!pivot) {
       // Middle-drag synchronization defers clamping until the pointer is picked.
@@ -1099,7 +859,7 @@ SceneGISPlanarCameraController.prototype._rotate = function (scene, movement) {
         this._applyTargetClamp(scene, undefined, this._target.z);
       }
       Cartesian3.clone(this._target, this._rotatePivot);
-      getCenter(scene, this._rotateWindowAnchor);
+      Anchor.getCenter(scene, this._rotateWindowAnchor);
     } else {
       Cartesian2.clone(start, this._rotateWindowAnchor);
     }
@@ -1181,7 +941,7 @@ SceneGISPlanarCameraController.prototype._rotate = function (scene, movement) {
     (belowPivot
       ? scratchPosition.z < this._rotatePivot.z
       : scratchPosition.z > this._rotatePivot.z);
-  if (!isFiniteCartesian3(scratchPosition) || !remainsOnPivotSide) {
+  if (!Anchor.isFiniteCartesian3(scratchPosition) || !remainsOnPivotSide) {
     return;
   }
   SceneGISPlanarCamera.setWorldPose(
@@ -1195,7 +955,7 @@ SceneGISPlanarCameraController.prototype._rotate = function (scene, movement) {
     if (this._rotateHasSurfaceAnchor) {
       // A valid pointer pivot owns the orbit, even when the center ray leaves
       // the extent. Translating the camera here would move that pivot on screen.
-      getCenterPlaneTarget(scene, this._dragTarget.z, this._target);
+      Anchor.getCenterPlaneTarget(scene, this._dragTarget.z, this._target);
     } else {
       this._applyTargetClamp(scene, undefined, this._dragTarget.z);
     }
@@ -1213,7 +973,10 @@ SceneGISPlanarCameraController.prototype._computeHomeState = function (scene) {
   );
 };
 
-SceneGISPlanarCameraController.prototype._getRanges = function (scene) {
+SceneGISPlanarCameraController.prototype._updateMinimumRange = function (
+  scene,
+  info,
+) {
   const extent = this._world.coordinateSystem.extent;
   const maxCoordinate = Math.max(
     Math.abs(extent.minimumX),
@@ -1223,7 +986,6 @@ SceneGISPlanarCameraController.prototype._getRanges = function (scene) {
     extent.width,
   );
   const pixels = Math.max(scene.canvas.clientWidth, scene.canvas.clientHeight);
-  const info = SceneGISPlanarCamera.getFrustumInfo(scene.camera.frustum);
   const coordinateResolution = Number.EPSILON * maxCoordinate * pixels;
   this._minimumRange = info.perspective
     ? Math.max(
@@ -1233,15 +995,16 @@ SceneGISPlanarCameraController.prototype._getRanges = function (scene) {
         coordinateResolution,
       )
     : coordinateResolution;
-  return this._computeHomeState(scene).maximumRange;
 };
 
 SceneGISPlanarCameraController.prototype._zoom = function (
   scene,
   movement,
   inertial = false,
+  center,
 ) {
-  const maximum = this._getRanges(scene);
+  const { info, maximumRange: maximum } = this._computeHomeState(scene);
+  this._updateMinimumRange(scene, info);
   const camera = scene.camera;
   const inertia = this._inertia;
   if (!inertial) {
@@ -1250,7 +1013,7 @@ SceneGISPlanarCameraController.prototype._zoom = function (
       inertia.pointer,
     );
     inertia.zoomAnchorValid = defined(
-      resolveNavigationAnchor(this, scene, inertia.pointer, this._zoomAnchor),
+      Anchor.resolve(this, scene, inertia.pointer, this._zoomAnchor, center),
     );
   }
   const pointer = inertia.pointer;
@@ -1262,7 +1025,6 @@ SceneGISPlanarCameraController.prototype._zoom = function (
     MAXIMUM_WHEEL_RATIO,
   );
   const factor = Math.exp(-WHEEL_ZOOM_RATE * ratio);
-  const info = SceneGISPlanarCamera.getFrustumInfo(camera.frustum);
   if (info.perspective) {
     const worldPose = SceneGISPlanarCamera.getWorldPose(
       camera,
@@ -1310,7 +1072,8 @@ SceneGISPlanarCameraController.prototype._zoom = function (
       pointer,
       scratchRay,
     );
-    const after = ray && intersectHorizontalPlane(ray, anchor.z, scratchPoint2);
+    const after =
+      ray && Anchor.intersectHorizontalPlane(ray, anchor.z, scratchPoint2);
     if (after) {
       Cartesian3.subtract(anchor, after, scratchPoint2);
       translateCamera(camera, scratchPoint2);
@@ -1339,11 +1102,7 @@ SceneGISPlanarCameraController.prototype._zoom = function (
  * @exception {DeveloperError} 控制器未连接、Scene/World/模式/视锥无效，或旧输入控制器仍启用。
  */
 SceneGISPlanarCameraController.prototype.update = function (scene, time) {
-  if (
-    !this._enabled ||
-    this._flightSuspensionCount > 0 ||
-    this._trackingSuspensionCount > 0
-  ) {
+  if (!this._enabled || isInputSuspended(this, scene)) {
     this._clearInputState();
     return;
   }
@@ -1353,7 +1112,7 @@ SceneGISPlanarCameraController.prototype.update = function (scene, time) {
       "The planar controller must be connected before update.",
     );
   }
-  cancelInterruptedInertia(this, scene);
+  Inertia.cancelInterrupted(this, scene);
   const clearanceSurfaceHeight = applyTerrainClearance(this, scene);
   const aggregator = this._aggregator;
   if (scene.canvas.clientWidth === 0 || scene.canvas.clientHeight === 0) {
@@ -1394,24 +1153,18 @@ SceneGISPlanarCameraController.prototype.update = function (scene, time) {
     if (dragRigReady && middleWillRun) {
       inputMayMoveCamera = true;
       this._panActive = false;
-      this._rotate(scene, aggregator.getMovement(CameraEventType.MIDDLE_DRAG));
+      const movement = aggregator.getMovement(CameraEventType.MIDDLE_DRAG);
+      this._rotate(scene, movement);
       if (this._rotateActive) {
-        recordInertia(
-          this,
-          CameraEventType.MIDDLE_DRAG,
-          aggregator.getMovement(CameraEventType.MIDDLE_DRAG),
-        );
+        Inertia.record(this, CameraEventType.MIDDLE_DRAG, movement);
       }
     } else if (dragRigReady && leftWillRun) {
       inputMayMoveCamera = true;
       this._rotateActive = false;
-      this._pan(scene, aggregator.getMovement(CameraEventType.LEFT_DRAG));
+      const movement = aggregator.getMovement(CameraEventType.LEFT_DRAG);
+      this._pan(scene, movement);
       if (this._panActive) {
-        recordInertia(
-          this,
-          CameraEventType.LEFT_DRAG,
-          aggregator.getMovement(CameraEventType.LEFT_DRAG),
-        );
+        Inertia.record(this, CameraEventType.LEFT_DRAG, movement);
       }
     }
     if (wheelMoving && this._enableZoom) {
@@ -1421,12 +1174,14 @@ SceneGISPlanarCameraController.prototype.update = function (scene, time) {
         : this._syncRig(scene, true, clearanceSurfaceHeight);
       if (wheelRigReady) {
         inputMayMoveCamera = true;
-        this._zoom(scene, aggregator.getMovement(CameraEventType.WHEEL));
-        recordInertia(
-          this,
-          CameraEventType.WHEEL,
-          aggregator.getMovement(CameraEventType.WHEEL),
+        const movement = aggregator.getMovement(CameraEventType.WHEEL);
+        this._zoom(
+          scene,
+          movement,
+          false,
+          dragStarting ? undefined : this._centerSample,
         );
+        Inertia.record(this, CameraEventType.WHEEL, movement);
       }
       if (dragActive) {
         Cartesian3.clone(this._dragTarget, this._target);
@@ -1434,7 +1189,7 @@ SceneGISPlanarCameraController.prototype.update = function (scene, time) {
       }
     }
     if (!middleMoving && !leftMoving && !wheelMoving) {
-      const movement = getInertiaMovement(this);
+      const movement = Inertia.getMovement(this);
       if (defined(movement)) {
         inputMayMoveCamera = true;
         if (inertia.type === CameraEventType.MIDDLE_DRAG) {
@@ -1470,59 +1225,68 @@ SceneGISPlanarCameraController.prototype.update = function (scene, time) {
   }
 };
 
+function isInputSuspended(controller, scene) {
+  // A replacement controller may join after the flight acquired its token.
+  return (
+    controller._flightSuspensionCount > 0 ||
+    controller._trackingSuspensionCount > 0 ||
+    defined(scene?.camera?._currentFlight)
+  );
+}
+
+function suspendInput(controller, scene, owner) {
+  if (controller._world !== scene.world || !defined(controller._aggregator)) {
+    throw new DeveloperError(
+      `The planar Camera controller must be registered for the ${owner} Scene.`,
+    );
+  }
+  controller._clearInputState();
+  if (owner === "flight") {
+    ++controller._flightSuspensionCount;
+  } else {
+    ++controller._trackingSuspensionCount;
+  }
+  return { controller, owner, active: true };
+}
+
+function resumeInput(controller, token, owner) {
+  if (
+    !token?.active ||
+    token.controller !== controller ||
+    token.owner !== owner
+  ) {
+    return;
+  }
+  token.active = false;
+  if (owner === "flight") {
+    --controller._flightSuspensionCount;
+  } else {
+    --controller._trackingSuspensionCount;
+  }
+}
+
 SceneGISPlanarCameraController.prototype._suspendForCameraFlight = function (
   scene,
 ) {
-  if (this._world !== scene.world || !defined(this._aggregator)) {
-    throw new DeveloperError(
-      "The planar Camera controller must be registered for the flight Scene.",
-    );
-  }
-  this._flightSuspensionCount++;
-  this._clearInputState();
-  return {
-    controller: this,
-    active: true,
-  };
+  return suspendInput(this, scene, "flight");
 };
 
 SceneGISPlanarCameraController.prototype._resumeFromCameraFlight = function (
   token,
 ) {
-  if (!defined(token) || token.controller !== this || !token.active) {
-    return;
-  }
-  token.active = false;
-  this._flightSuspensionCount = Math.max(0, this._flightSuspensionCount - 1);
+  resumeInput(this, token, "flight");
 };
 
 SceneGISPlanarCameraController.prototype._suspendForEntityTracking = function (
   scene,
 ) {
-  if (this._world !== scene.world || !defined(this._aggregator)) {
-    throw new DeveloperError(
-      "The planar Camera controller must be registered for the tracking Scene.",
-    );
-  }
-  this._trackingSuspensionCount++;
-  this._clearInputState();
-  return {
-    controller: this,
-    active: true,
-  };
+  return suspendInput(this, scene, "tracking");
 };
 
 SceneGISPlanarCameraController.prototype._resumeFromEntityTracking = function (
   token,
 ) {
-  if (!defined(token) || token.controller !== this || !token.active) {
-    return;
-  }
-  token.active = false;
-  this._trackingSuspensionCount = Math.max(
-    0,
-    this._trackingSuspensionCount - 1,
-  );
+  resumeInput(this, token, "tracking");
 };
 
 SceneGISPlanarCameraController._getRegisteredForScene = function (scene) {
@@ -1589,7 +1353,7 @@ SceneGISPlanarCameraController.prototype.viewHome = function (scene) {
   this._heading = 0.0;
   this._pitch = MINIMUM_PITCH;
   this._roll = 0.0;
-  this._getRanges(scene);
+  this._updateMinimumRange(scene, home.info);
 };
 
 export default SceneGISPlanarCameraController;

@@ -152,7 +152,7 @@ function synchronizeInputAuthority(tracker, scene) {
   const controller =
     SceneGISPlanarCameraController._getRegisteredForScene(scene);
   const currentToken = tracker._inputToken;
-  if (currentToken?.controller === controller && currentToken.active) {
+  if (currentToken?.active && currentToken.controller === controller) {
     return;
   }
   const nextToken = defined(controller)

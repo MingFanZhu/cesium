@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     channel: "chromium",
-    baseURL: "http://localhost:8080",
+    baseURL: process.env.SCENEGIS_TEST_BASE_URL ?? "http://localhost:8080",
     viewport: { width: 1280, height: 800 },
   },
 });
