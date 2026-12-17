@@ -47,7 +47,9 @@ function SceneGISLightCollection(options = Frozen.EMPTY_OBJECT) {
     );
   }
   this._scene = scene;
-  this._lights = [];
+  // Set iteration preserves registration order. Materialize indexed access
+  // only when needed, and share it between get() and view preparation.
+  this._orderedLights = undefined;
   this._inputs = undefined;
   this._emitters = new Map();
   this._members = new Set();
@@ -143,7 +145,7 @@ Object.defineProperties(SceneGISLightCollection.prototype, {
    */
   length: {
     get() {
-      return this._lights.length;
+      return this._members.size;
     },
   },
   /**
@@ -182,7 +184,7 @@ SceneGISLightCollection.prototype.add = function (light) {
     this._updateStripEmitter(light);
   }
   this._members.add(light);
-  this._lights.push(light);
+  this._orderedLights?.push(light);
   this._scene.requestRender();
   return light;
 };
@@ -192,13 +194,11 @@ SceneGISLightCollection.prototype.add = function (light) {
  * @returns {boolean} 是否已移除。
  */
 SceneGISLightCollection.prototype.remove = function (light) {
-  const index = this._lights.indexOf(light);
-  if (index === -1) {
+  if (!this._members.delete(light)) {
     return false;
   }
-  this._lights.splice(index, 1);
+  this._orderedLights = undefined;
   this._inputs = undefined;
-  this._members.delete(light);
   removePointEmitter(this, light);
   removeEmitter(this, light);
   this._scene.requestRender();
@@ -217,7 +217,7 @@ SceneGISLightCollection.prototype.removeAll = function () {
     removePrimitive(this, this._pointBatch);
     this._pointBatch = undefined;
   }
-  this._lights.length = 0;
+  this._orderedLights = undefined;
   this._inputs = undefined;
   this._scene.requestRender();
 };
@@ -330,7 +330,13 @@ SceneGISLightCollection.prototype.get = function (index) {
   if (!Number.isInteger(index) || index < 0 || index >= this.length) {
     throw new DeveloperError("index must be an integer in [0, length).");
   }
-  return this._lights[index];
+  return this._getLights()[index];
+};
+
+/** @private */
+SceneGISLightCollection.prototype._getLights = function () {
+  this._orderedLights ??= Array.from(this._members);
+  return this._orderedLights;
 };
 /**
  *  @returns {boolean} 集合是否已销毁。

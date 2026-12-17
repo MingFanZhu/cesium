@@ -118,17 +118,22 @@ SceneGISLightTiles.prototype._updateGrid = function (count, width, height) {
     this._headers = new Uint32Array(
       Math.ceil((columns * rows) / tableWidth) * tableWidth * 4,
     );
-    this._cursor = new Uint32Array(columns * rows);
+    this._cursor = new Int32Array(columns * rows + 1);
   }
   const headers = this._headers;
-  headers.fill(0);
+  // Accumulate row intervals in the same scratch space used for list offsets.
+  // The extra endpoint lets the last interval end just past the grid.
+  const cursor = this._cursor;
+  cursor.fill(0);
   const box = this._bounds;
   for (let i = 0; i < count; i++) {
     const b = i * 4;
+    const left = box[b];
+    const end = box[b + 2] + 1;
     for (let y = box[b + 1]; y <= box[b + 3]; y++) {
-      for (let x = box[b]; x <= box[b + 2]; x++) {
-        headers[(y * columns + x) * 4 + 1]++;
-      }
+      const row = y * columns;
+      cursor[row + left]++;
+      cursor[row + end]--;
     }
   }
   const headerRows = headers.length / indicesPerRow;
@@ -140,15 +145,18 @@ SceneGISLightTiles.prototype._updateGrid = function (count, width, height) {
   let total = 0;
   let maximum = 0;
   let references = 0;
+  let coverage = 0;
   for (let i = 0; i < columns * rows; i++) {
-    let length = headers[i * 4 + 1];
+    coverage += cursor[i];
+    let length = coverage;
     // A complete tile walks the view table directly. Use that representation
     // for any list which cannot fit in the remaining device texture height.
     if (length !== count && total + length > availableIndices) {
-      length = headers[i * 4 + 1] = count;
+      length = count;
     }
     headers[i * 4] = length === count ? 0 : total;
-    this._cursor[i] = total;
+    headers[i * 4 + 1] = length;
+    cursor[i] = total;
     if (length !== count) {
       total += length;
     }
@@ -172,15 +180,17 @@ SceneGISLightTiles.prototype._updateGrid = function (count, width, height) {
     this.texture?.destroy();
     this.texture = texture(context, capacityRows);
   }
-  // Ascending descriptor order preserves accumulation order relative to the
-  // global-list reference, including all lights in a fully overlapping tile.
-  for (let i = 0; i < count; i++) {
-    const b = i * 4;
-    for (let y = box[b + 1]; y <= box[b + 3]; y++) {
-      for (let x = box[b]; x <= box[b + 2]; x++) {
-        const tile = y * columns + x;
-        if (headers[tile * 4 + 1] !== count) {
-          this._indices[this._cursor[tile]++] = i;
+  if (total > 0) {
+    // Ascending descriptor order preserves accumulation order relative to the
+    // global-list reference, including all lights in a fully overlapping tile.
+    for (let i = 0; i < count; i++) {
+      const b = i * 4;
+      for (let y = box[b + 1]; y <= box[b + 3]; y++) {
+        for (let x = box[b]; x <= box[b + 2]; x++) {
+          const tile = y * columns + x;
+          if (headers[tile * 4 + 1] !== count) {
+            this._indices[cursor[tile]++] = i;
+          }
         }
       }
     }

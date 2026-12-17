@@ -7,6 +7,8 @@ function smooth(t) {
   return t * t * (3 - 2 * t);
 }
 
+const continuityBonus = 1.1;
+
 function weaker(a, b) {
   return a.score < b.score || (a.score === b.score && a.order > b.order);
 }
@@ -138,6 +140,22 @@ class SceneGISLightSelection {
     this._main = camera === collection._scene.camera;
   }
 
+  intersectsBlock(block) {
+    // The world box includes each light's range and both ends of every
+    // strip segment. Project its enclosing eye-space box with the same
+    // near plane and subpixel padding used by individual lights.
+    const view = this._view;
+    const center = Matrix4.multiplyByPoint(view, block.center, this._position);
+    const { x, y, z } = block.halfSize;
+    const rx =
+      Math.abs(view[0]) * x + Math.abs(view[4]) * y + Math.abs(view[8]) * z;
+    const ry =
+      Math.abs(view[1]) * x + Math.abs(view[5]) * y + Math.abs(view[9]) * z;
+    const rz =
+      Math.abs(view[2]) * x + Math.abs(view[6]) * y + Math.abs(view[10]) * z;
+    return project(this, center, rx, ry, rz, this._box) >= 0;
+  }
+
   considerEmitter(source, luminance) {
     if (this._fallbackSize > 0 && luminance > 0) {
       const p = Matrix4.multiplyByPoint(
@@ -216,11 +234,8 @@ class SceneGISLightSelection {
       source.intensity *
       luminance *
       (rectangle ? shape.width * shape.height : 1);
-    let score = (area * fade * power) / Math.max(1, distanceSquared);
-    if (this._main && this.mainWeights.has(shape)) {
-      score *= 1.1;
-    }
-    const entry = this._admit(score);
+    const score = (area * fade * power) / Math.max(1, distanceSquared);
+    const entry = this._admit(score, shape);
     if (!entry) {
       return;
     }
@@ -252,7 +267,7 @@ class SceneGISLightSelection {
     );
   }
 
-  _admit(score) {
+  _admit(score, shape) {
     const order = this.candidates++;
     const entries = this.entries;
     let entry;
@@ -266,9 +281,17 @@ class SceneGISLightSelection {
         }
       }
       entry = entries[0];
-      if (score <= entry.score) {
+      // Equal scores keep the earlier registration. Avoid a history lookup
+      // if even the maximum continuity bonus cannot displace the root.
+      if (score * continuityBonus <= entry.score) {
         return undefined;
       }
+    }
+    if (this._main && this.mainWeights.has(shape)) {
+      score *= continuityBonus;
+    }
+    if (order >= this._budget && score <= entry.score) {
+      return undefined;
     }
     entry.order = order;
     entry.score = score;

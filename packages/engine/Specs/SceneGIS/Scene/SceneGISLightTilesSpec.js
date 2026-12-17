@@ -180,6 +180,65 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
     expect(select).toHaveBeenCalledTimes(4);
   });
 
+  it("keeps indexed and drawn order through removals, appends and re-registration", function () {
+    const position = new Cartesian3(0, 0, -8);
+    const original = Array.from({ length: 80 }, () => add(position, 3));
+    prepare();
+    const first = lights.get(0);
+    for (let i = 0; i < original.length; i += 2) {
+      expect(lights.remove(original[i])).toBeTrue();
+      expect(lights.contains(original[i])).toBeFalse();
+    }
+    expect(lights.length).toBe(40);
+    expect(lights.remove(first)).toBeFalse();
+    expect(lights.get(0)).toBe(original[1]);
+    lights.add(first);
+    lights.add(first);
+    const last = add(position, 3, true);
+    const expected = original.filter((_v, i) => i % 2 === 1);
+    expected.push(first, last);
+    expect(lights.length).toBe(expected.length);
+    for (let i = 0; i < expected.length; i++) {
+      expect(lights.get(i)).toBe(expected[i]);
+    }
+    prepare();
+    const entries = lights._state.selection.entries;
+    expect(entries.length).toBe(expected.length);
+    for (let i = 0; i < entries.length; i++) {
+      expect(entries[i].source).toBe(expected[i]);
+    }
+    lights.removeAll();
+    lights.add(last);
+    prepare();
+    expect(lights.length).toBe(1);
+    expect(entries[0].source).toBe(last);
+  });
+
+  it("culls offscreen groups without losing markers or lights reaching in from outside", function () {
+    const outside = new Cartesian3(70, 0, -8);
+    const light = add(outside, 2);
+    light.emitterPixelSize = 4;
+    for (let i = 1; i < 64; ++i) {
+      add(outside, 2);
+    }
+    const selection = lights._state.selection;
+    const consider = spyOn(selection, "consider").and.callThrough();
+    prepare();
+    expect(consider).not.toHaveBeenCalled();
+    expect(lights.activeLightCount).toBe(0);
+    expect(lights._pointEmitters.has(light)).toBeTrue();
+    // The source stays outside the view. An in-place edit brings its sphere across the edge.
+    Cartesian3.clone(world(new Cartesian3(17, 0, -8)), light.position);
+    prepare();
+    expect(lights.activeLightCount).toBe(1);
+    expect(selection.entries[0].source).toBe(light);
+    light.range = 0.1;
+    prepare();
+    expect(lights.activeLightCount).toBe(0);
+    expect(lights.remove(light)).toBeTrue();
+    expect(lights._pointBatch).toBeUndefined();
+  });
+
   it("skips distant blocks while retaining their emitters and tracking lights that move into range", function () {
     lights.maximumLightingDistance = 15;
     const far = add(new Cartesian3(0, 0, -60), 2);
@@ -413,6 +472,52 @@ describe("SceneGIS/Scene/SceneGISLightTiles", function () {
       lights._state.tiles.parameters[4] / (light.color.red * light.intensity);
     expect(scaled).toBeGreaterThan(0);
     expect(scaled).toBeLessThan(1);
+  });
+
+  it("preserves ordered tile lists across row ends, full tiles and grid reuse", function () {
+    const left = add(new Cartesian3(-8, 0, -8), 10);
+    const right = add(new Cartesian3(8, 0, -8), 10);
+    const top = add(new Cartesian3(0, 8, -8), 10);
+    function checkGrid() {
+      prepare();
+      const { tiles, selection } = lights._state;
+      const { entries } = selection;
+      const { x: columns, y: rows } = tiles.grid;
+      let references = 0;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < columns; x++) {
+          const expected = [];
+          for (let i = 0; i < entries.length; i++) {
+            const e = entries[i];
+            if (x >= e.left && x <= e.right && y >= e.bottom && y <= e.top) {
+              expected.push(i);
+            }
+          }
+          references += expected.length;
+          const h = 4 * (y * columns + x);
+          const start = tiles._headers[h];
+          expect(tiles._headers[h + 1]).toBe(expected.length);
+          if (expected.length === entries.length) {
+            expect(start).toBe(0);
+          } else if (expected.length > 0) {
+            expect(
+              Array.from(
+                tiles._indices.subarray(start, start + expected.length),
+              ),
+            ).toEqual(expected);
+          }
+        }
+      }
+      expect(tiles.referenceCount).toBe(references);
+    }
+    checkGrid();
+    expect(lights._state.tiles.maximumTileCount).toBe(3);
+    left.range = right.range = top.range = 1;
+    checkGrid();
+    expect(lights._state.tiles.maximumTileCount).toBe(1);
+    left.range = right.range = top.range = 80;
+    checkGrid();
+    expect(lights._state.tiles.referenceCount).toBe(3 * 12);
   });
 
   it("uses a full view list for tiles whose indices would exceed the device height", function () {

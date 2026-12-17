@@ -96,11 +96,19 @@ function packLight(state, view, entry) {
 /** @private */
 const SceneGISLocalLights = {};
 
-function prepareBlock(collection, inputs, block, selection, main, direct) {
+function prepareBlock(
+  collection,
+  lights,
+  inputs,
+  block,
+  selection,
+  main,
+  direct,
+) {
   const length = direct ? block.end - block.start : block.emitters.length;
   for (let j = 0; j < length; ++j) {
     const i = direct ? block.start + j : block.emitters[j];
-    const light = collection._lights[i];
+    const light = lights[i];
     const kind = inputs.kinds[i];
     if (kind === stripKind) {
       if (main) {
@@ -160,7 +168,8 @@ SceneGISLocalLights.prepare = function (
     throw new DeveloperError("Local lighting requires SCENE3D.");
   }
   const inputs = collection._inputs ?? (collection._inputs = new LightInputs());
-  inputs.refresh(collection._lights);
+  const lights = collection._getLights();
+  inputs.refresh(lights);
   if (
     main &&
     inputs.mainViewReady &&
@@ -183,14 +192,16 @@ SceneGISLocalLights.prepare = function (
   let hasEnabledSources = false;
   for (const block of inputs.blocks) {
     if (block.dirty) {
-      block.update(collection._lights);
+      block.update(lights);
     }
     const enabled = lighting && block.hasEnabledSources;
     hasEnabledSources ||= enabled;
     const direct =
-      enabled && (distance === Infinity || !block.beyond(position, distance));
+      enabled &&
+      (distance === Infinity || !block.beyond(position, distance)) &&
+      selection.intersectsBlock(block);
     if (direct || main) {
-      prepareBlock(collection, inputs, block, selection, main, direct);
+      prepareBlock(collection, lights, inputs, block, selection, main, direct);
     }
   }
   selection.finish();
