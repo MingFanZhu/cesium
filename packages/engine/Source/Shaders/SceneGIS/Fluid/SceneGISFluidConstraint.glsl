@@ -16,25 +16,21 @@ void main() {
     #endif
     for (int z = -1; z <= 1; ++z) {
         for (int y = -1; y <= 1; ++y) {
-            for (int x = -1; x <= 1; ++x) {
-                ivec3 c = cell + ivec3(x, y, z);
-                if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(u_cells)))) { continue; }
-                vec2 range = fluidRead(u_ranges, fluidKey(c)).xy;
-                for (int k = int(range.x); k < int(range.y); ++k) {
-                    int other = int(fluidRead(u_sorted, k).y);
-                    vec3 delta = p.xyz - fluidRead(u_position, other).xyz;
-                    float r = length(delta);
-                    if (r >= u_radius) { continue; }
-                    vec3 g = volume * fluidGradient(delta);
-                    #ifdef FLUID_PROJECT
-                    correction += (lambda + fluidRead(u_lambda, other).x) * g;
-                    #else
-                    density += volume * fluidKernel(r);
-                    gradient += g;
-                    gradientSquared += dot(g, g);
-                    neighbors += 1.0;
-                    #endif
-                }
+            ivec2 range = fluidRowRange(cell + ivec3(0, y, z));
+            for (int k = range.x; k < range.y; ++k) {
+                int other = int(fluidSorted(k).y);
+                vec3 delta = p.xyz - fluidRead(u_position, other).xyz;
+                float r = length(delta);
+                if (r >= u_radius) { continue; }
+                vec3 g = volume * fluidGradient(delta);
+                #ifdef FLUID_PROJECT
+                correction += (lambda + fluidRead(u_lambda, other).x) * g;
+                #else
+                density += volume * fluidKernel(r);
+                gradient += g;
+                gradientSquared += dot(g, g);
+                neighbors += 1.0;
+                #endif
             }
         }
     }

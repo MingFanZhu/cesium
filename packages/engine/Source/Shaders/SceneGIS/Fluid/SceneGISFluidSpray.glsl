@@ -27,14 +27,10 @@ float fluidSprayDensity(vec3 p) {
     float density = 0.0;
     for (int z = -1; z <= 1; ++z) {
         for (int y = -1; y <= 1; ++y) {
-            for (int x = -1; x <= 1; ++x) {
-                ivec3 c = cell + ivec3(x, y, z);
-                if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(u_cells)))) { continue; }
-                vec2 range = fluidRead(u_ranges, fluidKey(c)).xy;
-                for (int k = int(range.x); k < int(range.y); ++k) {
-                    int other = int(fluidRead(u_sorted, k).y);
-                    density += pow(u_spacing, 3.0) * fluidKernel(length(p - fluidRead(u_position, other).xyz));
-                }
+            ivec2 range = fluidRowRange(cell + ivec3(0, y, z));
+            for (int k = range.x; k < range.y; ++k) {
+                int other = int(fluidSorted(k).y);
+                density += pow(u_spacing, 3.0) * fluidKernel(length(p - fluidRead(u_position, other).xyz));
             }
         }
     }

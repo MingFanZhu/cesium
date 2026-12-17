@@ -1,3 +1,4 @@
+uniform int u_sortStart;
 layout(location = 0) out vec4 out_axis0;
 layout(location = 1) out vec4 out_axis1;
 layout(location = 2) out vec4 out_axis2;
@@ -19,7 +20,7 @@ void fluidDiagonalize(inout mat3 covariance, inout mat3 basis, int p, int q) {
 }
 
 void main() {
-    int id = fluidIndex();
+    int id = u_sortStart + fluidIndex();
     vec4 p = fluidRead(u_position, id);
     mat3 axes = mat3(1.0);
     if (p.w > 0.0) {
@@ -31,21 +32,17 @@ void main() {
         mat3 secondMoment = mat3(0.0);
         for (int z = -1; z <= 1; ++z) {
             for (int y = -1; y <= 1; ++y) {
-                for (int x = -1; x <= 1; ++x) {
-                    ivec3 c = cell + ivec3(x, y, z);
-                    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(u_cells)))) { continue; }
-                    vec2 range = fluidRead(u_ranges, fluidKey(c)).xy;
-                    for (int k = int(range.x); k < int(range.y); ++k) {
-                        int other = int(fluidRead(u_sorted, k).y);
-                        vec3 delta = (fluidRead(u_position, other).xyz - p.xyz) / u_radius;
-                        float r2 = dot(delta, delta);
-                        if (r2 >= 1.0) { continue; }
-                        float w = pow(1.0 - r2, 3.0);
-                        weight += w;
-                        mean += w * delta;
-                        secondMoment += w * outerProduct(delta, delta);
-                        neighbors += 1.0;
-                    }
+                ivec2 range = fluidRowRange(cell + ivec3(0, y, z));
+                for (int k = range.x; k < range.y; ++k) {
+                    int other = int(fluidSorted(k).y);
+                    vec3 delta = (fluidRead(u_position, other).xyz - p.xyz) / u_radius;
+                    float r2 = dot(delta, delta);
+                    if (r2 >= 1.0) { continue; }
+                    float w = pow(1.0 - r2, 3.0);
+                    weight += w;
+                    mean += w * delta;
+                    secondMoment += w * outerProduct(delta, delta);
+                    neighbors += 1.0;
                 }
             }
         }

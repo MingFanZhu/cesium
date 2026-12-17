@@ -30,6 +30,21 @@ ivec3 fluidCell(vec3 p) {
 int fluidKey(ivec3 c) {
     return c.x + int(u_cells.x) * (c.y + int(u_cells.y) * c.z);
 }
+vec2 fluidSorted(int index) {
+    vec4 keys = fluidRead(u_sorted, index / 2);
+    return (index & 1) == 0 ? keys.xy : keys.zw;
+}
+// X is contiguous in key order. One half-open interval covers all adjacent
+// X cells, including the last cell via the extra end entry in the table.
+ivec2 fluidRowRange(ivec3 cell) {
+    ivec3 size = ivec3(u_cells);
+    if (cell.y < 0 || cell.z < 0 || cell.y >= size.y || cell.z >= size.z) {
+        return ivec2(0);
+    }
+    int first = fluidKey(ivec3(max(0, cell.x - 1), cell.yz));
+    int end = fluidKey(ivec3(min(size.x, cell.x + 2), cell.yz));
+    return ivec2(fluidRead(u_ranges, first).x, fluidRead(u_ranges, end).x);
+}
 float fluidKernel(float r) {
     float q = max(1.0 - r * r / (u_radius * u_radius), 0.0);
     return 315.0 / (64.0 * czm_pi * pow(u_radius, 3.0)) * q * q * q;

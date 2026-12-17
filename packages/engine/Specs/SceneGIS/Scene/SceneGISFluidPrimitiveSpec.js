@@ -166,6 +166,20 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       framebuffer.destroy();
     }
   }
+  // Capture the analytic hit before the vertical filter reuses its attachment.
+  function renderWithRawDepth(surface) {
+    let depth;
+    const filter = surface.commands[2];
+    const execute = filter.execute;
+    spyOn(filter, "execute").and.callFake(function (context) {
+      if (surface.direction.x === 1) {
+        depth = read(surface.inputDepth);
+      }
+      execute.call(filter, context);
+    });
+    render();
+    return () => depth;
+  }
   function pixel(p) {
     const screen = SceneTransforms.worldToWindowCoordinates(scene, p);
     return Array.from(
@@ -189,8 +203,9 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       render();
       expect(fluid.ready).toBeTrue();
       const surface = fluid._surface;
-      const raw = read(surface.targets[0].getColorTexture());
-      const depth = read(surface.targets[3].getColorTexture());
+      const raw = renderWithRawDepth(surface)();
+      const depth = read(surface.inputDepth);
+      expect(surface.byteLength).toBe(128 * 128 * 12);
       expect(Math.max(...depth)).toBeGreaterThan(1);
       expect(depth.some((v, i) => Math.abs(v - raw[i]) > 0.0001)).toBeTrue();
       expect(
@@ -223,6 +238,133 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
     });
   });
 
+  it("keeps identical local motion through ring wrap, draining and restart in both worlds", function () {
+    function simulate(planar) {
+      setup(planar, {
+        maximumParticles: 16,
+        initialParticles: 0,
+        emissionRate: 360,
+        particleLifetime: 0.037,
+        paused: false,
+      });
+      render();
+      const solver = fluid._solver;
+      const dt = fluid.timeStep;
+      function positions() {
+        return Array.from(
+          scene.context.readPixels({
+            framebuffer: solver.buffers[solver.index],
+            width: solver.width,
+            height: solver.height,
+          }),
+        );
+      }
+      render(2 * dt);
+      render(3 * dt);
+      const wrapped = positions();
+      expect(solver.cursor).toBe(2);
+      expect(wrapped[3]).toBeGreaterThan(0);
+      const surface = fluid._surface;
+      expect(Math.max(...read(surface.inputDepth))).toBeGreaterThan(0);
+
+      fluid.emitting = false;
+      render(5 * dt);
+      render(7 * dt);
+      expect(
+        positions()
+          .filter((_, i) => i % 4 === 3)
+          .every((life) => life === 0),
+      ).toBeTrue();
+      expect(solver.drawCount).toBe(0);
+      expect(scene.frameState._sceneGISWater.visible).toBeFalse();
+
+      fluid.emitting = true;
+      render(8 * dt);
+      const restarted = positions();
+      expect(
+        restarted.filter((life, i) => i % 4 === 3 && life > 0).length,
+      ).toBe(6);
+      expect(solver.cursor).toBe(8);
+      expect(fluid._surface).toBe(surface);
+      expect(Math.max(...read(surface.inputDepth))).toBeGreaterThan(0);
+      expect(scene.context._gl.getError()).toBe(0);
+      scene.destroyForSpecs();
+      scene = undefined;
+      return wrapped.concat(restarted);
+    }
+    const planar = simulate(true);
+    expect(simulate(false)).toEqualEpsilon(planar, 1e-6);
+  });
+
+  it("ignores picks and advances at most once per normal frame", function () {
+    setup(true, { paused: false, emissionRate: 60 });
+    fluid.reset();
+    render();
+    const solver = fluid._solver;
+    const step = spyOn(solver, "step").and.callThrough();
+    const reset = spyOn(solver, "reset").and.callThrough();
+    const state = scene.frameState;
+    const later = JulianDate.addSeconds(time, 1, new JulianDate());
+    const update = (pick, frameNumber) =>
+      fluid.update({
+        ...state,
+        frameNumber,
+        time: later,
+        passes: { render: true, pick },
+        commandList: [],
+      });
+    update(true, state.frameNumber + 1);
+    update(false, state.frameNumber);
+    expect(step).not.toHaveBeenCalled();
+    render(1 / 60);
+    expect(step).toHaveBeenCalledTimes(1);
+    render(0);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(solver.cursor).toBe(0);
+  });
+
+  it("keeps an empty emitter idle and resumes fractional births without losing older liquid", function () {
+    setup(true, {
+      maximumParticles: 16,
+      initialParticles: 0,
+      paused: false,
+      emissionRate: 30,
+      particleLifetime: 0.04,
+    });
+    render();
+    const solver = fluid._solver;
+    const dt = fluid.timeStep;
+    const water = scene.frameState._sceneGISWater;
+    render(dt);
+    expect(fluid.ready).toBeTrue();
+    expect(solver.drawCount).toBe(0);
+    expect(fluid._surface).toBeUndefined();
+    expect(water.visible).toBeFalse();
+    expect(water.needsBackground).toBeFalse();
+    render(2 * dt);
+    const surface = fluid._surface;
+    expect(water.visible).toBeTrue();
+    expect(solver.cursor).toBe(1);
+    fluid.particleLifetime = 0.01;
+    fluid.emitting = false;
+    render(3 * dt);
+    expect(water.visible).toBeTrue();
+    fluid.paused = true;
+    render(5 * dt);
+    expect(solver.activeEnd).toBeGreaterThan(0);
+    fluid.paused = false;
+    render(7 * dt);
+    expect(solver.activeEnd).toBe(0);
+    expect(water.visible).toBeFalse();
+    render(8 * dt);
+    expect(solver.drawCount).toBe(0);
+    fluid.emitting = true;
+    render(10 * dt);
+    expect(solver.cursor).toBe(2);
+    expect(fluid._surface).toBe(surface);
+    expect(water.visible).toBeTrue();
+  });
+
   it("steps fixed time, limits catch-up, freezes, resets and releases resources without readback", function () {
     setup(true, {
       maximumParticles: 16,
@@ -247,6 +389,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
     fluid.emitting = false;
     render(2 + 1 / 60);
     expect(spy.calls.count()).toBe(3);
+    expect(fluid._solver.drawCount).toBe(0);
     expect(fluid._solver.cursor).toBe(0);
     const frames = fluid._solver.targets.concat(
       fluid._surface.targets.map((target) => target.framebuffer),
@@ -272,6 +415,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       render();
       const solver = fluid._solver;
       solver.initializeSpray();
+      solver.sprayTimeRemaining = 0.5;
       function upload(texture, values) {
         const array = new Float32Array(16 * 4);
         array.set(values);
@@ -293,6 +437,12 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       );
       render();
       const sprayPixel = pixel(point(0, 0, 1));
+      const water = scene.frameState._sceneGISWater;
+      expect(water.visible).toBeTrue();
+      expect(water.needsBackground).toBeFalse();
+      expect(water.needsMipmaps).toBeFalse();
+      expect(solver.shape).toBeUndefined();
+      expect(fluid._surface.byteLength).toBe(0);
       const command = fluid._surface.sprayCommand;
       expect(command.renderState.depthMask).toBeFalse();
       fluid.sprayIntensity = 0;
@@ -311,6 +461,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       scene.primitives.remove(wall);
       // The main reconstructed surface must also occlude a droplet behind it.
       upload(solver.position, [0, -0.15, 1, 2]);
+      solver.markSlots(0, 1, 2);
       solver.surfaceDirty = true;
       solver.neighborhoodValid = false;
       render();
@@ -464,6 +615,35 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
     });
   });
 
+  it("simulates outside the frustum and reconstructs only the returning active rows", function () {
+    setup(true, {
+      initialParticles: 0,
+      paused: false,
+      emissionRate: 960,
+      particleLifetime: 0.01,
+    });
+    const dt = fluid.timeStep;
+    fluid.modelMatrix = Matrix4.multiplyByTranslation(
+      transform,
+      new Cartesian3(100, 0, 0),
+      new Matrix4(),
+    );
+    render();
+    render(dt);
+    expect(fluid._solver.cursor).toBe(16);
+    expect(fluid._surface).toBeUndefined();
+    expect(scene.frameState._sceneGISWater.visible).toBeFalse();
+    fluid.modelMatrix = Matrix4.clone(transform);
+    render(2 * dt);
+    const solver = fluid._solver;
+    expect(solver.activeStart).toBe(16);
+    expect(fluid._surface.commands[0].instanceCount).toBe(16);
+    expect(fluid._surface.commands[1].instanceCount).toBe(16);
+    expect(solver.shapeCommand.renderState.viewport.height).toBe(1);
+    expect(Math.max(...read(fluid._surface.inputDepth))).toBeGreaterThan(0);
+    expect(scene.context._gl.getError()).toBe(0);
+  });
+
   it("changes surface shape without restarting simulation and reuses paused shape resources", function () {
     setup(true, { surfaceAnisotropy: 0 });
     render();
@@ -513,6 +693,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
       orientation: { direction: direction(0, 1, 0), up: direction(0, 0, 1) },
     });
     render();
+    const rawDepth = renderWithRawDepth(fluid._surface);
     const tangent = Math.tan(scene.camera.frustum.fovy / 2) / 128;
     const ray = Cartesian3.normalize(
       new Cartesian3(tangent, tangent, -1),
@@ -523,9 +704,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
     const index = (64 * 128 + 64) * 4;
     const depth = -ray.z * (-b - half);
     const scale = 0.1 ** 3 / ((4 / 3) * Math.PI * 0.08 ** 3);
-    expect(
-      read(fluid._surface.targets[0].getColorTexture())[index],
-    ).toEqualEpsilon(depth, 0.0001);
+    expect(rawDepth()[index]).toEqualEpsilon(depth, 0.0001);
     expect(
       read(fluid._surface.targets[1].getColorTexture())[index],
     ).toEqualEpsilon(half * 2 * scale, 0.0002);
@@ -546,9 +725,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
     });
     render();
     const orthoHalf = Math.sqrt(0.08 ** 2 - 2 * (0.5 / 128) ** 2);
-    expect(
-      read(fluid._surface.targets[0].getColorTexture())[index],
-    ).toEqualEpsilon(2 - orthoHalf, 0.0001);
+    expect(rawDepth()[index]).toEqualEpsilon(2 - orthoHalf, 0.0001);
     expect(
       read(fluid._surface.targets[1].getColorTexture())[index],
     ).toEqualEpsilon(orthoHalf * scale, 0.0002);

@@ -66,6 +66,9 @@ const SceneGISWaterFrame = {
     let background = false;
     let reflections = false;
     for (const surface of water.surfaces) {
+      if (surface._sceneGISWaterDepthOnly) {
+        continue;
+      }
       water.visible ||= !!surface._underwater?.active;
       background ||= surface._sceneGISWaterBackground === true;
       reflections ||= needsColorMipmaps(surface);
@@ -82,8 +85,11 @@ const SceneGISWaterFrame = {
         const owner = range.commands[Pass.OPAQUE][i].owner;
         if (owner?._sceneGISWater) {
           water.visible = true;
-          water.needsBackground ||= owner._sceneGISWaterBackground === true;
-          water.needsMipmaps ||= needsColorMipmaps(owner);
+          // Residual spray reads opaque depth without compositing a liquid layer.
+          if (!owner._sceneGISWaterDepthOnly) {
+            water.needsBackground ||= owner._sceneGISWaterBackground === true;
+            water.needsMipmaps ||= needsColorMipmaps(owner);
+          }
           if (
             (!background || water.needsBackground) &&
             (!reflections || water.needsMipmaps)
@@ -300,7 +306,10 @@ const SceneGISWaterFrame = {
       }
       for (let i = 0; i < range.indices[Pass.OPAQUE]; ++i) {
         const command = range.commands[Pass.OPAQUE][i];
-        if (SceneGISWaterFrame.isWater(command)) {
+        if (
+          SceneGISWaterFrame.isWater(command) &&
+          !command.owner._sceneGISWaterDepthOnly
+        ) {
           command.owner._prepareWaterSurface?.(scene, passState);
           executeCommand(command, scene, passState);
         }

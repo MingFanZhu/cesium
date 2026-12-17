@@ -2,6 +2,7 @@ import BoundingSphere from "../../Core/BoundingSphere.js";
 import Cartesian3 from "../../Core/Cartesian3.js";
 import destroyObject from "../../Core/destroyObject.js";
 import DeveloperError from "../../Core/DeveloperError.js";
+import Intersect from "../../Core/Intersect.js";
 import JulianDate from "../../Core/JulianDate.js";
 import Matrix3 from "../../Core/Matrix3.js";
 import Matrix4 from "../../Core/Matrix4.js";
@@ -386,8 +387,11 @@ function SceneGISFluidPrimitive(options = {}) {
   this._sceneGISWater = true;
   // Suspended fluid transmits visible background as well as opaque geometry.
   this._sceneGISWaterBackground = true;
+  this._sceneGISWaterDepthOnly = false;
+  this._worldBounds = new BoundingSphere();
   this._solver = undefined;
   this._surface = undefined;
+  this._lastFrame = undefined;
   this._lastTime = undefined;
   this._accumulator = 0;
   this._birthRemainder = 0;
@@ -482,19 +486,101 @@ SceneGISFluidPrimitive.prototype.reset = function () {
   this._reset = true;
 };
 
+function initialize(fluid, frameState) {
+  fluid._solver = new Solver(frameState.context, {
+    ...fluid._config,
+    gravity: fluid.gravity,
+    emitterPosition: fluid.emitterPosition,
+    emitterOrientation: fluid.emitterOrientation,
+    emitterVelocity: fluid.emitterVelocity,
+    emitterRadius: fluid.emitterRadius,
+    particleLifetime: fluid.particleLifetime,
+    restitution: fluid.restitution,
+    damping: fluid.damping,
+  });
+  fluid._reset = false;
+}
+
+function advance(fluid, time) {
+  let elapsed = fluid._lastTime
+    ? JulianDate.secondsDifference(time, fluid._lastTime)
+    : 0;
+  fluid._lastTime = JulianDate.clone(time, fluid._lastTime);
+  if (fluid._reset || elapsed < 0) {
+    fluid._solver.parameters = fluid;
+    fluid._solver.reset();
+    fluid._accumulator = fluid._birthRemainder = 0;
+    fluid._reset = false;
+    elapsed = 0;
+  }
+  if (fluid.paused) {
+    fluid._accumulator = 0;
+  } else {
+    fluid._accumulator = Math.min(
+      fluid._accumulator + elapsed,
+      fluid._timeStep * fluid._maximumSubSteps,
+    );
+    const count = Math.floor((fluid._accumulator + 1e-10) / fluid._timeStep);
+    for (let i = 0; i < count; i++) {
+      const births =
+        fluid._birthRemainder +
+        (fluid.emitting ? fluid.emissionRate * fluid._timeStep : 0);
+      const emitted = Math.floor(births);
+      fluid._solver.step(fluid._timeStep, emitted, fluid);
+      fluid._birthRemainder = births - emitted;
+    }
+    fluid._accumulator = Math.max(
+      0,
+      fluid._accumulator - count * fluid._timeStep,
+    );
+  }
+}
+
+function submit(fluid, frameState, water) {
+  const solver = fluid._solver;
+  const showSpray = fluid.sprayIntensity > 0 && solver.sprayTimeRemaining > 0;
+  if (solver.activeEnd === 0 && !showSpray) {
+    return;
+  }
+  const bounds = BoundingSphere.transform(
+    fluid._localBounds,
+    fluid.modelMatrix,
+    fluid._worldBounds,
+  );
+  if (
+    frameState.cullingVolume.computeVisibility(bounds) === Intersect.OUTSIDE
+  ) {
+    return;
+  }
+  fluid._sceneGISWaterDepthOnly = solver.activeEnd === 0;
+  if (!fluid._surface) {
+    fluid._surface = new Surface(fluid, frameState);
+  } else {
+    fluid._surface.update(frameState);
+  }
+  const command = fluid._surface.command;
+  command.modelMatrix = fluid.modelMatrix;
+  command.boundingVolume = bounds;
+  water.surfaces.push(fluid);
+  frameState.commandList.push(command);
+  if (showSpray) {
+    const spray = fluid._surface.sprayCommand;
+    spray.modelMatrix = fluid.modelMatrix;
+    spray.boundingVolume = command.boundingVolume;
+    frameState.commandList.push(spray);
+  }
+}
+
 /**
  * @private
  */
 SceneGISFluidPrimitive.prototype.update = function (frameState) {
-  if (!frameState.passes.render) {
+  if (!frameState.passes.render || frameState.passes.pick) {
     return;
   }
   validate(this);
-  let elapsed = this._lastTime
-    ? JulianDate.secondsDifference(frameState.time, this._lastTime)
-    : 0;
-  this._lastTime = JulianDate.clone(frameState.time, this._lastTime);
   if (!this.show) {
+    this._lastTime = JulianDate.clone(frameState.time, this._lastTime);
     this._accumulator = 0;
     return;
   }
@@ -517,65 +603,14 @@ SceneGISFluidPrimitive.prototype.update = function (frameState) {
     throw new DeveloperError("A fluid primitive belongs to one Scene context.");
   }
   if (!this._solver) {
-    this._solver = new Solver(context, {
-      ...this._config,
-      gravity: this.gravity,
-      emitterPosition: this.emitterPosition,
-      emitterOrientation: this.emitterOrientation,
-      emitterVelocity: this.emitterVelocity,
-      emitterRadius: this.emitterRadius,
-      particleLifetime: this.particleLifetime,
-      restitution: this.restitution,
-      damping: this.damping,
-    });
-    try {
-      this._surface = new Surface(this, frameState);
-    } catch (error) {
-      this._solver = this._solver.destroy();
-      throw error;
-    }
-    elapsed = 0;
+    initialize(this, frameState);
+    this._lastTime = undefined;
   }
-  if (this._reset || elapsed < 0) {
-    this._solver.parameters = this;
-    this._solver.reset();
-    this._accumulator = this._birthRemainder = 0;
-    this._reset = false;
-    elapsed = 0;
+  if (this._lastFrame !== frameState.frameNumber) {
+    advance(this, frameState.time);
+    this._lastFrame = frameState.frameNumber;
   }
-  if (this.paused) {
-    this._accumulator = 0;
-  } else {
-    this._accumulator = Math.min(
-      this._accumulator + elapsed,
-      this._timeStep * this._maximumSubSteps,
-    );
-    const count = Math.floor((this._accumulator + 1e-10) / this._timeStep);
-    for (let i = 0; i < count; i++) {
-      const births =
-        this._birthRemainder +
-        (this.emitting ? this.emissionRate * this._timeStep : 0);
-      this._solver.step(this._timeStep, Math.floor(births), this);
-      this._birthRemainder = births - Math.floor(births);
-    }
-    this._accumulator = Math.max(0, this._accumulator - count * this._timeStep);
-  }
-  this._surface.update(frameState);
-  const command = this._surface.command;
-  command.modelMatrix = this.modelMatrix;
-  command.boundingVolume = BoundingSphere.transform(
-    this._localBounds,
-    this.modelMatrix,
-    command.boundingVolume,
-  );
-  water.surfaces.push(this);
-  frameState.commandList.push(command);
-  if (this.sprayIntensity > 0 && this._solver.spray) {
-    const spray = this._surface.sprayCommand;
-    spray.modelMatrix = this.modelMatrix;
-    spray.boundingVolume = command.boundingVolume;
-    frameState.commandList.push(spray);
-  }
+  submit(this, frameState, water);
 };
 /**
  * @private

@@ -5,6 +5,7 @@ flat in float v_radius;
 flat in float v_opacity;
 uniform sampler2D u_depth;
 uniform sampler2D u_fluidDepth;
+uniform bool u_hasLiquid;
 uniform samplerCube u_sky;
 uniform bool u_hasSky;
 uniform mat3 u_skyWorldToLocal;
@@ -20,7 +21,7 @@ void main() {
     if (depth <= czm_currentFrustum.x || depth >= czm_currentFrustum.y) { discard; }
     vec2 uv = gl_FragCoord.xy / czm_viewport.zw;
     float opaque = texture(u_depth, uv).r;
-    float fluid = texture(u_fluidDepth, uv).r;
+    float fluid = u_hasLiquid ? texture(u_fluidDepth, uv).r : 0.0;
     float behind = opaque > 0.0 ? opaque : czm_currentFrustum.y;
     if (fluid > 0.0) { behind = min(behind, fluid); }
     float fade = clamp((behind - depth) / (2.0 * v_radius), 0.0, 1.0);

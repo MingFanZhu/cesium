@@ -46,6 +46,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
     }
   }
   function upload(positions, velocities = []) {
+    solver.markSlots(0, positions.length / 4, 2);
     for (const [texture, values] of [
       [solver.position, positions],
       [solver.velocity, velocities],
@@ -119,7 +120,12 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
     compare(positions, density());
     const sorted = read(solver.keys[solver.sortIndex].getColorTexture(0));
     for (let i = 1; i < solver.capacity; i++) {
-      expect(sorted[i * 4]).toBeGreaterThanOrEqual(sorted[(i - 1) * 4]);
+      const previous = (i - 1) * 2;
+      const current = i * 2;
+      expect(sorted[current]).toBeGreaterThanOrEqual(sorted[previous]);
+      if (sorted[current] === sorted[previous]) {
+        expect(sorted[current + 1]).toBeGreaterThan(sorted[previous + 1]);
+      }
     }
     // The last lambda pass reads the first projection while still querying
     // the grid built before any projections. Compare that exact state.
@@ -128,6 +134,46 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
       read(solver.projected[0].getColorTexture(0)),
       read(solver.lambda.getColorTexture(0)),
     );
+  });
+
+  it("sorts a padded tail using physical IDs and includes the final grid cell", function () {
+    const config = options({
+      maximumParticles: 64,
+      minimum: Cartesian3.ZERO,
+      maximum: new Cartesian3(0.88, 0.88, 0.88),
+    });
+    solver = new Solver(context, config);
+    const data = new Float32Array(64 * 4);
+    for (const id of [40, 58, 63]) {
+      data.set([0.84, 0.84, 0.84, 1], id * 4);
+      solver.markSlots(id, 1, 1);
+    }
+    solver.position.copyFrom({
+      source: {
+        width: solver.width,
+        height: solver.height,
+        arrayBufferView: data,
+      },
+    });
+    const before = solver.drawCount;
+    const actual = density();
+    expect(solver.sortStart).toBe(32);
+    expect(solver.sortCount).toBe(32);
+    expect(solver.drawCount - before).toBe(12);
+    const keys = read(solver.keys[solver.sortIndex].getColorTexture(0));
+    expect(keys.slice(0, 6)).toEqual([63, 40, 63, 58, 63, 63]);
+    for (const id of [40, 58, 63]) {
+      expect(actual[id * 4 + 2]).toBe(3);
+    }
+    solver.reset();
+    solver.step(1 / 60, 69, config);
+    expect(solver.sortCount).toBe(64);
+    expect(solver.cursor).toBe(5);
+    expect(
+      read(solver.position)
+        .filter((_, i) => i % 4 === 3)
+        .every((v) => v > 0),
+    ).toBeTrue();
   });
 
   it("reduces compression by GPU position constraints without a runtime readback", function () {
@@ -362,10 +408,46 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
     expect(frames.every((frame) => frame.isDestroyed())).toBeTrue();
   });
 
+  it("tracks wrapped slot rows, ages spray separately and sleeps after expiry", function () {
+    const config = options({
+      maximumParticles: 16,
+      particleLifetime: 0.01,
+      sprayIntensity: 1,
+    });
+    solver = new Solver(context, config);
+    solver.step(1 / 30, 0, config);
+    expect(solver.spray).toBeUndefined();
+    expect(solver.sprayStep).toBe(1);
+    solver.step(1 / 30, 14, config);
+    config.particleLifetime = 0.06;
+    solver.step(1 / 30, 4, config);
+    expect(solver.cursor).toBe(2);
+    expect(Array.from(solver.rowLifetimes)).toEqualEpsilon(
+      [0.06, 0, 0, 0.06],
+      1e-6,
+    );
+    solver.step(1 / 30, 0, config);
+    solver.step(1 / 30, 0, config);
+    expect(solver.activeEnd).toBe(0);
+    expect(
+      read(solver.position)
+        .filter((_, i) => i % 4 === 3)
+        .every((v) => v === 0),
+    ).toBeTrue();
+    solver.step(1 / 30, 0, config);
+    expect(solver.drawCount).toBe(1);
+    for (let i = 0; i < 28; i++) {
+      solver.step(1 / 30, 0, config);
+    }
+    expect(solver.drawCount).toBe(0);
+    expect(solver.sprayTimeRemaining).toBe(0);
+    expect(solver.sprayStep).toBe(34);
+  });
+
   it("skips drained spray steps and keeps the random sequence on resumption", function () {
     const config = options({ maximumParticles: 16, sprayIntensity: 4 });
     solver = new Solver(context, config);
-    solver.step(0.1, 0, config);
+    solver.step(0.1, 1, config);
     const draw = spyOn(solver.sprayCommand, "execute").and.callThrough();
     config.sprayIntensity = 0;
     for (let i = 0; i < 12; i++) {
@@ -388,7 +470,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
   it("advances spray ballistically, expires, absorbs at bounds and reabsorbs into dense liquid", function () {
     const config = options();
     solver = new Solver(context, config);
-    solver.step(1 / 60, 0, { ...config, sprayIntensity: 1 });
+    solver.step(1 / 60, 1, { ...config, sprayIntensity: 1 });
     function setSpray(positions, velocities) {
       for (const [channel, values] of [
         [0, positions],

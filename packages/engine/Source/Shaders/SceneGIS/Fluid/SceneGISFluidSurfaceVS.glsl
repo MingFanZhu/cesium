@@ -1,5 +1,7 @@
 in vec4 position;
 uniform sampler2D u_particles;
+uniform int u_activeStart;
+uniform int u_sortStart;
 uniform sampler2D u_shape0;
 uniform sampler2D u_shape1;
 uniform sampler2D u_shape2;
@@ -9,7 +11,7 @@ flat out vec3 v_centerEC;
 flat out mat3 v_inverseShape;
 void main() {
     ivec2 size = textureSize(u_particles, 0);
-    int id = gl_InstanceID;
+    int id = gl_InstanceID + u_activeStart;
     ivec2 uv = ivec2(id % size.x, id / size.x);
     vec4 p = texelFetch(u_particles, uv, 0);
     if (p.w <= 0.0) {
@@ -20,6 +22,8 @@ void main() {
     }
     mat3 axes = mat3(1.0);
     if (u_surfaceAnisotropy > 0.0) {
+        // Shape rows are packed relative to the padded sort window.
+        uv.y -= u_sortStart / size.x;
         axes = mat3(texelFetch(u_shape0, uv, 0).xyz, texelFetch(u_shape1, uv, 0).xyz, texelFetch(u_shape2, uv, 0).xyz);
         vec3 lengths = vec3(length(axes[0]), length(axes[1]), length(axes[2]));
         vec3 scale = mix(vec3(1.0), lengths, u_surfaceAnisotropy);

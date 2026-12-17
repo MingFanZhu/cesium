@@ -49,15 +49,14 @@ function SceneGISFluidSurface(primitive, frameState) {
       pixelFormat: PixelFormat.RED,
       pixelDatatype: PixelDatatype.FLOAT,
     }),
-    new FramebufferManager({
-      pixelFormat: PixelFormat.RED,
-      pixelDatatype: PixelDatatype.FLOAT,
-    }),
   ];
   this.commands = [];
   const state = WaterFrame.get(frameState);
   this.uniforms = {
     u_particles: () => primitive._solver.position,
+    u_activeStart: () => primitive._solver.activeStart,
+    u_sortStart: () => primitive._solver.sortStart,
+    u_hasLiquid: () => !primitive._sceneGISWaterDepthOnly,
     u_shape0: () =>
       primitive._solver.shape?.getColorTexture(0) ?? context.defaultTexture,
     u_shape1: () =>
@@ -76,7 +75,10 @@ function SceneGISFluidSurface(primitive, frameState) {
       ((4 / 3) * Math.PI * primitive._renderRadius ** 3),
     u_surfaceSize: () => this.size,
     u_filterDirection: () => this.direction,
-    u_fluidDepth: () => this.inputDepth,
+    u_fluidDepth: () =>
+      primitive._sceneGISWaterDepthOnly
+        ? context.defaultTexture
+        : this.inputDepth,
     u_fluidThickness: () => this.targets[1].getColorTexture(),
     u_depth: () => state.depthTexture ?? context.defaultTexture,
     u_color: () => state.colorTexture ?? context.defaultTexture,
@@ -103,7 +105,6 @@ function SceneGISFluidSurface(primitive, frameState) {
         new DrawCommand({
           owner: primitive,
           vertexArray: context.getViewportQuadVertexArray(),
-          instanceCount: primitive.maximumParticles,
           shaderProgram: ShaderProgram.fromCache({
             context,
             vertexShaderSource: vertex,
@@ -224,7 +225,8 @@ SceneGISFluidSurface.prototype.prepare = function (scene) {
     this.targets.forEach((target) =>
       target.update(this.context, width, height),
     );
-    this.byteLength = width * height * 16;
+    // Two R32F colors, R16F thickness and a DEPTH_COMPONENT16 buffer.
+    this.byteLength = width * height * 12;
     const viewport = new BoundingRectangle(0, 0, width, height);
     this.commands[0].renderState = RenderState.fromCache({
       viewport,
@@ -240,6 +242,8 @@ SceneGISFluidSurface.prototype.prepare = function (scene) {
   }
   for (let i = 0; i < 2; i++) {
     const command = this.commands[i];
+    command.instanceCount =
+      primitive._solver.activeEnd - primitive._solver.activeStart;
     command.modelMatrix = primitive.modelMatrix;
     command.framebuffer = this.targets[i].framebuffer;
     this.clear.framebuffer = command.framebuffer;
@@ -250,10 +254,11 @@ SceneGISFluidSurface.prototype.prepare = function (scene) {
     this.inputDepth = this.targets[i === 0 ? 0 : 2].getColorTexture();
     this.direction.x = i === 0 ? 1 : 0;
     this.direction.y = i === 0 ? 0 : 1;
-    this.commands[2].framebuffer = this.targets[i + 2].framebuffer;
+    // The vertical filter only reads the horizontal pass, so reuse raw depth.
+    this.commands[2].framebuffer = this.targets[i === 0 ? 2 : 0].framebuffer;
     this.commands[2].execute(this.context);
   }
-  this.inputDepth = this.targets[3].getColorTexture();
+  this.inputDepth = this.targets[0].getColorTexture();
 };
 
 SceneGISFluidSurface.prototype.isDestroyed = function () {
