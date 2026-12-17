@@ -1,4 +1,6 @@
 import Cartesian4 from "../../../Core/Cartesian4.js";
+import Loader from "./_SceneGISPlanarImageryLoader.js";
+const { State } = Loader;
 
 function getAddress(tile, provider) {
   const level = Math.min(tile.level, provider.maximumLevel);
@@ -30,8 +32,7 @@ function setTranslationScale(tile, entry, result) {
  * @constructor
  * @private
  */
-function SceneGISPlanarTileImagery(manager, tile, runtime) {
-  this.manager = manager;
+function SceneGISPlanarTileImagery(tile, runtime) {
   this.tile = tile;
   this.runtime = runtime;
   const provider = runtime.layer.imageryProvider;
@@ -61,17 +62,38 @@ function SceneGISPlanarTileImagery(manager, tile, runtime) {
     this.coverage.x < this.coverage.z &&
     this.coverage.y < this.coverage.w;
   this.desiredAddress = covered ? getAddress(tile, provider) : undefined;
-  this.desired = covered
-    ? manager.acquire(runtime, this.desiredAddress)
-    : undefined;
+  this.desired = covered ? runtime.acquire(this.desiredAddress) : undefined;
   this.fallback = undefined;
   this.selected = undefined;
   this.translationScale = new Cartesian4(0.0, 0.0, 1.0, 1.0);
+  this._readyVersion = -1;
   this._destroyed = false;
+  runtime.bindings.add(this);
 }
 
+SceneGISPlanarTileImagery.prototype.advance = function (context, loader) {
+  const desired = this.desired;
+  const fallback = this.fallback;
+  loader.advance(context, this.runtime, desired);
+  if (fallback && desired.state !== State.READY) {
+    loader.advance(context, this.runtime, fallback);
+  }
+  this.select();
+  // A new minimum-level dependency can already have decoded pixels.
+  if (
+    this.fallback &&
+    this.fallback !== fallback &&
+    this.fallback.state !== State.READY
+  ) {
+    loader.advance(context, this.runtime, this.fallback);
+    if (this.fallback.state === State.READY) {
+      this.select();
+    }
+  }
+};
+
 SceneGISPlanarTileImagery.prototype.select = function () {
-  const manager = this.manager;
+  const runtime = this.runtime;
   const desired = this.desired;
   if (!desired) {
     return undefined;
@@ -79,68 +101,42 @@ SceneGISPlanarTileImagery.prototype.select = function () {
   if (this.selected === desired) {
     return desired;
   }
-  const minimumLevel = this.runtime.layer.imageryProvider.minimumLevel;
-  let selected = desired.state === manager.State.READY ? desired : undefined;
-  if (
-    desired.state === manager.State.FAILED &&
-    this.fallback?.state === manager.State.READY
-  ) {
-    selected = this.fallback;
-  }
-
-  if (!selected && desired.state !== manager.State.FAILED) {
-    let level = desired.level - 1;
-    while (level >= minimumLevel) {
-      const factor = 2 ** (desired.level - level);
-      const address = {
-        level,
-        x: Math.floor(desired.x / factor),
-        y: Math.floor(desired.y / factor),
-      };
-      const cached = manager.find(this.runtime, address);
-      if (cached?.state === manager.State.READY) {
-        selected = cached;
-        break;
+  let selected;
+  const fallback = this.fallback;
+  if (desired.state === State.READY) {
+    selected = desired;
+  } else if (desired.state === State.FAILED) {
+    // A terminal failure keeps an already drawable parent only.
+    selected = fallback?.state === State.READY ? fallback : undefined;
+  } else {
+    if (this._readyVersion === runtime.readyVersion) {
+      return this.selected;
+    }
+    this._readyVersion = runtime.readyVersion;
+    selected = runtime.findReadyAncestor(
+      desired,
+      fallback?.state === State.READY ? fallback : undefined,
+    );
+    if (!selected) {
+      const level = runtime.layer.imageryProvider.minimumLevel;
+      if (!fallback && desired.level > level) {
+        const factor = 2 ** (desired.level - level);
+        this.fallback = runtime.acquire({
+          level,
+          x: Math.floor(desired.x / factor),
+          y: Math.floor(desired.y / factor),
+        });
       }
-      --level;
+      return undefined;
     }
   }
 
-  if (
-    !selected &&
-    desired.level > minimumLevel &&
-    desired.state !== manager.State.FAILED
-  ) {
-    const factor = 2 ** (desired.level - minimumLevel);
-    const rootAddress = {
-      level: minimumLevel,
-      x: Math.floor(desired.x / factor),
-      y: Math.floor(desired.y / factor),
-    };
-    if (!this.fallback || this.fallback.level !== minimumLevel) {
-      if (this.fallback) {
-        manager.release(this.runtime, this.fallback);
-      }
-      this.fallback = manager.acquire(this.runtime, rootAddress);
+  const nextFallback = selected === desired ? undefined : selected;
+  if (fallback !== nextFallback) {
+    if (fallback) {
+      runtime.release(fallback);
     }
-  }
-
-  if (selected && selected !== desired) {
-    if (this.fallback !== selected) {
-      if (this.fallback) {
-        manager.release(this.runtime, this.fallback);
-      }
-      this.fallback = manager.acquire(this.runtime, selected);
-    }
-  } else if (selected === desired || desired.state === manager.State.FAILED) {
-    if (this.fallback && this.fallback !== selected) {
-      manager.release(this.runtime, this.fallback);
-      this.fallback = undefined;
-    }
-  }
-
-  if (!selected && this.fallback?.state === manager.State.READY) {
-    selected = this.fallback;
+    this.fallback = nextFallback ? runtime.acquire(nextFallback) : undefined;
   }
   if (selected && selected !== this.selected) {
     setTranslationScale(this.tile, selected, this.translationScale);
@@ -153,7 +149,6 @@ SceneGISPlanarTileImagery.prototype.isSettled = function () {
   if (!this.desired) {
     return true;
   }
-  const State = this.manager.State;
   if (this.desired.state === State.UNAVAILABLE) {
     return (
       !this.fallback ||
@@ -163,8 +158,7 @@ SceneGISPlanarTileImagery.prototype.isSettled = function () {
     );
   }
   return (
-    this.desired.state === this.manager.State.READY ||
-    this.desired.state === this.manager.State.FAILED
+    this.desired.state === State.READY || this.desired.state === State.FAILED
   );
 };
 
@@ -172,11 +166,12 @@ SceneGISPlanarTileImagery.prototype.destroy = function () {
   if (this._destroyed) {
     return;
   }
+  this.runtime.bindings.delete(this);
   if (this.desired) {
-    this.manager.release(this.runtime, this.desired);
+    this.runtime.release(this.desired);
   }
   if (this.fallback) {
-    this.manager.release(this.runtime, this.fallback);
+    this.runtime.release(this.fallback);
   }
   this.desired = undefined;
   this.fallback = undefined;

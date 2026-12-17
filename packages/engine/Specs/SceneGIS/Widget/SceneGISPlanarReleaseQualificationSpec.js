@@ -443,6 +443,7 @@ describe("SceneGIS/Widget/SceneGISPlanarReleaseQualification", function () {
         context: { drawingBufferWidth: 0, drawingBufferHeight: 0 },
         passes: { render: false, pick: false, depth: false },
         commandList: [],
+        afterRender: [],
       };
       world.update(frameState);
       world.beginFrame(frameState);

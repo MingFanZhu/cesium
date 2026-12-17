@@ -61,14 +61,35 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
       .and.returnValue(undefined);
     const layer = new SceneGISPlanarImageryLayer(createProvider(requestImage));
     const tiles = [{ x: 0, y: 0, level: 0, imageryBindings: new Map() }];
-    const imagery = new SceneGISPlanarImagery({}, (callback) =>
-      tiles.forEach(callback),
-    );
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, tiles, [layer], 1);
     expect(requestImage).toHaveBeenCalledTimes(1);
     expect(imagery.tilesLoaded).toBe(false);
     imagery.prepare({}, tiles, [layer], 2);
     expect(requestImage).toHaveBeenCalledTimes(2);
+    imagery.destroy();
+    layer.destroy();
+  });
+
+  it("limits accepted requests per world and frame without charging throttled attempts", async function () {
+    const provider = createProvider((x, y) =>
+      x === 0 && y === 0 ? undefined : Promise.resolve({ width: 1, height: 1 }),
+    );
+    provider.maximumLevel = provider.minimumLevel = 4;
+    const layer = new SceneGISPlanarImageryLayer(provider);
+    const tiles = Array.from({ length: 66 }, (_, i) => ({
+      x: i % 16,
+      y: Math.floor(i / 16),
+      level: 4,
+    }));
+    const imagery = new SceneGISPlanarImagery();
+    imagery.prepare({}, tiles, [layer], 1);
+    imagery.prepare({}, tiles, [layer], 1);
+    expect(imagery._debug.createdRequests).toBe(64);
+    expect(imagery.tilesLoaded).toBe(false);
+    imagery.prepare({}, tiles, [layer], 2);
+    expect(imagery._debug.createdRequests).toBe(65);
+    await Promise.resolve();
     imagery.destroy();
     layer.destroy();
   });
@@ -94,7 +115,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
       new SceneGISPlanarImageryLayer(provider),
     ];
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, [tile], layers, 1);
     const old = layers.map((layer) => tile.imageryBindings.get(layer));
     expect(provider._reloadEvent.numberOfListeners).toBe(2);
@@ -134,7 +155,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     provider.errorEvent.addEventListener(errorListener);
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0, imageryBindings: new Map() };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, [tile], [layer], 1);
     const entry = tile.imageryBindings.get(layer).desired;
     imagery.releaseLayer(layer);
@@ -159,7 +180,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     provider.errorEvent.addEventListener((error) => errors.push(error));
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0, imageryBindings: new Map() };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
     await Promise.resolve();
@@ -189,7 +210,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     });
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0, imageryBindings: new Map() };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
     await Promise.resolve();
@@ -226,7 +247,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     });
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
@@ -266,7 +287,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     });
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
@@ -294,7 +315,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     provider.errorEvent.addEventListener((error) => errors.push(error));
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     expect(() => imagery.prepare({}, [tile], [layer], 1)).not.toThrow();
     expect(errors.length).toBe(1);
@@ -318,7 +339,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     provider.errorEvent.addEventListener(listener);
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     imagery.prepare({}, [tile], [layer], 1);
     imagery.releaseLayer(layer);
@@ -338,7 +359,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     provider.errorEvent.addEventListener((error) => errors.push(error));
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
@@ -367,7 +388,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     });
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
@@ -389,7 +410,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     });
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     spyOn(console, "log");
 
     imagery.prepare({}, [tile], [layer], 1);
@@ -406,7 +427,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     const firstLayer = new SceneGISPlanarImageryLayer(provider);
     const secondLayer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 0, y: 0, level: 0 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
 
     imagery.prepare({}, [tile], [firstLayer, secondLayer], 1);
     const firstEntry = tile.imageryBindings.get(firstLayer).desired;
@@ -423,6 +444,42 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     secondLayer.destroy();
   });
 
+  it("unregisters evicted bindings and releases only the removed layer's remaining dependencies", async function () {
+    const image = { width: 1, height: 1, close: jasmine.createSpy("close") };
+    const provider = createProvider(() => Promise.resolve(image));
+    provider.maximumLevel = 0;
+    const first = new SceneGISPlanarImageryLayer(provider);
+    const second = new SceneGISPlanarImageryLayer(
+      createProvider(() => undefined),
+    );
+    const tiles = [
+      { level: 1, x: 0, y: 0 },
+      { level: 1, x: 1, y: 0 },
+    ];
+    const imagery = new SceneGISPlanarImagery();
+    imagery.prepare({}, tiles, [first, second], 1);
+    const runtime = imagery._runtimes.get(first);
+    const other = tiles[1].imageryBindings.get(second);
+    expect(runtime.bindings.size).toBe(2);
+    imagery.releaseTile(tiles[0]);
+    expect(runtime.bindings.size).toBe(1);
+    await Promise.resolve();
+    expect(image.close).not.toHaveBeenCalled();
+    imagery.releaseLayer(first);
+    expect(runtime.entries.size).toBe(0);
+    expect(runtime.bindings.size).toBe(0);
+    expect(tiles[1].imageryBindings.get(second)).toBe(other);
+    expect(tiles[1]._imagerySlots.length).toBe(0);
+    expect(image.close).toHaveBeenCalledTimes(1);
+    imagery.destroy();
+    imagery.destroy();
+    expect(tiles[1]._imageryRelease).toBeUndefined();
+    expect(tiles[1].imageryBindings).toBeUndefined();
+    expect(image.close).toHaveBeenCalledTimes(1);
+    first.destroy();
+    second.destroy();
+  });
+
   it("shares capped ancestor entries and releases them at the last reference", function () {
     const requestImage = jasmine
       .createSpy("requestImage")
@@ -434,9 +491,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
       { x: 0, y: 0, level: 1, imageryBindings: new Map() },
       { x: 1, y: 0, level: 1, imageryBindings: new Map() },
     ];
-    const imagery = new SceneGISPlanarImagery({}, (callback) =>
-      tiles.forEach(callback),
-    );
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, tiles, [layer], 1);
     expect(requestImage).toHaveBeenCalledTimes(1);
     const runtime = imagery._runtimes.get(layer);
@@ -463,9 +518,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
       { x: 0, y: 0, level: 1 },
       { x: 0, y: 0, level: 0 },
     ];
-    const imagery = new SceneGISPlanarImagery({}, (callback) =>
-      tiles.forEach(callback),
-    );
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, tiles, [layer], 1);
     await Promise.resolve();
     imagery.prepare({}, tiles, [layer], 2);
@@ -497,9 +550,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
       provider.errorEvent.addEventListener(errors);
       const layer = new SceneGISPlanarImageryLayer(provider);
       const tile = { x: 0, y: 0, level: 0 };
-      const imagery = new SceneGISPlanarImagery({}, (callback) =>
-        callback(tile),
-      );
+      const imagery = new SceneGISPlanarImagery();
       imagery.prepare({}, [tile], [layer], 1);
       await Promise.resolve();
       expect(errors).toHaveBeenCalledTimes(1);
@@ -528,9 +579,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
       level: 1,
       extent: provider.tilingScheme.tileXYToExtent(x, 0, 1),
     }));
-    const imagery = new SceneGISPlanarImagery({}, (callback) =>
-      tiles.forEach(callback),
-    );
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, tiles, [layer], 1);
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.calls.first().args.slice(0, 3)).toEqual([1, 0, 1]);
@@ -561,7 +610,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     provider.maximumLevel = 2;
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 3, y: 1, level: 2 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
     imagery.prepare({}, [tile], [layer], 2);
@@ -588,7 +637,7 @@ describe("SceneGIS/Scene/SceneGISPlanarImagery", function () {
     );
     const layer = new SceneGISPlanarImageryLayer(provider);
     const tile = { x: 1, y: 1, level: 1 };
-    const imagery = new SceneGISPlanarImagery({}, (callback) => callback(tile));
+    const imagery = new SceneGISPlanarImagery();
     imagery.prepare({}, [tile], [layer], 1);
     await Promise.resolve();
     const binding = tile.imageryBindings.get(layer);

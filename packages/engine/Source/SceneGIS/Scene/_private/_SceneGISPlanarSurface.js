@@ -29,9 +29,7 @@ const scratchTileCoordinates = new Cartesian2();
 function SceneGISPlanarSurface(tilingScheme, imageryLayers) {
   this._quadtree = new SceneGISPlanarQuadtree(tilingScheme);
   this._imageryLayers = imageryLayers;
-  this._imagery = new SceneGISPlanarImagery(imageryLayers, (callback) =>
-    this._quadtree.forEachTile(callback),
-  );
+  this._imagery = new SceneGISPlanarImagery();
   this._terrain = undefined;
   this._clipping = undefined;
   this._clippingEnabled = false;

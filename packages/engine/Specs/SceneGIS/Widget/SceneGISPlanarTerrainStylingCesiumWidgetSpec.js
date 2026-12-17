@@ -42,6 +42,20 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
     return canvas;
   }
 
+  function readLinearCenterPixel() {
+    const pixel = widget.scene.context.readPixels({
+      x: Math.floor(widget.scene.drawingBufferWidth / 2),
+      y: Math.floor(widget.scene.drawingBufferHeight / 2),
+      width: 1,
+      height: 1,
+    });
+    // The probes and material composition expectations use linear RGB bytes.
+    // Undo the scene display transfer without changing alpha or rounding.
+    return Array.from(pixel, (value, channel) =>
+      channel === 3 ? value : 255 * Math.pow(value / 255, widget.scene.gamma),
+    );
+  }
+
   function renderFrame() {
     widget.scene.initializeFrame();
     widget.scene.render();
@@ -579,16 +593,8 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
       renderFrame();
       return world.tilesLoaded && world._surface._renderCommands.length === 1;
     });
-    const pixel = Array.from(
-      widget.scene.context.readPixels({
-        x: Math.floor(widget.scene.drawingBufferWidth / 2),
-        y: Math.floor(widget.scene.drawingBufferHeight / 2),
-        width: 1,
-        height: 1,
-      }),
-    );
-    // Center height is 150 m (non-zero mesh reference), the steep slope is
-    // near pi/2, and west is 3pi/2 in the north-clockwise convention.
+    const pixel = readLinearCenterPixel();
+    // Center height is 150 m, slope is atan(100/256), and west is 3pi/2.
     expect(pixel[0]).toBeGreaterThan(185);
     expect(pixel[0]).toBeLessThan(197);
     expect(pixel[1]).toBeGreaterThan(55);
@@ -715,16 +721,7 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
       return world.tilesLoaded && world._surface._renderCommands.length === 1;
     });
 
-    function readCenterPixel() {
-      return widget.scene.context.readPixels({
-        x: Math.floor(widget.scene.drawingBufferWidth / 2),
-        y: Math.floor(widget.scene.drawingBufferHeight / 2),
-        width: 1,
-        height: 1,
-      });
-    }
-
-    const pixel = readCenterPixel();
+    const pixel = readLinearCenterPixel();
     expect(pixel[0]).toBeCloseTo(19, -1);
     expect(pixel[1]).toBeLessThan(5);
     expect(pixel[2]).toBeCloseTo(38, -1);
@@ -755,7 +752,7 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
 
     layer.brightness = 1.0;
     renderFrame();
-    const filterPixel = readCenterPixel();
+    const filterPixel = readLinearCenterPixel();
     expect(filterPixel[0]).toBeCloseTo(38, -1);
     expect(filterPixel[1]).toBeLessThan(5);
     expect(filterPixel[2]).toBeCloseTo(38, -1);
@@ -763,7 +760,7 @@ describe("SceneGIS/Widget/SceneGISPlanarTerrainStylingCesiumWidget", function ()
 
     material.uniforms.color = Color.fromBytes(0, 255, 0, 128);
     renderFrame();
-    const materialPixel = readCenterPixel();
+    const materialPixel = readLinearCenterPixel();
     expect(materialPixel[0]).toBeCloseTo(38, -1);
     expect(materialPixel[1]).toBeCloseTo(38, -1);
     expect(materialPixel[2]).toBeLessThan(5);

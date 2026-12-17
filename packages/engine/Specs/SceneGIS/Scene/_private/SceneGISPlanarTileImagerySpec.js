@@ -1,38 +1,14 @@
 import SceneGISPlanarTileImagery from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarTileImagery.js";
+import SceneGISPlanarImageryCache from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarImageryCache.js";
+import Loader from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarImageryLoader.js";
 
 describe("SceneGIS/Scene/SceneGISPlanarTileImagery", function () {
-  const State = { UNLOADED: 0, READY: 3, FAILED: 4, UNAVAILABLE: 5 };
-
-  function createManager() {
-    const entries = new Map();
-    return {
-      State,
-      entries,
-      acquire: function (_runtime, address) {
-        const entry =
-          address.state === undefined
-            ? { ...address, state: State.UNLOADED }
-            : address;
-        entry.references = (entry.references ?? 0) + 1;
-        entries.set(`${entry.level}/${entry.x}/${entry.y}`, entry);
-        return entry;
-      },
-      release: function (_runtime, entry) {
-        --entry.references;
-      },
-      find: function (_runtime, address) {
-        return entries.get(`${address.level}/${address.x}/${address.y}`);
-      },
-    };
-  }
+  const { State } = Loader;
 
   function createBinding(x, y, level, maximumLevel, minimumLevel = 0) {
-    const manager = createManager();
-    const tile = { x, y, level };
-    const runtime = {
-      layer: { imageryProvider: { maximumLevel, minimumLevel } },
-    };
-    return new SceneGISPlanarTileImagery(manager, tile, runtime);
+    const layer = { imageryProvider: { maximumLevel, minimumLevel } };
+    const runtime = new SceneGISPlanarImageryCache(layer, {});
+    return new SceneGISPlanarTileImagery({ x, y, level }, runtime);
   }
 
   it("maps same-level imagery identically", function () {
@@ -79,20 +55,57 @@ describe("SceneGIS/Scene/SceneGISPlanarTileImagery", function () {
     const binding = createBinding(1, 1, 1, 1);
     binding.select();
     expect(binding.fallback).toBeDefined();
-    binding.fallback.state = State.READY;
+    binding.runtime.publish(binding.fallback);
     binding.desired.state = State.FAILED;
     expect(binding.select()).toBe(binding.fallback);
     expect(binding.fallback.references).toBe(1);
     binding.destroy();
   });
 
+  it("skips stable missing-tile searches and switches to a newly published closer ancestor", function () {
+    const binding = createBinding(13, 6, 4, 4, 1);
+    const cache = binding.runtime;
+    const lookup = spyOn(cache, "findReadyAncestor").and.callThrough();
+    binding.desired.state = State.UNAVAILABLE;
+    expect(binding.select()).toBeUndefined();
+    const bootstrap = binding.fallback;
+    expect(binding.isSettled()).toBe(false);
+    cache.publish(bootstrap);
+    expect(binding.select()).toBe(bootstrap);
+    expect(binding.isSettled()).toBe(true);
+    lookup.calls.reset();
+    expect(binding.select()).toBe(bootstrap);
+    expect(lookup).not.toHaveBeenCalled();
+    const parent = cache.acquire({ level: 3, x: 6, y: 3 });
+    cache.publish(parent);
+    expect(binding.select()).toBe(parent);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(bootstrap.references).toBe(0);
+    expect(parent.references).toBe(2);
+    cache.release(parent);
+    expect(binding.select()).toBe(parent);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    binding.destroy();
+    expect(cache.entries.size).toBe(0);
+  });
+
+  it("drops a pending bootstrap on terminal failure without waiting for a cache change", function () {
+    const binding = createBinding(1, 1, 1, 1);
+    binding.select();
+    const bootstrap = binding.fallback;
+    binding.desired.state = State.FAILED;
+    expect(binding.select()).toBeUndefined();
+    expect(bootstrap.references).toBe(0);
+    expect(binding.isSettled()).toBe(true);
+    binding.destroy();
+  });
+
   it("prefers the nearest cached ready ancestor and releases references exactly", function () {
     const binding = createBinding(5, 2, 3, 3);
-    const manager = binding.manager;
     const runtime = binding.runtime;
-    const root = manager.acquire(runtime, { level: 0, x: 0, y: 0 });
+    const root = runtime.acquire({ level: 0, x: 0, y: 0 });
     root.state = State.READY;
-    const nearest = manager.acquire(runtime, { level: 2, x: 2, y: 1 });
+    const nearest = runtime.acquire({ level: 2, x: 2, y: 1 });
     nearest.state = State.READY;
 
     expect(binding.select()).toBe(nearest);
@@ -100,8 +113,8 @@ describe("SceneGIS/Scene/SceneGISPlanarTileImagery", function () {
     expect(root.references).toBe(1);
     expect(nearest.references).toBe(2);
     const desired = binding.desired;
-    manager.release(runtime, root);
-    manager.release(runtime, nearest);
+    runtime.release(root);
+    runtime.release(nearest);
     binding.destroy();
     expect(root.references).toBe(0);
     expect(nearest.references).toBe(0);
@@ -109,12 +122,11 @@ describe("SceneGIS/Scene/SceneGISPlanarTileImagery", function () {
   });
   it("skips coarse surfaces even when finer imagery is cached", function () {
     const binding = createBinding(1, 1, 1, 4, 2);
-    binding.manager.acquire(binding.runtime, {
+    binding.runtime.acquire({
       level: 2,
       x: 2,
       y: 2,
-      state: State.READY,
-    });
+    }).state = State.READY;
     expect(binding.desired).toBeUndefined();
     expect(binding.select()).toBeUndefined();
     expect(binding.fallback).toBeUndefined();
@@ -144,7 +156,7 @@ describe("SceneGIS/Scene/SceneGISPlanarTileImagery", function () {
     const binding = createBinding(13, 6, 4, 3, 2);
     binding.select();
     binding.desired.state = State.UNAVAILABLE;
-    binding.fallback.state = State.READY;
+    binding.runtime.publish(binding.fallback);
     expect(binding.select()).toBe(binding.fallback);
     expect(binding.translationScale).toEqual({
       x: 0.25,

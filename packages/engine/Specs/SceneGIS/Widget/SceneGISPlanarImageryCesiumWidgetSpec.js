@@ -222,6 +222,57 @@ describe("SceneGIS/Widget/SceneGISPlanarImageryCesiumWidget", function () {
     }
   });
 
+  it("spreads a decoded burst across frames and releases uploaded images with their tiles", async function () {
+    const world = createWorld({ maximumLevel: 2 });
+    createWidget(world);
+    const image = createImage("red", 512);
+    const provider = createProvider(world, () => Promise.resolve(image));
+    provider.minimumLevel = 2;
+    provider.tileWidth = provider.tileHeight = 512;
+    const layer = world.imageryLayers.addImageryProvider(provider);
+    const tiles = Array.from({ length: 5 }, (_, i) => ({
+      level: 2,
+      x: i % 4,
+      y: Math.floor(i / 4),
+    }));
+    const imagery = world._surface._imagery;
+    const prepare = (frame) =>
+      imagery.prepare(widget.scene.context, tiles, [layer], frame);
+    prepare(1);
+    await settleImage();
+    prepare(2);
+    expect(imagery._debug.createdTextures).toBe(4);
+    expect(imagery.tilesLoaded).toBe(false);
+    prepare(2);
+    expect(imagery._debug.createdTextures).toBe(4);
+    prepare(3);
+    expect(imagery._debug.createdTextures).toBe(5);
+    expect(imagery.tilesLoaded).toBe(true);
+    for (const tile of tiles) {
+      imagery.releaseTile(tile);
+    }
+    expect(imagery._debug.destroyedTextures).toBe(5);
+  });
+
+  it("uploads an oversized image and skips its obsolete bootstrap when both arrive together", async function () {
+    const world = createWorld({ maximumLevel: 1 });
+    createWidget(world);
+    const image = createImage("red", 1025);
+    const provider = createProvider(world, () => Promise.resolve(image));
+    provider.tileWidth = provider.tileHeight = 1025;
+    const layer = world.imageryLayers.addImageryProvider(provider);
+    const tile = { level: 1, x: 0, y: 0 };
+    const imagery = world._surface._imagery;
+    imagery.prepare(widget.scene.context, [tile], [layer], 1);
+    expect(imagery._debug.createdRequests).toBe(2);
+    await settleImage();
+    imagery.prepare(widget.scene.context, [tile], [layer], 2);
+    expect(imagery._debug.createdTextures).toBe(1);
+    expect(imagery.tilesLoaded).toBe(true);
+    expect(tile.imageryBindings.get(layer).fallback).toBeUndefined();
+    imagery.releaseTile(tile);
+  });
+
   it("composes layers bottom-to-top in one Globe-pass command", async function () {
     const world = createWorld();
     world.imageryLayers.addImageryProvider(
@@ -572,7 +623,12 @@ describe("SceneGIS/Widget/SceneGISPlanarImageryCesiumWidget", function () {
     const surface = world._surface;
     expect(surface._imagery._debug.createdTextures).toBe(1);
 
+    const visitTiles = spyOn(
+      surface._quadtree,
+      "forEachTile",
+    ).and.callThrough();
     layer.show = false;
+    expect(visitTiles).not.toHaveBeenCalled();
     widget.render();
     expect(world.tilesLoaded).toBe(true);
     expect(surface._imagery._debug.destroyedTextures).toBe(1);
