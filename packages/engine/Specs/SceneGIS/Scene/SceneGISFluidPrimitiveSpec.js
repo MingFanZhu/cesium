@@ -29,6 +29,7 @@ import {
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
+import useSynchronousShaders from "../Renderer/useSynchronousShaders.js";
 
 describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
   let scene, fluid, transform;
@@ -79,6 +80,7 @@ describe("SceneGIS/Scene/SceneGISFluidPrimitive", function () {
   }
   function setup(planar = true, options = {}) {
     scene = createScene({ canvas: createCanvas(128, 128), scene3DOnly: true });
+    useSynchronousShaders(scene.context);
     scene.highDynamicRange = true;
     scene.fog.enabled = false;
     scene.skyAtmosphere = scene.skyBox = scene.sun = scene.moon = undefined;

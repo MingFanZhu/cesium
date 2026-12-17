@@ -149,7 +149,7 @@ function SceneGISGpuParticleSystem(options = {}) {
   }
   this._simulationShader = options.simulationShader;
   this._renderShader =
-    options.renderShader ?? "void styleParticle(inout SceneGISParticle p) {}";
+    options.renderShader ?? ParticleResources.defaultRenderShader;
   if (typeof this._renderShader !== "string" || !this._renderShader.trim()) {
     throw new DeveloperError("renderShader must be a nonempty string.");
   }
@@ -203,6 +203,7 @@ function SceneGISGpuParticleSystem(options = {}) {
    * @type {*}
    */
   this.id = options.id;
+  this._sceneGISParticleDraw = true;
   this._state = undefined;
   this._lastTime = undefined;
   this._nextSlot = 0;
@@ -280,7 +281,7 @@ Object.defineProperties(SceneGISGpuParticleSystem.prototype, {
     },
   },
   /**
-   * 是否已发布初始 GPU 状态。
+   * 是否已发布初始 GPU 状态。支持并行编译时，准备可能跨越多帧，等待时间不计入模拟。
    * @memberof SceneGISGpuParticleSystem.prototype
    * @type {boolean}
    * @readonly
@@ -378,6 +379,17 @@ SceneGISGpuParticleSystem.prototype.update = function (frameState) {
   }
   if (normal && !this.paused) {
     state = this._state ??= ParticleResources.create(this, frameState.context);
+    if (state.pendingPrograms) {
+      try {
+        if (!ParticleResources.ready(state, frameState)) {
+          return;
+        }
+      } catch (error) {
+        ParticleResources.release(state);
+        this._state = undefined;
+        throw error;
+      }
+    }
     advance(this, state, time);
   }
   if (!state || state.used === 0) {

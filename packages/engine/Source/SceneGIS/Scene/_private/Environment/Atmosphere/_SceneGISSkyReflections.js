@@ -12,6 +12,7 @@ import Sampler from "../../../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../../../Renderer/ShaderProgram.js";
 import ShaderSource from "../../../../../Renderer/ShaderSource.js";
 import TextureMinificationFilter from "../../../../../Renderer/TextureMinificationFilter.js";
+import ShaderPreparation from "../../../../Renderer/_private/_SceneGISShaderPreparation.js";
 import convolve from "../../../../../Shaders/ConvolveSpecularMapFS.js";
 import definitions from "../../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonDefinitions.js";
 import common from "../../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
@@ -26,20 +27,7 @@ const maximumLod = 7;
 const minimumDirectionDot = Math.cos(Math.PI / 1800.0);
 const localSun = new Cartesian3();
 
-function createResources(probe, context) {
-  const options = {
-    context,
-    width: size,
-    height: size,
-    pixelFormat: PixelFormat.RGBA,
-    pixelDatatype: PixelDatatype.HALF_FLOAT,
-  };
-  probe._source = new CubeMap(options);
-  probe.texture = new CubeMap(options);
-  probe.texture.generateMipmap();
-  probe.texture.sampler = new Sampler({
-    minificationFilter: TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
-  });
+function createCommands(probe, context) {
   const globe = probe._renderer._mode === "globe";
   const source = new ShaderSource({
     defines: globe
@@ -87,6 +75,33 @@ function createResources(probe, context) {
         owner: probe,
       }),
   );
+  probe._pendingPrograms = new Set(
+    probe._commands.map((command) => command.shaderProgram),
+  );
+}
+
+function releaseCommands(probe) {
+  for (const command of probe._commands) {
+    command.shaderProgram.destroy();
+  }
+  probe._commands.length = 0;
+  probe._pendingPrograms = undefined;
+}
+
+function createResources(probe, context) {
+  const options = {
+    context,
+    width: size,
+    height: size,
+    pixelFormat: PixelFormat.RGBA,
+    pixelDatatype: PixelDatatype.HALF_FLOAT,
+  };
+  probe._source = new CubeMap(options);
+  probe.texture = new CubeMap(options);
+  probe.texture.generateMipmap();
+  probe.texture.sampler = new Sampler({
+    minificationFilter: TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
+  });
   for (let level = 0; level <= maximumLod; level++) {
     const width = size >> level;
     probe._states.push(
@@ -157,6 +172,18 @@ SceneGISSkyReflections.prototype.update = function (frameState) {
   }
   const context = frameState.context;
   if (!this.texture) {
+    if (!this._pendingPrograms) {
+      createCommands(this, context);
+    }
+    try {
+      if (!ShaderPreparation.readyForFrame(frameState, this._pendingPrograms)) {
+        return;
+      }
+    } catch (error) {
+      releaseCommands(this);
+      throw error;
+    }
+    this._pendingPrograms = undefined;
     createResources(this, context);
   }
   this._resources = renderer._resources;
@@ -203,9 +230,7 @@ SceneGISSkyReflections.prototype.destroy = function () {
   for (const framebuffer of [...this._sourceFrames, ...this._frames]) {
     framebuffer.destroy();
   }
-  for (const command of this._commands) {
-    command.shaderProgram.destroy();
-  }
+  releaseCommands(this);
   this._source = this._source?.destroy();
   this.texture = this.texture?.destroy();
   return destroyObject(this);

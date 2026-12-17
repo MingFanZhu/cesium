@@ -7,6 +7,7 @@ import {
 } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";
 import createFrameState from "../../../../../Specs/createFrameState.js";
+import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
 describe("SceneGIS/Scene/SceneGISWindTracer", function () {
   let context, wind, frame;
@@ -23,7 +24,7 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     radius: 0.6,
     rate: 0.1,
   };
-  function create(options = {}) {
+  async function create(options = {}) {
     context = createContext();
     frame = createFrameState(context);
     frame.time = JulianDate.fromIso8601("2026-10-28T00:00:00Z");
@@ -43,7 +44,11 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
       tracerSources: [source],
       ...options,
     });
-    wind.update(frame);
+    await pollToPromise(() => {
+      frame.frameNumber++;
+      wind.update(frame);
+      return wind.ready;
+    });
   }
   function advance(count = 1) {
     wind.step(count);
@@ -85,7 +90,7 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     context = undefined;
   });
   it("keeps live CFL in one atlas until injection and releases spare storage on reset", async function () {
-    create({ tracerSources: [{ ...source, enabled: false }] });
+    await create({ tracerSources: [{ ...source, enabled: false }] });
     advance();
     const field = wind.getGpuField();
     const texture = field.concentrationTexture;
@@ -110,8 +115,8 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     expect(read().every((p) => p.c === 0 && p.cfl === 0)).toBeTrue();
   });
 
-  it("conserves a transported pulse and reproduces transverse diffusion variance", function () {
-    create();
+  it("conserves a transported pulse and reproduces transverse diffusion variance", async function () {
+    await create();
     advance();
     const field = wind.getGpuField(),
       initial = field.concentrationTexture;
@@ -144,7 +149,7 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
       SceneGISWindFieldSampling.createUniformMap(field).u_sgWindTracer(),
     ).toBe(field.concentrationTexture);
   });
-  it("blocks diffusion through solid barriers and resets all tracer state", function () {
+  it("blocks diffusion through solid barriers and resets all tracer state", async function () {
     const mask = new Uint8Array(512);
     for (let z = 0; z < 8; z++) {
       for (let y = 0; y < 8; y++) {
@@ -153,7 +158,7 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
         }
       }
     }
-    create({ solidMask: mask, initialVelocity: Cartesian3.ZERO });
+    await create({ solidMask: mask, initialVelocity: Cartesian3.ZERO });
     advance();
     wind.setTracerSources([{ ...source, enabled: false }]);
     advance(20);
@@ -168,7 +173,7 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     expect(read().every((p) => p.c === 0)).toBeTrue();
   });
   it("shares a readback per cell and version while bounding independent callers", async function () {
-    create();
+    await create();
     spyOn(context, "readPixelsToPBO").and.callThrough();
     const group = Array.from({ length: 14 }, () =>
       wind.sampleAsync(source.position),
@@ -189,7 +194,7 @@ describe("SceneGIS/Scene/SceneGISWindTracer", function () {
     expect(wind._pendingSamples).toBe(0);
   });
   it("snapshots a small asynchronous sample and cancels pending queries on destruction", async function () {
-    create();
+    await create();
     advance();
     const result = await wind.sampleAsync(source.position);
     expect(result.concentration).toEqualEpsilon(0.1, 1e-6);

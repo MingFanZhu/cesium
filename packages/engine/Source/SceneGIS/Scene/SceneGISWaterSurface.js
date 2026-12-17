@@ -247,7 +247,7 @@ function validate(surface) {
  * 河道宽度和流速可沿中心线变化。水流波浪按局部流向采样，流速为零时仍会演化。相同 Scene、起始时刻和波长的河道共享水流模拟，最后一个使用者释放时销毁。独立的 windWaves 由调用方持有。
  * 不提供 world 时沿用局部平面或显式 ellipsoid 模式。椭球区域须位于同一开放切向半球内，轮廓边为区域图表直线。
  * 要求 SCENE3D、HDR 和 WebGL2 浮点目标，不改变原生 Water 材质。使用场景不透明深度/颜色。通过 underwaterDepth 显式开启局部几何、逐点高度椭球几何和有向河流剖面的水下观察；不支持重叠水层或水下透明对象。反射未命中时，物理天空启用则使用天空，否则使用 reflectionColor。散射色调与白沫在物理光照启用时随其受光。
- * 动画遵循 Scene 时间，不启动渲染循环。requestRenderMode 下修改属性后须请求一帧，规则与其他应用管理的图元相同。集合拥有图元，Scene 拥有共享捕获目标和白沫纹理。白沫细节从随包 Assets/SceneGIS/Water/Foam 异步加载；加载中水面几何仍可见，失败通过 Scene 渲染错误报告。
+ * 启用物理天空时，反射贴图和着色器就绪后自动显示。动画遵循 Scene 时间，不启动渲染循环。requestRenderMode 下修改属性后须请求一帧，规则与其他应用管理的图元相同。集合拥有图元，Scene 拥有共享捕获目标和白沫纹理。白沫细节从随包 Assets/SceneGIS/Water/Foam 异步加载；加载中水面几何仍可见，失败通过 Scene 渲染错误报告。
  * @alias SceneGISWaterSurface
  * @constructor
  * @param {object} options 初始化选项。
@@ -640,6 +640,9 @@ SceneGISWaterSurface.prototype.update = function (frameState) {
   }
   validate(this);
   WaterRenderer.prepare(this, frameState, state);
+  if (this._sky && !this._sky.texture) {
+    return;
+  }
   // Selection needs the current spectrum's conservative displacement bounds.
   const wind =
     frameState.passes.render && this._windWaves?._prepareSpectrum(frameState);

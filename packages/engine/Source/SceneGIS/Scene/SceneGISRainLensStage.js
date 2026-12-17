@@ -4,6 +4,7 @@ import JulianDate from "../../Core/JulianDate.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import PostProcessStageSampleMode from "../../Scene/PostProcessStageSampleMode.js";
 import Texture from "../../Renderer/Texture.js";
+import ShaderPreparation from "../Renderer/_private/_SceneGISShaderPreparation.js";
 import fragmentShader from "../../Shaders/SceneGIS/Weather/SceneGISRainLens.js";
 
 function range(value, name, minimum, maximum) {
@@ -15,7 +16,7 @@ function range(value, name, minimum, maximum) {
 /**
  * 可选的屏幕空间镜头雨珠与下落水痕。加入指定 Scene 的 postProcessStages 集合，集合通常负责销毁。在色调映射之后、FXAA 之前使用一个原生纯颜色阶段，不改变相机、曝光、天气、深度或输入 alpha。
  *
- * 动画遵循 Scene 时间，冻结时雨滴冻结，时间回退具有确定性。随包提供的 256x256 雨滴折射/高度精灵定义液滴轮廓。原生图像 uniform 在首次启用时加载，并拥有纹理生命周期；后处理缓存拥有输出帧缓冲。用可见场景颜色近似广角反射，不另捕获场景。弯月面只有轻微衰减，没有固定白色高光。不请求额外帧、历史或碰撞通道。这是艺术化镜头效果，不是镜头液体模拟。
+ * 动画遵循 Scene 时间，冻结时雨滴冻结，时间回退具有确定性。随包提供的 256x256 雨滴折射/高度精灵定义液滴轮廓。原生图像 uniform 在首次启用时加载，并拥有纹理生命周期；后处理缓存拥有输出帧缓冲。用可见场景颜色近似广角反射，不另捕获场景。弯月面只有轻微衰减，没有固定白色高光。首次编译期间请求渲染，准备完成后自动显示。不使用历史或碰撞通道。这是艺术化镜头效果，不是镜头液体模拟。
  *
  * @alias SceneGISRainLensStage
  * @extends PostProcessStage
@@ -125,6 +126,15 @@ class SceneGISRainLensStage extends PostProcessStage {
       this._rainState.time = ((seconds % 2048) + 2048) % 2048;
     }
     super.update(context, useLogDepth);
+    if (
+      this.enabled &&
+      !ShaderPreparation.programReady(
+        this._rainScene.frameState,
+        this._command.shaderProgram,
+      )
+    ) {
+      this._ready = false;
+    }
   }
 
   /**

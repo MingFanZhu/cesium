@@ -5,6 +5,7 @@ import JulianDate from "../../Core/JulianDate.js";
 import Matrix4 from "../../Core/Matrix4.js";
 import RuntimeError from "../../Core/RuntimeError.js";
 import SceneMode from "../../Scene/SceneMode.js";
+import ShaderPreparation from "../Renderer/_private/_SceneGISShaderPreparation.js";
 import model from "../Core/_private/_SceneGISWindModel.js";
 import Solver from "./_private/_SceneGISWindSolver.js";
 import Tracer from "./_private/_SceneGISWindTracer.js";
@@ -54,7 +55,7 @@ function validateControls(simulation) {
  *
  * 布局与物理选项在构造时快照保存，修改须重建。固定 dt 的换算为 uL=u*dt/dx，tau=0.5+3*nu*dt/dx^2。要求输入 Mach<=0.1 且 0.5000001<tau<=2。运行时加速可能超出低马赫数范围；不会隐式截断速度、修改黏度或遇到不稳定时自动重置。未解析的壁面与常系数 LES 须独立进行域和网格验证。状态使用 FP32 偏差分布（f-w）。
  *
- * 正常 Scene 时间增量积累工作，maximumStepsPerFrame 只限制执行步数，不改变 dt 或丢弃欠账。暂停停止累计，已排队单步仍执行。拾取及同帧号重复更新不推进状态；时间回退会重置。按需渲染应用须显式请求帧。销毁顺序为先消费者、后生产者。
+ * 正常 Scene 时间增量积累工作，maximumStepsPerFrame 只限制执行步数，不改变 dt 或丢弃欠账。暂停停止累计，已排队单步仍执行。拾取及同帧号重复更新不推进状态；时间回退会重置。按需渲染下，准备期间自动请求后续帧，持续模拟由应用请求帧。销毁顺序为先消费者、后生产者。
  *
  * @alias SceneGISWindSimulation
  * @constructor
@@ -117,6 +118,7 @@ function SceneGISWindSimulation(options = {}) {
    */
   this.maximumStepsPerFrame = options.maximumStepsPerFrame ?? 4;
   this._solver = undefined;
+  this._pendingPrograms = undefined;
   this._lastFrame = undefined;
   this._lastTime = undefined;
   this._debt = 0;
@@ -174,14 +176,14 @@ Object.defineProperties(SceneGISWindSimulation.prototype, {
     },
   },
   /**
-   * 是否已分配 GPU 状态。
+   * 初始风场与示踪状态是否可用。支持并行编译时，准备可能跨越多帧，等待时间不计入模拟。
    * @memberof SceneGISWindSimulation.prototype
    * @type {boolean}
    * @readonly
    */
   ready: {
     get() {
-      return !!this._solver;
+      return !!this._field;
     },
   },
   /**
@@ -274,7 +276,7 @@ SceneGISWindSimulation.prototype.reset = function () {
 };
 /**
  * 获取实时借用 GPU 描述对象，不初始化或推进求解器。
- * @returns {SceneGISWindSimulation.GpuField|undefined} 首次正常渲染之前为 undefined。
+ * @returns {SceneGISWindSimulation.GpuField|undefined} 初始场就绪之前为 undefined。
  */
 SceneGISWindSimulation.prototype.getGpuField = function () {
   return this._field;
@@ -362,24 +364,49 @@ function createField(simulation) {
   });
 }
 
-function initialize(simulation, context) {
-  const solver = new Solver(context, simulation._config);
+function releaseFields(simulation) {
+  simulation._pendingPrograms = undefined;
+  simulation._tracer = simulation._tracer?.destroy();
+  simulation._solver = simulation._solver?.destroy();
+  simulation._field = undefined;
+}
+
+function initialize(simulation, frameState) {
+  const context = frameState.context;
   try {
-    simulation._tracer = new Tracer(
-      solver,
-      simulation._diffusivity,
-      simulation._sources,
-    );
+    if (!simulation._solver) {
+      const solver = (simulation._solver = new Solver(
+        context,
+        simulation._config,
+      ));
+      simulation._tracer = new Tracer(
+        solver,
+        simulation._diffusivity,
+        simulation._sources,
+      );
+      simulation._pendingPrograms = new Set(
+        solver.commands.map((command) => command.shaderProgram),
+      );
+      simulation._pendingPrograms.add(simulation._tracer.command.shaderProgram);
+    }
+    if (
+      !ShaderPreparation.readyForFrame(frameState, simulation._pendingPrograms)
+    ) {
+      return false;
+    }
+    simulation._pendingPrograms = undefined;
+    simulation._solver.reset();
+    simulation._tracer.reset();
+    simulation._field = createField(simulation);
+    if (simulation._enableGpuTiming) {
+      simulation._timer = new GpuTimer(context);
+    }
+    simulation._version++;
+    return true;
   } catch (error) {
-    solver.destroy();
+    releaseFields(simulation);
     throw error;
   }
-  simulation._solver = solver;
-  simulation._field = createField(simulation);
-  if (simulation._enableGpuTiming) {
-    simulation._timer = new GpuTimer(context);
-  }
-  simulation._version++;
 }
 
 function schedule(simulation, time) {
@@ -389,7 +416,7 @@ function schedule(simulation, time) {
     : JulianDate.secondsDifference(time, simulation._lastTime);
   simulation._lastTime = JulianDate.clone(time, simulation._lastTime);
   if (simulation._reset || elapsed < 0) {
-    // Construction already wrote the initial state to both fields.
+    // Initialization already wrote the initial state to both fields.
     if (!first) {
       simulation._solver.reset();
       simulation._tracer.reset();
@@ -454,10 +481,10 @@ SceneGISWindSimulation.prototype.update = function (frameState) {
   if (this._solver && this._solver.context !== frameState.context) {
     throw new DeveloperError("A wind simulation belongs to one Context.");
   }
-  if (!this._solver) {
-    initialize(this, frameState.context);
-  }
   this._lastFrame = frameState.frameNumber;
+  if (!this.ready && !initialize(this, frameState)) {
+    return;
+  }
   this._lastSteps = 0;
   this._timer?.poll();
   const count = schedule(this, frameState.time);
@@ -480,9 +507,7 @@ SceneGISWindSimulation.prototype.destroy = function () {
   for (const query of this._queries) {
     query.cancel();
   }
-  this._tracer = this._tracer?.destroy();
-  this._solver = this._solver?.destroy();
-  this._field = undefined;
+  releaseFields(this);
   return destroyObject(this);
 };
 export default SceneGISWindSimulation;

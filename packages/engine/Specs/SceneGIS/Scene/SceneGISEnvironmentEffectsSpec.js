@@ -63,7 +63,12 @@ import ShaderSource from "../../../Source/Renderer/ShaderSource.js";
 import TextureWrap from "../../../Source/Renderer/TextureWrap.js";
 import TextureMinificationFilter from "../../../Source/Renderer/TextureMinificationFilter.js";
 import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsRenderer.js";
-import aerialFragmentSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
+import {
+  aerialFragmentSource,
+  cloudSource,
+  globeCloudSource,
+  forwardFragmentSource,
+} from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentRenderResources.js";
 import atmosphereSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
 import brunetonCommonSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonCommon.js";
 import brunetonDefinitionsSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonDefinitions.js";
@@ -77,8 +82,6 @@ import cloudShadowResolveSource from "../../../Source/Shaders/SceneGIS/Environme
 import globeSurfaceLightingSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeSurfaceLighting.js";
 import heightFogSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISExponentialHeightFog.js";
 import planarLighting from "../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarEnvironmentLighting.js";
-import globeCloudSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
-import cloudSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
 import planarCloudTransportSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISPlanarCloudTransport.js";
 
 // Independent reference from the pinned AtmosphereParameters.ts preset.
@@ -9756,7 +9759,10 @@ ${hardCascadeLibrary}`;
     const helperStart = aerialFragmentSource.indexOf(
       "float sceneGISGlobeAtmosphereRadianceScale",
     );
-    const helperEnd = aerialFragmentSource.indexOf("void main()", helperStart);
+    const helperEnd = aerialFragmentSource.indexOf(
+      "void sceneGISMediumRay",
+      helperStart,
+    );
     const aerialDomain = executeHalfFloatQuad(
       [
         `precision highp float;
@@ -18539,45 +18545,49 @@ ${hardCascadeLibrary}`;
       "vec2 cloudCoordinates = cloudPixel / u_cloudBufferDimensions",
     );
     expect(cloudFragmentSource).toContain("if (!isClearDepth)");
-    expect(cloudSource).toContain("return rawDepth == 0.0 || rawDepth == 1.0");
+    expect(cloudSource).toContain(
+      "return rawDepth == 0.0 || (!u_linearSceneDepth && rawDepth == 1.0)",
+    );
     expect(cloudSource).not.toContain("resolvedDepth == 0.0");
     expect(cloudFragmentSource).toContain(
       "sceneGISIsClearResolvedDepth(rawDepth)",
     );
-    expect(cloudFragmentSource).toContain("gl_FragCoord.xy, rawDepth");
+    expect(cloudFragmentSource).toContain(
+      "gl_FragCoord.xy + u_cloudDepthOffset * u_cloudBufferDimensions, rawDepth",
+    );
     expect(cloudFragmentSource).toContain("ivec2 stbnPixel");
     expect(cloudFragmentSource).toMatch(/texelFetch\(\s*u_cloudStbnTexture/);
     expect(cloudFragmentSource).not.toContain("LOG_DEPTH");
     expect(cloudResolveFragmentSource).toContain(
-      "float resolvedDepth = czm_readDepth(u_depthTexture, v_textureCoordinates)",
+      "float rawDepth = texture(u_depthTexture, depthCoordinates).r",
     );
     expect(cloudResolveFragmentSource).toContain(
       "sceneGISIsClearResolvedDepth(rawDepth)",
     );
     expect(cloudResolveFragmentSource).toContain("float sceneDistance = 1.0");
     expect(cloudResolveFragmentSource).toContain("if (!isClearDepth)");
-    expect(cloudResolveFragmentSource).toContain("gl_FragCoord.xy, rawDepth");
+    expect(cloudResolveFragmentSource).toContain("depthPixel, rawDepth");
     expect(cloudResolveFragmentSource).toContain("distanceWeightSum");
     expect(cloudResolveFragmentSource).toContain(
-      "spatialDistance.a = step(1.0e-6, distanceWeightSum)",
+      "spatialDistance.a = sceneGISEncodeCloudShadowLength(",
     );
     expect(aerialFragmentSource).toContain("sceneGISSelectCloudSample");
     expect(aerialFragmentSource).toContain(
       "sceneGISIsClearResolvedDepth(rawDepth)",
     );
     expect(aerialFragmentSource).toContain("gl_FragCoord.xy, rawDepth");
-    expect(aerialFragmentSource).toContain("fwidth(frontDelta)");
+    expect(aerialFragmentSource).toContain("fwidth(distances.y)");
     const cloudSelectionSource = aerialFragmentSource.slice(
+      aerialFragmentSource.indexOf("bool sceneGISSelectCloudTexel"),
       aerialFragmentSource.indexOf("bool sceneGISSelectCloudSample"),
-      aerialFragmentSource.indexOf("void main()"),
     );
-    expect(cloudSelectionSource.indexOf("fwidth(frontDelta)"))
+    expect(cloudSelectionSource.indexOf("fwidth(distances.y)"))
       .withContext("derivative precedes invalid-distance branch")
       .toBeLessThan(cloudSelectionSource.indexOf("if (!cloudValid)"));
-    expect(cloudSelectionSource.indexOf("fwidth(frontDelta)"))
+    expect(cloudSelectionSource.indexOf("fwidth(distances.y)"))
       .withContext("derivative precedes clear-depth branch")
       .toBeLessThan(cloudSelectionSource.indexOf("if (!clearDepth)"));
-    expect(cloudSelectionSource.indexOf("fwidth(frontDelta)"))
+    expect(cloudSelectionSource.indexOf("fwidth(distances.y)"))
       .withContext("derivative precedes first early return")
       .toBeLessThan(cloudSelectionSource.indexOf("return false"));
     expect(aerialFragmentSource).toContain(
@@ -18593,9 +18603,10 @@ ${hardCascadeLibrary}`;
       expect(source).not.toContain("1.0 - 5.0e-7");
     }
     expect(aerialFragmentSource).toContain(
-      "sceneLinearRadiance * cloudColor.a + cloudOptical",
+      "sceneLinearRadiance * cloudColor.a + layerRadiance",
     );
-    expect(aerialFragmentSource).toContain("cloudOptical / cloudOpacity");
+    expect(aerialFragmentSource).toContain("layerRadiance /= opacity");
+    expect(aerialFragmentSource).toContain("layerRadiance *= opacity");
     expect(cloudSource).not.toContain("backgroundRadianceScale");
     expect(cloudSource).not.toContain("aerialRadianceScale");
     expect(cloudSource).not.toContain("heightFogInscatteringScale");
@@ -19181,7 +19192,9 @@ ${hardCascadeLibrary}`;
     expect(aerialFragmentSource).toContain(
       "sceneGISGuardHdrStorage(sceneLinearRadiance)",
     );
-    expect(atmosphereSource).toContain("SCENEGIS_SOLAR_IRRADIANCE /");
+    expect(atmosphereSource).toContain(
+      "sceneGISSunRadianceToScene(SCENEGIS_SOLAR_IRRADIANCE) /",
+    );
     expect(atmosphereSource).toContain(
       "czm_pi * SCENEGIS_SUN_ANGULAR_RADIUS * SCENEGIS_SUN_ANGULAR_RADIUS",
     );
@@ -19876,6 +19889,15 @@ ${hardCascadeLibrary}`;
     }
   });
 
+  it("keeps screen depth and sky composition out of forward transport", function () {
+    expect(forwardFragmentSource).toContain("sceneGISTransportMedium(");
+    expect(forwardFragmentSource).toContain("1.0 / gl_FragCoord.w");
+    expect(forwardFragmentSource).not.toContain("u_depthTexture");
+    expect(forwardFragmentSource).not.toContain("sceneGISGlobeSkyRadiance(");
+    expect(forwardFragmentSource).not.toContain("out_FragColor");
+    expect(aerialFragmentSource).not.toContain("sceneGISForwardAtmosphere");
+  });
+
   [false, true].forEach((oit) => {
     it(`transports near and far transparent layers at their own distances (OIT ${oit})`, async function () {
       connectPlanar({ orderIndependentTranslucency: oit });
@@ -19943,6 +19965,12 @@ ${hardCascadeLibrary}`;
       expect(Math.abs(fog[0] - clear[0])).toBeLessThanOrEqual(2);
       expect(fog[1]).toBeLessThan(clear[1] * 0.5);
       expect(fog[2]).toBeLessThan(clear[2] * 0.5);
+      const libraries = effects._pipeline
+        .currentAerialProgram()
+        .fragmentShaderSource.sources.join("\n");
+      expect(libraries).toContain("sceneGISCloudDualPhase");
+      expect(libraries).not.toContain("sceneGISMarchClouds");
+      expect(libraries).not.toContain("sceneGISGlobeCloudDensitySample");
       const copy = effects._pipeline._resources.transportCopy.shaderProgram;
       expect(render(false)).toEqual(clear);
       effects.disconnectedCallback(effects._element);
@@ -20535,10 +20563,15 @@ ${hardCascadeLibrary}`;
         Math.log2(farForwardDistance - scene.camera.frustum.near + 1.0) /
         Math.log2(scene.camera.frustum.far - scene.camera.frustum.near + 1.0);
       const farDepthTexture = makeDepthTexture(logDepth);
-      const distancePrefix = aerialFragmentSource.slice(
-        0,
-        aerialFragmentSource.indexOf("    float shadowLength = 0.0;"),
-      );
+      const distancePrefix =
+        aerialFragmentSource.slice(
+          0,
+          aerialFragmentSource.indexOf("void sceneGISMediumRay"),
+        ) +
+        aerialFragmentSource.slice(
+          aerialFragmentSource.indexOf("in vec2 v_textureCoordinates;"),
+          aerialFragmentSource.indexOf("    vec3 rayOrigin;"),
+        );
       const producerPrefix = cloudFragmentSource
         .slice(0, cloudFragmentSource.indexOf("    float cloudBase ="))
         .replace(/layout \(location = [01]\) out vec4 out_FragData_[01];/g, "");

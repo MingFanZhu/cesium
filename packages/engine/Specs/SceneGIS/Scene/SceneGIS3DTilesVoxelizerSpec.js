@@ -207,7 +207,7 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
     layer.add(tileset);
     return { parent, layer };
   }
-  function checkWindField(result) {
+  async function checkWindField(result) {
     const { minimum, dimensions, modelMatrix, cellSize } = result.grid;
     const mask = SceneGISVoxelizer.createSolidMask(result);
     const wind = scene.primitives.add(
@@ -224,7 +224,10 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
     );
     mask.fill(0);
     wind.step();
-    scene.renderForSpecs();
+    await pollToPromise(() => {
+      scene.renderForSpecs();
+      return wind.ready;
+    });
     const field = wind.getGpuField();
     expect(field.modelMatrix).toEqual(modelMatrix);
     expect(field.simulationTime).toBe(0.01);
@@ -294,7 +297,7 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
       scene.primitives.remove(job);
       expect(tileset.isDestroyed()).toBeFalse();
       expect(parent.contains(layer)).toBeTrue();
-      checkWindField(result);
+      await checkWindField(result);
     });
   });
   it("rejects unmounted, cross-Scene and non-native sources", async function () {

@@ -13,12 +13,14 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
+import useSynchronousShaders from "../Renderer/useSynchronousShaders.js";
 
 describe("SceneGIS/Scene/SceneGISWeatherComposition", function () {
   let scene, weather, effects;
   const epoch = JulianDate.fromIso8601("2026-09-30T00:00:00Z");
   function createSceneAndEnvironment(planar = true) {
     scene = createScene({ canvas: createCanvas(32, 32), scene3DOnly: true });
+    useSynchronousShaders(scene.context);
     scene.skyBox = scene.skyAtmosphere = scene.sun = scene.moon = undefined;
     scene.fog.enabled = false;
     if (planar) {

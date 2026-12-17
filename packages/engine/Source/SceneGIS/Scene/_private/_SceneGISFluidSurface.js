@@ -1,3 +1,4 @@
+import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
 import BoundingRectangle from "../../../Core/BoundingRectangle.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Color from "../../../Core/Color.js";
@@ -30,6 +31,7 @@ import EnvironmentLighting from "./_SceneGISModelEnvironmentLighting.js";
  * @private
  */
 function SceneGISFluidSurface(primitive, frameState) {
+  this._sceneGISParticleDraw = true;
   this.primitive = primitive;
   this.context = frameState.context;
   const context = this.context;
@@ -121,6 +123,9 @@ function SceneGISFluidSurface(primitive, frameState) {
     this.commands.push(
       context.createViewportQuadCommand(smooth, { uniformMap: this.uniforms }),
     );
+    this.pendingPrograms = new Set(
+      this.commands.map((command) => command.shaderProgram),
+    );
     this.command = context.createViewportQuadCommand(composite, {
       owner: primitive,
       uniformMap: this.uniforms,
@@ -206,6 +211,16 @@ SceneGISFluidSurface.prototype.update = function (frameState) {
   }
 };
 
+SceneGISFluidSurface.prototype.readyForFrame = function (frameState) {
+  if (this.pendingPrograms) {
+    if (!ShaderPreparation.readyForFrame(frameState, this.pendingPrograms)) {
+      return false;
+    }
+    this.pendingPrograms = undefined;
+  }
+  return !this.sky || !!this.sky.texture;
+};
+
 SceneGISFluidSurface.prototype.prepare = function (scene) {
   const primitive = this.primitive;
   if (primitive.surfaceAnisotropy > 0) {
@@ -265,6 +280,7 @@ SceneGISFluidSurface.prototype.isDestroyed = function () {
   return false;
 };
 SceneGISFluidSurface.prototype.destroy = function () {
+  this.pendingPrograms = undefined;
   this.commands.forEach((command) => command.shaderProgram?.destroy());
   this.targets.forEach((target) => target.destroy());
   return destroyObject(this);

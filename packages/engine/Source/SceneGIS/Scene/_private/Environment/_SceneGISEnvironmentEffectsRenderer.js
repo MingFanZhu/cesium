@@ -1,3 +1,4 @@
+import ShaderPreparation from "../../../Renderer/_private/_SceneGISShaderPreparation.js";
 import DerivedCommand from "../../../../Scene/DerivedCommand.js";
 import defined from "../../../../Core/defined.js";
 import BlendFunction from "../../../../Scene/BlendFunction.js";
@@ -7,7 +8,6 @@ import Pass from "../../../../Renderer/Pass.js";
 import ShaderSource from "../../../../Renderer/ShaderSource.js";
 import SceneMode from "../../../../Scene/SceneMode.js";
 import PerspectiveFrustum from "../../../../Core/PerspectiveFrustum.js";
-import aerialFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
 import SceneGISAtmosphereReferenceFrame from "./Atmosphere/_SceneGISAtmosphereReferenceFrame.js";
 import SceneGISEnvironmentEffectsPipeline from "./_SceneGISEnvironmentEffectsPipeline.js";
 import ScreenPass from "./_SceneGISEnvironmentScreenPass.js";
@@ -17,6 +17,8 @@ import PagedRender, {
   acquirePagedColorProgram,
 } from "../Gaussian/Paged/_SceneGISGaussianPagedRender.js";
 import EnvironmentRenderResources, {
+  aerialFragmentSource,
+  forwardFragmentSource,
   createProgram,
   createResources,
   destroyResources,
@@ -370,9 +372,9 @@ function canUsePagedColorRange(renderer, command) {
   );
 }
 
-// SGP-0008 executes the returned command. Cesium treats zero instances as a
-// non-instanced draw, so an empty paged range must bypass Context.draw.
-class EmptyPagedForwardCommand extends DrawCommand {
+// SGP-0008 executes the returned command. Both pending effects and empty
+// instance ranges must bypass Context.draw (zero instances draw once).
+class EmptyForwardCommand extends DrawCommand {
   execute() {}
 }
 
@@ -519,14 +521,9 @@ function getForwardProgram(
       fs.sources.push(`#ifndef ${name}\n#define ${define}\n#endif`);
     }
     for (const library of medium.sources) {
-      let part = library.replace(/\bu_\w+/g, forwardUniformName);
-      if (library === aerialFragmentSource) {
-        part = ShaderSource.replaceMain(
-          part,
-          "sceneGISEvaluateForwardMedium",
-        ).replaceAll("out_FragColor", "sceneGISForwardScatter");
-      }
-      fs.sources.push(part);
+      const part =
+        library === aerialFragmentSource ? forwardFragmentSource : library;
+      fs.sources.push(part.replace(/\bu_\w+/g, forwardUniformName));
     }
 
     program = context.shaderCache.createDerivedShaderProgram(source, key, {
@@ -747,11 +744,34 @@ SceneGISEnvironmentEffectsRenderer.prototype._startPagedColorPreparation =
     prepareForward();
   };
 
+function readyForwardCommand(renderer, command) {
+  const owner = command.owner;
+  const physicalWater =
+    owner?._sceneGISWater && (owner._sky || owner._surface?.sky);
+  if (!physicalWater && !owner?._sceneGISParticleDraw) {
+    return command;
+  }
+  const scene = renderer._scene;
+  // Two-pass OIT must never publish just the color or just the alpha pass.
+  if (
+    owner._sceneGISParticleDraw &&
+    scene._view.oit?._translucentMultipassSupport
+  ) {
+    return command;
+  }
+  const gate = (renderer._firstDraw ??= ShaderPreparation.createFirstDrawGate(
+    scene.context,
+  ));
+  return gate.ready(scene.frameState, command.shaderProgram)
+    ? command
+    : (renderer._pendingForwardCommand ??= new EmptyForwardCommand());
+}
+
 SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
   command,
 ) {
   if (!this._forwardActive) {
-    return command;
+    return readyForwardCommand(this, command);
   }
   const source = command.shaderProgram;
   const oit = usesForwardOit(source);
@@ -810,7 +830,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
   const count = range ? range.end - range.start : command.instanceCount;
   const result =
     pagedReceiver && count === 0
-      ? (cached.emptyPagedCommand ??= new EmptyPagedForwardCommand())
+      ? (cached.emptyPagedCommand ??= new EmptyForwardCommand())
       : cached.command;
   const derived = DrawCommand.shallowClone(command, result);
   derived.instanceCount = count;
@@ -819,7 +839,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.forwardCommand = function (
   }
   derived.shaderProgram = cached.program;
   derived.uniformMap = cached.uniforms;
-  return derived;
+  return readyForwardCommand(this, derived);
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.executeHdr = function (
@@ -950,6 +970,7 @@ function executeAerial(
 }
 
 SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
+  this._firstDraw = this._firstDraw?.destroy();
   releasePagedColorPreparations(this);
   this.releaseGlobeLighting();
   this._cloudPass.release();
@@ -958,6 +979,7 @@ SceneGISEnvironmentEffectsRenderer.prototype.releaseResources = function () {
 };
 
 SceneGISEnvironmentEffectsRenderer.prototype.detach = function () {
+  this._firstDraw = this._firstDraw?.destroy();
   releasePagedColorPreparations(this);
   SceneGISEnvironmentEffectsPipeline.prototype.detach.call(this);
 };

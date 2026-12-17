@@ -1,5 +1,5 @@
-#ifdef SCENEGIS_INDEXED_POSITION_POOL
-uniform sampler2D u_sgOrder;
+#ifdef SCENEGIS_BUILTIN_PARTICLE_STYLE
+uniform bool u_sgIndexed;
 uniform float u_sgSeed;
 #endif
 in vec2 a_corner;
@@ -8,8 +8,10 @@ out vec4 v_color;
 void main() {
     int width = textureSize(u_sgPosition, 0).x;
     int index = gl_InstanceID;
-    #ifdef SCENEGIS_INDEXED_POSITION_POOL
-    index = int(texelFetch(u_sgOrder, ivec2(index % width, index / width), 0).r);
+    #ifdef SCENEGIS_BUILTIN_PARTICLE_STYLE
+    if (u_sgIndexed) {
+        index = int(texelFetch(u_sgStyle, ivec2(index % width, index / width), 0).r);
+    }
     #endif
     ivec2 texel = ivec2(index % width, index / width);
     vec4 positionAge = texelFetch(u_sgPosition, texel, 0);
@@ -20,22 +22,26 @@ void main() {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
     }
-    #ifdef SCENEGIS_INDEXED_POSITION_POOL
     SceneGISParticle p;
-    p.position = positionAge.xyz;
-    p.age = positionAge.w;
-    p.seed = float(index) + u_sgSeed;
-    p.rotation = 0.0;
-    #else
-    SceneGISParticle p = sceneGISReadParticle(texel, positionAge);
+    bool hidden;
+    #ifdef SCENEGIS_BUILTIN_PARTICLE_STYLE
+    if (u_sgIndexed) {
+        p.position = positionAge.xyz;
+        p.age = positionAge.w;
+        p.seed = float(index) + u_sgSeed;
+        p.rotation = 0.0;
+        styleParticle(p);
+        hidden = p.color.a <= 0.0;
+    } else
     #endif
-    styleParticle(p);
+    {
+        p = sceneGISReadParticle(texel, positionAge);
+        #ifndef SCENEGIS_BUILTIN_PARTICLE_STYLE
+        styleParticle(p);
+        #endif
+        hidden = p.age < 0.0 || p.age >= p.life;
+    }
     v_color = p.color;
-    #ifdef SCENEGIS_INDEXED_POSITION_POOL
-    bool hidden = p.color.a <= 0.0;
-    #else
-    bool hidden = p.age < 0.0 || p.age >= p.life;
-    #endif
     if (hidden) {
         v_color = vec4(0.0);
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

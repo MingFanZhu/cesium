@@ -1,3 +1,4 @@
+import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Cartesian4 from "../../../Core/Cartesian4.js";
@@ -161,6 +162,13 @@ SurfaceWeather.receiver = function (scene, command) {
         attributeLocations: shader._attributeLocations,
       },
     );
+  }
+  // Keep the ordinary surface visible while automatic precipitation starts.
+  if (
+    scene._sceneGISWeather?.surface.automatic &&
+    !ShaderPreparation.programReady(scene.frameState, program)
+  ) {
+    return command;
   }
   if (result.sourceUniforms !== command.uniformMap) {
     result.sourceUniforms = command.uniformMap;

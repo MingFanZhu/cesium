@@ -90,6 +90,49 @@ describe("SceneGIS/Renderer/SceneGISShaderPreparation", function () {
     }
   });
 
+  it("keeps warm draws live, wakes blocked draws and releases first-draw fences on cancellation", async function () {
+    const completion = holdCompletion();
+    const gate = ShaderPreparation.createFirstDrawGate(context);
+    const frame = { afterRender: [] };
+    function endFrame() {
+      return frame.afterRender.splice(0).map((callback) => callback());
+    }
+    const gl = context._gl;
+    const remove = spyOn(gl, "deleteSync").and.callThrough();
+    const second = context.createViewportQuadCommand(
+      "void main() { out_FragColor = vec4(0.0, 0.0, 1.0, 1.0); }",
+    );
+    try {
+      expect(gate.ready(frame, command.shaderProgram)).toBeFalse();
+      expect(endFrame()).toContain(true);
+      completion.release();
+      await pollToPromise(
+        () =>
+          command.shaderProgram._prepare() && second.shaderProgram._prepare(),
+      );
+      expect(gate.ready(frame, command.shaderProgram)).toBeTrue();
+      command.execute(context);
+      expect(gate.ready(frame, second.shaderProgram)).toBeFalse();
+      expect(endFrame()).toContain(true);
+      expect(gate.ready(frame, command.shaderProgram)).toBeTrue();
+      expect(gate.ready(frame, second.shaderProgram)).toBeFalse();
+      await pollToPromise(() => {
+        expect(endFrame()).toContain(true);
+        return gate.ready(frame, second.shaderProgram);
+      });
+      expect(remove).toHaveBeenCalledTimes(1);
+      second.execute(context);
+      endFrame();
+      gate.destroy();
+      expect(remove).toHaveBeenCalledTimes(2);
+      expect(endFrame()).not.toContain(true);
+      expect(frame.afterRender.length).toBe(0);
+    } finally {
+      second.shaderProgram.destroy();
+      gate.destroy();
+    }
+  });
+
   it("shares a pending cache entry and lets a synchronous bind finish it once", function () {
     holdCompletion();
     const program = command.shaderProgram;

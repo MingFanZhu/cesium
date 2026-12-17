@@ -37,6 +37,8 @@ float windRead(int i, ivec3 p) {
     return v[i % 4];
 }
 bool windSolid(ivec3 p) { return texelFetch(u_solid, windPixel(p), 0).r > 0.5; }
+
+#ifndef WIND_MACRO
 float windEquilibrium(int i, float rho, vec3 velocity) {
     float cu = dot(vec3(WIND_C[i]), velocity);
     return WIND_W[i] * (rho - 1.0 + rho * (3.0 * cu + 4.5 * cu * cu - 1.5 * dot(velocity, velocity)));
@@ -47,57 +49,48 @@ float windForce(int i, float rho, vec3 velocity) {
     return WIND_W[i] * rho * dot(3.0*(c-velocity)+9.0*dot(c,velocity)*c, u_acceleration);
 }
 
-float windPull(int i, ivec3 p) {
-    ivec3 n = ivec3(u_dimensions);
-    ivec3 q = p - WIND_C[i];
-    ivec3 reflected = WIND_C[i];
-    for (int a = 0; a < 3; ++a) {
-        if (q[a] < 0 || q[a] >= n[a]) {
-            int mode = int(q[a] < 0 ? u_boundaryMin[a] : u_boundaryMax[a]);
-            if (mode == 1) return windRead(WIND_OPP[i], p);
-            if (mode == 0) q[a] = (q[a] + n[a]) % n[a];
-            else {
-                q[a] = clamp(q[a], 0, n[a]-1);
-                reflected[a] = -reflected[a];
-            }
+// D3Q19 flattened with x as the fastest axis. Corners cannot be reached
+// by reflecting a lattice velocity, which has at most two nonzero axes.
+const int WIND_DIRECTION[27] = int[27](
+    -1, 18, -1, 14, 6, 13, -1, 17, -1,
+    10,  4,  9,  2, 0,  1,  8,  3,  7,
+    -1, 16, -1, 12, 5, 11, -1, 15, -1);
+
+ivec3 windSelect(ivec3 a, ivec3 b, bvec3 mask) {
+    return ivec3(mask.x ? b.x : a.x, mask.y ? b.y : a.y, mask.z ? b.z : a.z);
+}
+
+float windPull(int i, ivec3 p, ivec3 inward, ivec3 mode) {
+    ivec3 c = WIND_C[i];
+    ivec3 q = p - c;
+    int source = i;
+    bvec3 crossing = equal(c, inward);
+    if (any(crossing)) {
+        ivec3 boundary = windSelect(ivec3(-1), mode, crossing);
+        if (any(equal(boundary, ivec3(1)))) return windRead(WIND_OPP[i], p);
+        q += windSelect(ivec3(0), c * ivec3(u_dimensions), equal(boundary, ivec3(0)));
+        bvec3 slip = equal(boundary, ivec3(2));
+        if (any(slip)) {
+            q += windSelect(ivec3(0), c, slip);
+            ivec3 r = windSelect(c, -c, slip);
+            source = WIND_DIRECTION[13 + r.x + 3 * r.y + 9 * r.z];
         }
     }
     if (windSolid(q)) return windRead(WIND_OPP[i], p);
-    int source = i;
-    for (int j = 0; j < 19; ++j) if (all(equal(WIND_C[j], reflected))) source = j;
     return windRead(source, q);
 }
 
-float windOutlet(int i, ivec3 p) {
-    ivec3 n = ivec3(u_dimensions);
+// Each open axis contributes its own one-sided flux, in x/y/z order.
+float windOutlet(int i, ivec3 p, ivec3 offset) {
     float previous = windRead(i, p);
     float value = previous;
     for (int a = 0; a < 3; ++a) {
-        int mode = p[a] == 0 ? int(u_boundaryMin[a]) : p[a] == n[a]-1 ? int(u_boundaryMax[a]) : 0;
-        if (mode == 4) {
+        if (offset[a] != 0) {
             ivec3 q = p;
-            q[a] += p[a] == 0 ? 1 : -1;
+            q[a] += offset[a];
             value += abs(u_wind[a]) * (windRead(i, q) - previous);
         }
     }
     return value;
 }
-
-// Boundary nodes use old completed distributions; they are not collided twice.
-bool windOpen(ivec3 p, out ivec3 neighbor, out bool inlet, out float convection) {
-    ivec3 n = ivec3(u_dimensions);
-    neighbor = p;
-    inlet = false;
-    convection = 0.0;
-    bool openFace = false;
-    for (int a = 0; a < 3; ++a) {
-        int mode = p[a] == 0 ? int(u_boundaryMin[a]) : p[a] == n[a]-1 ? int(u_boundaryMax[a]) : 0;
-        if (mode >= 3) {
-            openFace = true;
-            inlet = inlet || mode == 3;
-            neighbor[a] += p[a] == 0 ? 1 : -1;
-            convection += abs(u_wind[a]);
-        }
-    }
-    return openFace;
-}
+#endif

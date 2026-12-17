@@ -87,7 +87,7 @@ function advanceWeather(weather, time) {
  *
  * 雾、地表和镜头各组默认自动控制，雾须有绑定。在外部修改共享效果前，将对应组 automatic=false。手动组不接收天气写入，包括清除和隐藏；自动效果淡出时保留设定强度。绑定合成先于 Scene 消费者执行，应将图元加入所提供的 Scene，不再使用时销毁或移除。每 Scene 仅允许一个绑定天气系统。
  *
- * intensity 是艺术化密度，不是降雨测量值。不透明深度测试隐藏被几何挡住的粒子，不提供屋顶遮雨或碰撞。精灵不受光，没有物理积累或运动向量。球面高度与竖直方向使用区域相机局部切平面近似。quality/radius 改变会重置两个池，type/intensity/wind 过渡复用池。show=false 立即隐藏并暂停观测时间，intensity=0 淡出到晴天。向前时间步按原样使用，回退重置粒子序列。requestRenderMode 下不请求额外帧。
+ * intensity 是艺术化密度，不是降雨测量值。不透明深度测试隐藏被几何挡住的粒子，不提供屋顶遮雨或碰撞。精灵不受光，没有物理积累或运动向量。球面高度与竖直方向使用区域相机局部切平面近似。quality/radius 改变会重置两个池，type/intensity/wind 过渡复用池。show=false 立即隐藏并暂停观测时间，intensity=0 淡出到晴天。向前时间步按原样使用，回退重置粒子序列。支持并行编译时，降水、自动地表与镜头效果各自就绪后显示。requestRenderMode 下准备期间会请求后续帧，持续动画由应用驱动。
  *
  * @alias SceneGISWeather
  * @constructor

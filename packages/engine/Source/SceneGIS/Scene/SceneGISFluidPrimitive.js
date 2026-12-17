@@ -9,6 +9,7 @@ import Matrix4 from "../../Core/Matrix4.js";
 import Quaternion from "../../Core/Quaternion.js";
 import RuntimeError from "../../Core/RuntimeError.js";
 import SceneMode from "../../Scene/SceneMode.js";
+import ShaderPreparation from "../Renderer/_private/_SceneGISShaderPreparation.js";
 import Solver from "./_private/_SceneGISFluidSolver.js";
 import Surface from "./_private/_SceneGISFluidSurface.js";
 import WaterFrame from "./_private/_SceneGISWaterFrame.js";
@@ -390,6 +391,7 @@ function SceneGISFluidPrimitive(options = {}) {
   this._sceneGISWaterDepthOnly = false;
   this._worldBounds = new BoundingSphere();
   this._solver = undefined;
+  this._pendingPrograms = undefined;
   this._surface = undefined;
   this._lastFrame = undefined;
   this._lastTime = undefined;
@@ -456,14 +458,14 @@ Object.defineProperties(SceneGISFluidPrimitive.prototype, {
     },
   },
   /**
-   * 自有 GPU 资源是否已存在。
+   * 求解器的初始状态是否可用。支持并行编译时，准备可能跨越多帧，等待时间不计入模拟。
    * @memberof SceneGISFluidPrimitive.prototype
    * @type {boolean}
    * @readonly
    */
   ready: {
     get() {
-      return !!this._solver;
+      return !!this._solver && !this._pendingPrograms;
     },
   },
   /**
@@ -486,8 +488,8 @@ SceneGISFluidPrimitive.prototype.reset = function () {
   this._reset = true;
 };
 
-function initialize(fluid, frameState) {
-  fluid._solver = new Solver(frameState.context, {
+function createSolver(fluid, context) {
+  return new Solver(context, {
     ...fluid._config,
     gravity: fluid.gravity,
     emitterPosition: fluid.emitterPosition,
@@ -498,7 +500,28 @@ function initialize(fluid, frameState) {
     restitution: fluid.restitution,
     damping: fluid.damping,
   });
-  fluid._reset = false;
+}
+
+function initialize(fluid, frameState) {
+  try {
+    if (!fluid._solver) {
+      fluid._solver = createSolver(fluid, frameState.context);
+      fluid._pendingPrograms = fluid._solver.preparePrograms(fluid);
+    }
+    if (!ShaderPreparation.readyForFrame(frameState, fluid._pendingPrograms)) {
+      return false;
+    }
+    fluid._solver.parameters = fluid;
+    fluid._solver.reset();
+    fluid._pendingPrograms = undefined;
+    fluid._lastTime = undefined;
+    fluid._reset = false;
+    return true;
+  } catch (error) {
+    fluid._pendingPrograms = undefined;
+    fluid._solver = fluid._solver?.destroy();
+    throw error;
+  }
 }
 
 function advance(fluid, time) {
@@ -558,6 +581,14 @@ function submit(fluid, frameState, water) {
   } else {
     fluid._surface.update(frameState);
   }
+  try {
+    if (!fluid._surface.readyForFrame(frameState)) {
+      return;
+    }
+  } catch (error) {
+    fluid._surface = fluid._surface.destroy();
+    throw error;
+  }
   const command = fluid._surface.command;
   command.modelMatrix = fluid.modelMatrix;
   command.boundingVolume = bounds;
@@ -602,9 +633,8 @@ SceneGISFluidPrimitive.prototype.update = function (frameState) {
   if (this._solver && this._solver.context !== context) {
     throw new DeveloperError("A fluid primitive belongs to one Scene context.");
   }
-  if (!this._solver) {
-    initialize(this, frameState);
-    this._lastTime = undefined;
+  if (!this.ready && !initialize(this, frameState)) {
+    return;
   }
   if (this._lastFrame !== frameState.frameNumber) {
     advance(this, frameState.time);
@@ -629,6 +659,7 @@ SceneGISFluidPrimitive.prototype.isDestroyed = function () {
  * @returns {undefined}
  */
 SceneGISFluidPrimitive.prototype.destroy = function () {
+  this._pendingPrograms = undefined;
   this._surface?.destroy();
   this._solver?.destroy();
   return destroyObject(this);

@@ -23,7 +23,9 @@ import brunetonCommonSource from "../../../../Shaders/SceneGIS/EnvironmentEffect
 import brunetonDefinitionsSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonDefinitions.js";
 import brunetonRuntimeSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonRuntime.js";
 import cloudShadowSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudShadows.js";
-import aerialFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
+import transportSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISAtmosphereTransport.js";
+import forwardSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISForwardAtmosphere.js";
+import screenSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsAerialFS.js";
 import atmosphereSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISBrunetonAtmosphere.js";
 import backgroundFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBackgroundFS.js";
 import diffuseIrradianceFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeDiffuseIrradianceFS.js";
@@ -32,12 +34,19 @@ import starsVertexSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/S
 import cloudFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudFS.js";
 import cloudResolveFragmentSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsCloudResolveFS.js";
 import heightFogSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISExponentialHeightFog.js";
-import globeCloudSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
-import cloudSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
+import globeHazeSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeCloudHaze.js";
+import cloudOpticsSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudOptics.js";
+import cloudMaterialSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
+import cloudMarchSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
 import planarCloudTransportSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISPlanarCloudTransport.js";
 import vertexSource from "../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsVS.js";
 import SceneGISAtmosphereReferenceFrame from "./Atmosphere/_SceneGISAtmosphereReferenceFrame.js";
 import ScreenPass from "./_SceneGISEnvironmentScreenPass.js";
+
+const globeCloudSource = [globeHazeSource, cloudMaterialSource].join("\n");
+const cloudSource = [cloudOpticsSource, cloudMarchSource].join("\n");
+const aerialFragmentSource = [transportSource, screenSource].join("\n");
+const forwardFragmentSource = [transportSource, forwardSource].join("\n");
 
 const { attributeLocations, linearSampler, createCommand, destroyResource } =
   ScreenPass;
@@ -394,8 +403,12 @@ function acquireProgram(
   fragmentSource,
   globe,
   additionalDefines,
-  cloudLibrarySource = cloudSource,
-  globeCloudLibrarySource = globeCloudSource,
+  cloudLibrarySource = fragmentSource === aerialFragmentSource
+    ? cloudOpticsSource
+    : cloudSource,
+  globeCloudLibrarySource = fragmentSource === aerialFragmentSource
+    ? globeHazeSource
+    : globeCloudSource,
   vertexShaderSource = vertexSource,
   locations = attributeLocations,
 ) {
@@ -972,6 +985,10 @@ class SceneGISEnvironmentRenderResources {
 
 export default SceneGISEnvironmentRenderResources;
 export {
+  cloudSource,
+  globeCloudSource,
+  aerialFragmentSource,
+  forwardFragmentSource,
   acquireProgram,
   createProgram,
   preparePrograms,

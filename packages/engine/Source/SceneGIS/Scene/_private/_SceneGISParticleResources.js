@@ -1,5 +1,8 @@
+import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
 import BoundingRectangle from "../../../Core/BoundingRectangle.js";
 import BoundingSphere from "../../../Core/BoundingSphere.js";
+import Cartesian2 from "../../../Core/Cartesian2.js";
+import Matrix4 from "../../../Core/Matrix4.js";
 import Cartesian4 from "../../../Core/Cartesian4.js";
 import Color from "../../../Core/Color.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
@@ -20,6 +23,25 @@ import particleState from "../../../Shaders/SceneGIS/Particles/SceneGISParticleS
 import particleUpdate from "../../../Shaders/SceneGIS/Particles/SceneGISParticleUpdate.js";
 import particleVertex from "../../../Shaders/SceneGIS/Particles/SceneGISParticleVS.js";
 import particleFragment from "../../../Shaders/SceneGIS/Particles/SceneGISParticleFS.js";
+import weatherCommon from "../../../Shaders/SceneGIS/Particles/SceneGISWeatherCommon.js";
+import weatherStyle from "../../../Shaders/SceneGIS/Particles/SceneGISWeatherStyle.js";
+
+const defaultRenderShader = "void styleParticle(inout SceneGISParticle p) {}";
+
+// The default draw has no user uniforms. Supply the inactive weather branch
+// independently of any names used in a programmable simulation.
+const inactiveWeather = {
+  u_renderTransform: () => Matrix4.IDENTITY,
+  u_radius: () => 1,
+  u_innerRadius: () => 0,
+  u_wind: () => Cartesian2.ZERO,
+  u_snow: () => 0,
+  u_intensity: () => 0,
+  u_particleSize: () => 0,
+  u_cameraHeight: () => 0,
+  u_ceilingHeight: () => 0,
+  u_color: () => Color.WHITE,
+};
 
 function createTarget(context, width, height, attachments) {
   const textures = [];
@@ -63,6 +85,7 @@ function release(state) {
 // User-programmable systems always keep all four FP32 fields.
 function createResources(system, context, order) {
   const indexed = order !== undefined;
+  const builtIn = indexed || system.renderShader === defaultRenderShader;
   const attachments = indexed ? 1 : 4;
   if (
     !context.webgl2 ||
@@ -114,8 +137,11 @@ function createResources(system, context, order) {
         source: { width, height, arrayBufferView: order },
       });
       state.bytes += state.order.sizeInBytes;
-      inputs.u_sgOrder = () => state.order;
-      inputs.u_sgSeed = () => system.seed;
+      // The order texture occupies the ordinary style slot. The remaining
+      // state samplers are inactive for weather but need complete bindings.
+      inputs.u_sgStyle = () => state.order;
+      inputs.u_sgVelocity = inputs.u_sgPosition;
+      inputs.u_sgColor = inputs.u_sgPosition;
     } else {
       inputs.u_sgVelocity = () => state.buffers[state.index].getColorTexture(1);
       inputs.u_sgColor = () => state.buffers[state.index].getColorTexture(2);
@@ -144,8 +170,6 @@ function createResources(system, context, order) {
         },
       },
     );
-    // Compile during candidate construction so invalid user shaders release all resources.
-    void state.updateCommand.shaderProgram.allUniforms;
     if (system._image) {
       state.image = new Texture({ context, source: system._image });
     }
@@ -159,15 +183,19 @@ function createResources(system, context, order) {
       shaderProgram: ShaderProgram.fromCache({
         context,
         vertexShaderSource: new ShaderSource({
-          defines: indexed ? ["SCENEGIS_INDEXED_POSITION_POOL"] : [],
-          sources: [particleState, system.renderShader, particleVertex],
+          defines: builtIn ? ["SCENEGIS_BUILTIN_PARTICLE_STYLE"] : [],
+          sources: builtIn
+            ? [particleState, weatherCommon, weatherStyle, particleVertex]
+            : [particleState, system.renderShader, particleVertex],
         }),
         fragmentShaderSource: particleFragment,
         attributeLocations: { a_corner: 0 },
       }),
       uniformMap: {
-        ...system.uniformMap,
+        ...(builtIn && !indexed ? inactiveWeather : system.uniformMap),
         ...inputs,
+        u_sgIndexed: () => indexed,
+        u_sgSeed: () => system.seed,
         u_sgHasImage: () => !!state.image,
         u_sgImage: () => state.image ?? context.defaultTexture,
       },
@@ -177,7 +205,10 @@ function createResources(system, context, order) {
         blending: BlendingState.ALPHA_BLEND,
       }),
     });
-    void state.drawCommand.shaderProgram.allUniforms;
+    state.pendingPrograms = new Set([
+      state.updateCommand.shaderProgram,
+      state.drawCommand.shaderProgram,
+    ]);
     return state;
   } catch (error) {
     release(state);
@@ -212,7 +243,17 @@ function simulate(state) {
  * @private
  */
 const SceneGISParticleResources = {
+  defaultRenderShader,
   create: createResources,
+  ready(state, frameState) {
+    if (state.pendingPrograms) {
+      if (!ShaderPreparation.readyForFrame(frameState, state.pendingPrograms)) {
+        return false;
+      }
+      state.pendingPrograms = undefined;
+    }
+    return true;
+  },
   simulate,
   release,
 };

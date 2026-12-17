@@ -101,8 +101,6 @@ function SceneGISWindTracer(solver, diffusivity, sourceValues) {
         u_rates: () => this.rates,
       },
     });
-    void this.command.shaderProgram.allUniforms;
-    this.reset();
   } catch (error) {
     release(this);
     throw error;

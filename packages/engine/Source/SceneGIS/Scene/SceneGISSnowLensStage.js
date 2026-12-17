@@ -3,6 +3,7 @@ import buildModuleUrl from "../../Core/buildModuleUrl.js";
 import Texture from "../../Renderer/Texture.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import PostProcessStageSampleMode from "../../Scene/PostProcessStageSampleMode.js";
+import ShaderPreparation from "../Renderer/_private/_SceneGISShaderPreparation.js";
 import fragmentShader from "../../Shaders/SceneGIS/Weather/SceneGISSnowLens.js";
 
 function range(value, name, minimum, maximum) {
@@ -14,7 +15,7 @@ function range(value, name, minimum, maximum) {
 /**
  * 可选的镜头边缘向内延伸的静态霜冻效果。加入指定 Scene 的 postProcessStages 集合，集合通常负责销毁。与 SceneGISRainLensStage 一样，在色调映射之后、FXAA 之前使用一个原生纯颜色阶段，并保留输入 alpha。
  *
- * 随包的灰度冰晶纹理提供霜花图案，首次启用时加载，随原生阶段释放。没有动画、深度、历史、碰撞通道或额外帧请求。这是艺术化磨砂玻璃覆盖，不是结晶生长模拟。不修改雨、地表覆盖、光照、曝光、相机或粒子系统。
+ * 随包的灰度冰晶纹理提供霜花图案，首次启用时加载，随原生阶段释放。首次编译期间请求渲染，准备完成后自动显示。没有动画、深度、历史或碰撞通道。这是艺术化磨砂玻璃覆盖，不是结晶生长模拟。不修改雨、地表覆盖、光照、曝光、相机或粒子系统。
  *
  * @alias SceneGISSnowLensStage
  * @extends PostProcessStage
@@ -101,6 +102,15 @@ class SceneGISSnowLensStage extends PostProcessStage {
       );
     }
     super.update(context, useLogDepth);
+    if (
+      this.enabled &&
+      !ShaderPreparation.programReady(
+        this._snowScene.frameState,
+        this._command.shaderProgram,
+      )
+    ) {
+      this._ready = false;
+    }
   }
 
   /**

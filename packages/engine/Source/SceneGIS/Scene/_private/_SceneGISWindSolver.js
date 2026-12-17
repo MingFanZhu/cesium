@@ -2,6 +2,7 @@ import BoundingRectangle from "../../../Core/BoundingRectangle.js";
 import destroyObject from "../../../Core/destroyObject.js";
 import PixelFormat from "../../../Core/PixelFormat.js";
 import RuntimeError from "../../../Core/RuntimeError.js";
+import WindModel from "../../Core/_private/_SceneGISWindModel.js";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import PixelDatatype from "../../../Renderer/PixelDatatype.js";
@@ -81,7 +82,6 @@ function command(solver, source, defines = []) {
     },
   );
   solver.commands.push(result);
-  void result.shaderProgram.allUniforms;
   return result;
 }
 function draw(solver, command, framebuffer) {
@@ -149,6 +149,7 @@ function SceneGISWindSolver(context, config) {
     u_tau: () => config.tau,
     u_cs: () => config.smagorinsky,
     u_reset: () => this.resetting,
+    u_directionCount: () => WindModel.directions.length,
     u_velocityScale: () => config.cellSize / config.timeStep,
   };
   try {
@@ -189,8 +190,7 @@ function SceneGISWindSolver(context, config) {
     this.collideLast = singlePass
       ? undefined
       : command(this, collision, ["WIND_LAST"]);
-    this.publish = command(this, macro);
-    this.reset();
+    this.publish = command(this, macro, ["WIND_MACRO"]);
   } catch (error) {
     release(this);
     throw error;

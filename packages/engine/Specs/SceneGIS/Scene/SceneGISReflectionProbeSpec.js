@@ -335,10 +335,14 @@ describe("SceneGIS/Scene/SceneGISReflectionProbe", function () {
       const original = pixel();
       const position = Cartesian3.clone(scene.camera.position);
       const direction = Cartesian3.clone(scene.camera.direction);
+      const planarLighting = scene.frameState._sceneGISPlanarLighting;
+      const globeLighting = scene.frameState._sceneGISGlobeLighting;
       const capture = collection.capture([receiver, emitter, roof]);
       render();
       await capture;
       expect(probe.ready).toBe(true);
+      expect(scene.frameState._sceneGISPlanarLighting).toBe(planarLighting);
+      expect(scene.frameState._sceneGISGlobeLighting).toBe(globeLighting);
       expect(scene.camera.position).toEqual(position);
       expect(scene.camera.direction).toEqual(direction);
       expect(scene.frameState.camera).toBe(scene.camera);

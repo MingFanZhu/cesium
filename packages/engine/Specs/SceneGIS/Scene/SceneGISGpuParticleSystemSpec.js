@@ -18,11 +18,14 @@ import {
   SceneGISPlanarWorld,
   Texture,
   Transforms,
+  _SceneGISShaderPreparation as ShaderPreparation,
 } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";
 import createFrameState from "../../../../../Specs/createFrameState.js";
 import createScene from "../../../../../Specs/createScene.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
+import pollToPromise from "../../../../../Specs/pollToPromise.js";
+import useSynchronousShaders from "../Renderer/useSynchronousShaders.js";
 
 describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
   let context, frame, particles, scene;
@@ -54,7 +57,10 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
     return particles;
   }
   function tick(seconds, render = true) {
-    frame ??= createFrameState(context);
+    if (!frame) {
+      frame = createFrameState(context);
+      useSynchronousShaders(context);
+    }
     frame.time = JulianDate.addSeconds(time, seconds, frame.time);
     frame.passes.render = render;
     frame.passes.pick = !render;
@@ -302,6 +308,27 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
     expect(spy.calls.count()).toBe(1);
     expect(particles.textureMemoryInBytes).toBe(512);
   });
+  it("keeps linking candidates out of picks and releases them on removal or delayed failure", function () {
+    context = createContext();
+    const advance = spyOn(ShaderPreparation, "advance").and.returnValue(false);
+    create({ initialParticles: 1 });
+    tick(0);
+    const texture = particles._state.buffers[0].getColorTexture(0);
+    tick(1, false);
+    expect(advance).toHaveBeenCalledTimes(1);
+    expect(particles.ready).toBeFalse();
+    expect(frame.commandList.length).toBe(0);
+    particles.destroy();
+    expect(texture.isDestroyed()).toBeTrue();
+
+    create();
+    tick(2);
+    const candidate = particles._state.buffers[0].getColorTexture(0);
+    advance.and.throwError("delayed link failure");
+    expect(() => tick(3)).toThrowError("delayed link failure");
+    expect(candidate.isDestroyed()).toBeTrue();
+    expect(particles._state).toBeUndefined();
+  });
   it("releases persistent resources and cleans candidates after user shader compile failure", function () {
     context = createContext();
     create();
@@ -335,7 +362,7 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
     expect(particles._state).toBeUndefined();
   });
   [true, false].forEach(function (planar) {
-    it(`renders and picks instanced particles with opaque occlusion in ${planar ? "Planar" : "Globe"}`, function () {
+    it(`renders and picks instanced particles with opaque occlusion in ${planar ? "Planar" : "Globe"}`, async function () {
       scene = createScene({ canvas: createCanvas(64, 64), scene3DOnly: true });
       scene.skyBox = scene.skyAtmosphere = scene.sun = scene.moon = undefined;
       scene.fog.enabled = false;
@@ -394,10 +421,17 @@ describe("SceneGIS/Scene/SceneGISGpuParticleSystem", function () {
         void updateParticle(inout SceneGISParticle p,float dt) {}`,
       });
       scene.primitives.add(particles);
-      scene.renderForSpecs(time);
-      scene.renderForSpecs(JulianDate.addSeconds(time, 1, new JulianDate()));
+      await pollToPromise(() => {
+        scene.renderForSpecs(time);
+        return particles.ready;
+      });
       const pixel = () =>
         scene.context.readPixels({ x: 32, y: 32, width: 1, height: 1 });
+      const firstBirth = JulianDate.addSeconds(time, 1, new JulianDate());
+      await pollToPromise(() => {
+        scene.renderForSpecs(firstBirth);
+        return pixel()[0] > 100;
+      });
       expect(pixel()[0]).toBeGreaterThan(100);
       const snapshot = read();
       expect(scene.pick(new Cartesian2(32, 32)).id).toBe("particles");

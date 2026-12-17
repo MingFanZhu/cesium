@@ -69,6 +69,10 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
     solver.lambdaCommand.execute(context);
     return read(solver.lambda.getColorTexture(0));
   }
+  function createSolver(options) {
+    solver = new Solver(context, options);
+    solver.reset();
+  }
   beforeEach(function () {
     context = createContext();
   });
@@ -82,7 +86,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
 
   it("finds exact GPU neighbors and densities against an independent all-pairs reference", function () {
     const config = options();
-    solver = new Solver(context, config);
+    createSolver(config);
     const positions = [];
     for (let i = 0; i < 53; i++) {
       positions.push(
@@ -142,7 +146,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
       minimum: Cartesian3.ZERO,
       maximum: new Cartesian3(0.88, 0.88, 0.88),
     });
-    solver = new Solver(context, config);
+    createSolver(config);
     const data = new Float32Array(64 * 4);
     for (const id of [40, 58, 63]) {
       data.set([0.84, 0.84, 0.84, 1], id * 4);
@@ -178,7 +182,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
 
   it("reduces compression by GPU position constraints without a runtime readback", function () {
     const config = options({ gravity: Cartesian3.ZERO, solverIterations: 3 });
-    solver = new Solver(context, config);
+    createSolver(config);
     const positions = [];
     for (let i = 0; i < 64; i++) {
       positions.push(
@@ -201,7 +205,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
 
   it("integrates gravity, collides, expires, recycles and resets persistent resources", function () {
     const config = options({ maximumParticles: 16 });
-    solver = new Solver(context, config);
+    createSolver(config);
     upload([0, 0, 1, 2], [1, 0, 0, 0]);
     solver.step(1 / 60, 0, config);
     expect(read(solver.position).slice(0, 4)).toEqualEpsilon(
@@ -252,7 +256,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
         Math.PI / 2,
       ),
     });
-    solver = new Solver(context, config);
+    createSolver(config);
     const targets = solver.targets.slice();
     const readback = spyOn(context, "readPixels").and.callThrough();
     solver.step(dt, 1, config);
@@ -299,7 +303,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
   });
 
   it("fits bounded volume-preserving GPU ellipsoids to a tilted stream and leaves isolated drops spherical", function () {
-    solver = new Solver(context, options());
+    createSolver(options());
     const positions = [];
     for (let i = -6; i <= 6; i++) {
       positions.push(i * 0.012, i * 0.012, 1, 2);
@@ -358,7 +362,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
       sprayIntensity: 4,
       maximumParticles: 16,
     });
-    solver = new Solver(context, config);
+    createSolver(config);
     const bytes = solver.byteLength;
     expect(solver.spray).toBeUndefined();
     upload([0, 0, 1, 2]);
@@ -414,7 +418,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
       particleLifetime: 0.01,
       sprayIntensity: 1,
     });
-    solver = new Solver(context, config);
+    createSolver(config);
     solver.step(1 / 30, 0, config);
     expect(solver.spray).toBeUndefined();
     expect(solver.sprayStep).toBe(1);
@@ -446,7 +450,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
 
   it("skips drained spray steps and keeps the random sequence on resumption", function () {
     const config = options({ maximumParticles: 16, sprayIntensity: 4 });
-    solver = new Solver(context, config);
+    createSolver(config);
     solver.step(0.1, 1, config);
     const draw = spyOn(solver.sprayCommand, "execute").and.callThrough();
     config.sprayIntensity = 0;
@@ -469,7 +473,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
 
   it("advances spray ballistically, expires, absorbs at bounds and reabsorbs into dense liquid", function () {
     const config = options();
-    solver = new Solver(context, config);
+    createSolver(config);
     solver.step(1 / 60, 1, { ...config, sprayIntensity: 1 });
     function setSpray(positions, velocities) {
       for (const [channel, values] of [
@@ -528,7 +532,7 @@ describe("SceneGIS/Scene/SceneGISFluidSolver", function () {
         initialMinimum: new Cartesian3(-0.5, -0.5, 0.04),
         initialDimensions: new Cartesian3(side, side, side),
       });
-      solver = new Solver(context, config);
+      createSolver(config);
       solver.step(1 / 60, 0, config);
       const samples = [];
       for (let i = 0; i < 4; i++) {

@@ -58,7 +58,14 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
     scene?.destroyForSpecs();
     scene = wind = view = undefined;
   });
-  it("rejects solid crossings including corner intersections with fluid endpoints on GPU", function () {
+  function waitForWind() {
+    return pollToPromise(() => {
+      scene.renderForSpecs(time);
+      return wind.ready;
+    });
+  }
+
+  it("rejects solid crossings including corner intersections with fluid endpoints on GPU", async function () {
     scene = createScene({ canvas: createCanvas(4, 4) });
     const mask = new Uint8Array(8 * 8 * 8);
     mask[2 + 8 * (2 + 8 * 2)] = 1;
@@ -73,7 +80,7 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
         paused: true,
       }),
     );
-    scene.renderForSpecs(time);
+    await waitForWind();
     const target = new Framebuffer({
       context: scene.context,
       colorTextures: [
@@ -124,7 +131,7 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
       target.destroy();
     }
   });
-  it("creates only enabled consumers and detaches the stage listener on removal", function () {
+  it("creates only enabled consumers and detaches the stage listener on removal", async function () {
     scene = createScene({ canvas: createCanvas(32, 32) });
     wind = scene.primitives.add(
       new SceneGISWindSimulation({
@@ -143,7 +150,7 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
     const render = () => scene.renderForSpecs(time);
     const stages = scene.postProcessStages.length;
     const listeners = scene.preUpdate.numberOfListeners;
-    render();
+    await waitForWind();
     expect(scene.postProcessStages.length).toBe(stages);
     expect(view._streamlines).toBeUndefined();
     expect(view._particles).toBeUndefined();
@@ -178,7 +185,7 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
     expect(wind.getGpuField().velocityTexture.isDestroyed()).toBeFalse();
   });
 
-  it("advects GPU markers by completed physical time, freezes, resets and releases borrowed-field consumers", function () {
+  it("advects GPU markers by completed physical time, freezes, resets and releases borrowed-field consumers", async function () {
     scene = createScene({ canvas: createCanvas(32, 32) });
     wind = scene.primitives.add(
       new SceneGISWindSimulation({
@@ -206,7 +213,7 @@ describe("SceneGIS/Scene/SceneGISWindVisualization", function () {
         particleCount: 128,
       }),
     );
-    scene.renderForSpecs(time);
+    await waitForWind();
     const first = particleState(),
       styles = particleState(1);
     const buffers = view._particles.buffers.slice();

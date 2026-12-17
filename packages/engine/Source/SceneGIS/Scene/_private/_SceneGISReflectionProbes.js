@@ -477,7 +477,10 @@ const SceneGISReflectionProbes = {
     const oldPass = uniformState.pass;
     const record =
       frameState._sceneGISPlanarLighting ?? frameState._sceneGISGlobeLighting;
-    const planarPosition = record?.cameraRelativePosition;
+    // Both worlds publish cameraRelativePosition. Only planar receivers
+    // borrow a translated record while rendering a probe.
+    const planarPosition =
+      frameState._sceneGISPlanarLighting?.cameraRelativePosition;
     const candidates = [];
     const start = performance.now();
     state.captureDraws = state.shadowDraws = 0;

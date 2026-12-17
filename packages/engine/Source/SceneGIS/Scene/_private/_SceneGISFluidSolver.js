@@ -67,7 +67,6 @@ function command(solver, source, defines = []) {
     { owner: solver, uniformMap: solver.uniforms },
   );
   solver.commands.push(result);
-  void result.shaderProgram.allUniforms;
   return result;
 }
 
@@ -255,7 +254,6 @@ function SceneGISFluidSolver(context, options) {
     this.lambdaCommand = command(this, constraint);
     this.projectCommand = command(this, constraint, ["FLUID_PROJECT"]);
     this.finishCommand = command(this, finish);
-    this.reset();
   } catch (error) {
     release(this);
     throw error;
@@ -420,6 +418,23 @@ SceneGISFluidSolver.prototype.step = function (dt, births, parameters) {
   }
 };
 
+function sprayCommand(solver) {
+  return command(solver, spray, [
+    `SCENEGIS_SPRAY_MAXIMUM_LIFETIME ${maximumSprayLifetime}`,
+  ]);
+}
+
+SceneGISFluidSolver.prototype.preparePrograms = function (primitive) {
+  // Compile enabled kernels without allocating the optional texture pools.
+  if (primitive.sprayIntensity > 0) {
+    this.sprayCommand ??= sprayCommand(this);
+  }
+  if (primitive.surfaceAnisotropy > 0) {
+    this.shapeCommand ??= command(this, shape);
+  }
+  return new Set(this.commands.map((cmd) => cmd.shaderProgram));
+};
+
 SceneGISFluidSolver.prototype.initializeSpray = function () {
   if (this.spray) {
     return;
@@ -428,9 +443,7 @@ SceneGISFluidSolver.prototype.initializeSpray = function () {
     target(this, this.width, this.height, 2),
     target(this, this.width, this.height, 2),
   ];
-  this.sprayCommand = command(this, spray, [
-    `SCENEGIS_SPRAY_MAXIMUM_LIFETIME ${maximumSprayLifetime}`,
-  ]);
+  this.sprayCommand ??= sprayCommand(this);
   this.sprayReset = true;
   draw(this, this.sprayCommand, this.spray[1 - this.sprayIndex]);
   this.sprayIndex = 1 - this.sprayIndex;
@@ -448,7 +461,7 @@ SceneGISFluidSolver.prototype.updateSurface = function () {
       );
     }
     this.shape = target(this, this.width, this.height, 3);
-    this.shapeCommand = command(this, shape);
+    this.shapeCommand ??= command(this, shape);
   }
   if (!this.surfaceDirty) {
     return;

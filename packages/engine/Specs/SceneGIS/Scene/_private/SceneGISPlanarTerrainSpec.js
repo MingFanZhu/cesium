@@ -586,6 +586,37 @@ describe("SceneGIS/Scene/SceneGISPlanarTerrain", function () {
     runtime.destroy();
   });
 
+  it("completes bridge coverage when a requested child leaves the direct set", async function () {
+    const {
+      tile: parent,
+      tilingScheme,
+      data,
+      provider,
+    } = createFixture({ getTileDataAvailable: () => true });
+    const child = new SceneGISPlanarTile(tilingScheme, 0, 0, 1);
+    const runtime = new SceneGISPlanarTerrain(
+      (callback) => callback(child),
+      () => parent,
+    );
+    runtime.setProvider(
+      provider,
+      validateTerrainProvider(provider, tilingScheme, 2),
+    );
+    parent.terrainEntry = { activeContent: { terrainData: data }, revision: 1 };
+    runtime.prepare(undefined, [child], new Set([child]), 1);
+    await Promise.resolve();
+    expect(child.terrainEntry.state).toBe(runtime.State.RECEIVED);
+    runtime.prepare({}, [child], new Set(), 2);
+    await Promise.resolve();
+    expect(child.terrainEntry.fallbackMeshState).toBe(
+      runtime.MeshState.RECEIVED,
+    );
+    expect(child.terrainEntry.directMeshState).toBe(runtime.MeshState.NONE);
+    expect(runtime._debug.createdRequests).toBe(1);
+    expect(runtime._debug.startedMeshTasks).toBe(1);
+    runtime.destroy();
+  });
+
   it("starts at most two mesh tasks per normal frame and isolates late task results", async function () {
     const fixture = createFixture();
     const tiles = [

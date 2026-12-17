@@ -1,5 +1,6 @@
 import {
   _SceneGISSkyReflections as SceneGISSkyReflections,
+  _SceneGISShaderPreparation as ShaderPreparation,
   Cartesian2,
   Cartesian3,
   Color,
@@ -75,6 +76,28 @@ describe("SceneGIS/Scene/SceneGISSkyReflections", function () {
     scene.destroyForSpecs();
   });
 
+  it("withholds sky textures and releases candidate programs on link failure", function () {
+    const advance = spyOn(ShaderPreparation, "advance").and.returnValue(false);
+    probe.update(scene.frameState);
+    expect(probe.texture).toBeUndefined();
+    expect(probe.generation).toBe(0);
+    const programs = probe._commands.map((command) => command.shaderProgram);
+    expect(programs.length).toBe(3);
+    advance.and.throwError("sky link failure");
+    expect(() => probe.update(scene.frameState)).toThrowError(
+      "sky link failure",
+    );
+    scene.context.shaderCache.destroyReleasedShaderPrograms();
+    expect(programs.every((program) => program.isDestroyed())).toBeTrue();
+  });
+
+  function waitForSky() {
+    return pollToPromise(() => {
+      probe.update(scene.frameState);
+      return !!probe.texture;
+    });
+  }
+
   function sample(direction, lod = 0) {
     const target = new Texture({
       context: scene.context,
@@ -114,9 +137,9 @@ describe("SceneGIS/Scene/SceneGISSkyReflections", function () {
   }
 
   ["planar", "globe"].forEach((mode) => {
-    it(`captures ${mode} HDR radiance and all GGX levels without clipping, and filters the horizon`, function () {
+    it(`captures ${mode} HDR radiance and all GGX levels without clipping, and filters the horizon`, async function () {
       renderer._mode = mode;
-      probe.update(scene.frameState);
+      await waitForSky();
       const up = sample(Cartesian3.UNIT_Z);
       const down = sample(new Cartesian3(0, 0, -1));
       expect(up.every(Number.isFinite)).toBe(true);
@@ -134,9 +157,9 @@ describe("SceneGIS/Scene/SceneGISSkyReflections", function () {
     });
   });
 
-  it("reuses static maps, updates for sun/altitude/frame/LUT changes, and releases every owned target", function () {
+  it("reuses static maps, updates for sun/altitude/frame/LUT changes, and releases every owned target", async function () {
     expect(probe.texture).toBeUndefined();
-    probe.update(scene.frameState);
+    await waitForSky();
     const cube = probe.texture;
     const frames = [...probe._frames, ...probe._sourceFrames];
     const programs = probe._commands.map((command) => command.shaderProgram);
@@ -176,7 +199,7 @@ describe("SceneGIS/Scene/SceneGISSkyReflections", function () {
   });
 
   ["planar", "globe"].forEach((mode) => {
-    it(`keeps ${mode} sky reflections at the night floor when physical scattering disappears during twilight`, function () {
+    it(`keeps ${mode} sky reflections at the night floor when physical scattering disappears during twilight`, async function () {
       renderer._mode = mode;
       renderer._resources.scatteringTexture = texture([0, 0, 0, 0], true);
       renderer._resources.irradianceTexture = texture([0, 0, 0, 1]);
@@ -184,7 +207,7 @@ describe("SceneGIS/Scene/SceneGISSkyReflections", function () {
         new Cartesian3(1, 0, -0.07),
         new Cartesian3(),
       );
-      probe.update(scene.frameState);
+      await waitForSky();
       const cube = probe.texture;
       const twilight = sample(Cartesian3.UNIT_Z);
       const reference = [0.02, 0.036, 0.06].map((value) => value / Math.PI);
@@ -308,7 +331,7 @@ describe("SceneGIS/Scene/SceneGISSkyReflections", function () {
         await pollToPromise(
           () => {
             scene.renderForSpecs(time);
-            return model.ready;
+            return model.ready && model._sceneGISSkyReflections === probe;
           },
           { timeout: 30000 },
         );

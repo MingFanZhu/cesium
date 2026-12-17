@@ -1,10 +1,12 @@
 import {
+  BoundingSphere,
   Cartesian2,
   Cartesian3,
   Color,
   Framebuffer,
   JulianDate,
   Matrix4,
+  SceneGISGpuParticleSystem,
   SceneGISWeather,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
@@ -13,12 +15,14 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
+import useSynchronousShaders from "../Renderer/useSynchronousShaders.js";
 
 describe("SceneGIS/Scene/SceneGISWeather", function () {
   let scene, weather, frame, matrix;
   const time = JulianDate.fromIso8601("2026-09-29T00:00:00Z");
   function create(planar = true, options = {}) {
     scene = createScene({ canvas: createCanvas(96, 96), scene3DOnly: true });
+    useSynchronousShaders(scene.context);
     scene.skyBox = scene.skyAtmosphere = scene.sun = scene.moon = undefined;
     scene.fog.enabled = false;
     if (planar) {
@@ -163,6 +167,46 @@ describe("SceneGIS/Scene/SceneGISWeather", function () {
     expect(frame.commandList.length).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
+  it("shares the built-in draw with programmable particles without sharing storage or picks", function () {
+    create();
+    tick(0);
+    const layer = weather._layers[0]._state;
+    const draw = layer.drawCommand;
+    const particles = new SceneGISGpuParticleSystem({
+      maximumParticles: 4,
+      initialParticles: 1,
+      modelMatrix: matrix,
+      boundingSphere: new BoundingSphere(Cartesian3.ZERO, 10),
+      simulationShader: `
+        uniform float u_wind;
+        void initializeParticle(inout SceneGISParticle p) { p.life = u_wind; }
+        void updateParticle(inout SceneGISParticle p, float dt) {}`,
+      uniformMap: { u_wind: () => 10 },
+    });
+    try {
+      particles.update(frame);
+      const state = particles._state;
+      const ordinary = state.drawCommand;
+      expect(ordinary.shaderProgram).toBe(draw.shaderProgram);
+      expect(ordinary.pickId).toBeDefined();
+      expect(draw.pickId).toBeUndefined();
+      expect(state.updateCommand.shaderProgram).not.toBe(
+        layer.updateCommand.shaderProgram,
+      );
+      expect(ordinary.uniformMap.u_sgIndexed()).toBeFalse();
+      expect(draw.uniformMap.u_sgIndexed()).toBeTrue();
+      expect(draw.uniformMap.u_sgStyle()).toBe(layer.order);
+      expect(ordinary.uniformMap.u_sgStyle()).not.toBe(layer.order);
+      expect(ordinary.uniformMap.u_wind()).toEqual(Cartesian2.ZERO);
+      expect(state.updateCommand.uniformMap.u_wind()).toBe(10);
+    } finally {
+      particles.destroy();
+    }
+    tick(1);
+    expect(draw.shaderProgram.isDestroyed()).toBeFalse();
+    expect(weather._layers[0]._state).toBe(layer);
+  });
+
   it("bounds weak precipitation by stable rank and keeps unseen slots moving without reallocating", function () {
     create(true, { quality: "high", intensity: 0.05 });
     tick(0);

@@ -9,11 +9,9 @@ import SceneMode from "../../../Scene/SceneMode.js";
 import ParticleResources from "./_SceneGISParticleResources.js";
 import weatherCommon from "../../../Shaders/SceneGIS/Particles/SceneGISWeatherCommon.js";
 import weatherSimulation from "../../../Shaders/SceneGIS/Particles/SceneGISWeatherSimulation.js";
-import weatherStyle from "../../../Shaders/SceneGIS/Particles/SceneGISWeatherStyle.js";
 
 const budgets = Object.freeze({ low: 16384, medium: 32768, high: 65536 });
 const simulationShader = `${weatherCommon}\n${weatherSimulation}`;
-const renderShader = `${weatherCommon}\n${weatherStyle}`;
 
 const bucketCount = 256;
 
@@ -50,10 +48,10 @@ function buildOrder(count, seed, ends) {
 function WeatherLayer(weather, context, i, nearRadius) {
   const radius = i === 0 ? nearRadius : weather.radius;
   const count = budgets[weather.quality] / 2;
+  this._sceneGISParticleDraw = true;
   this.maximumParticles = count;
   this.seed = i * 100000;
   this.simulationShader = simulationShader;
-  this.renderShader = renderShader;
   this.boundingSphere = new BoundingSphere(Cartesian3.ZERO, radius * 2 + 60);
   this.uniformMap = {
     u_updateTransform: () => weather._updateTransform,
@@ -151,6 +149,19 @@ function update(weather, frameState, dt) {
   try {
     if (!weather._layers) {
       createPools(weather, frameState.context);
+    }
+    if (
+      weather._resetParticles &&
+      weather._layers.some((layer) => layer._state.pendingPrograms)
+    ) {
+      if (
+        weather.paused ||
+        !weather._layers.every((layer) =>
+          ParticleResources.ready(layer._state, frameState),
+        )
+      ) {
+        return;
+      }
     }
     const reset = weather._resetParticles && !weather.paused;
     const advance = !weather.paused && (reset || dt > 0);

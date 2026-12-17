@@ -760,7 +760,6 @@ SceneGISPlanarTerrain.prototype._startFallbackMeshTask = function (
 ) {
   if (
     entry.state === State.READY ||
-    entry.state === State.RECEIVED ||
     entry.fallbackState !== FallbackState.QUEUED
   ) {
     return false;
@@ -1387,7 +1386,13 @@ SceneGISPlanarTerrain.prototype.prepare = function (
       continue;
     }
     const direct = directTiles.has(tile);
-    if (entry.fallbackState === FallbackState.QUEUED) {
+    // A former direct tile may now be an off-screen sibling. Its received
+    // data no longer advances, but the parent still needs complete coverage.
+    const useDirect = direct && entry.state === State.RECEIVED;
+    if (
+      entry.fallbackState === FallbackState.QUEUED &&
+      (!useDirect || entry.fallbackMeshState === MeshState.RECEIVED)
+    ) {
       const priority = !defined(entry.activeContent)
         ? WorkPriority.BLOCKING
         : direct
@@ -1395,7 +1400,7 @@ SceneGISPlanarTerrain.prototype.prepare = function (
           : WorkPriority.BRIDGE;
       queueMesh(this, tile, priority, entry.fallbackMeshState);
     }
-    if (direct && entry.state === State.RECEIVED) {
+    if (useDirect) {
       queueMesh(this, tile, WorkPriority.DIRECT, entry.directMeshState);
     }
   }

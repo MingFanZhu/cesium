@@ -4,11 +4,13 @@ import {
   Framebuffer,
   JulianDate,
   SceneGISWindSimulation,
+  _SceneGISShaderPreparation as ShaderPreparation,
   _SceneGISWindModel as model,
   _SceneGISWindSolver as Solver,
 } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";
 import createFrameState from "../../../../../Specs/createFrameState.js";
+import pollToPromise from "../../../../../Specs/pollToPromise.js";
 
 describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
   let context, solver, simulation;
@@ -94,6 +96,10 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
       });
     }
   }
+  function createSolver(options) {
+    solver = new Solver(context, options);
+    solver.reset();
+  }
   beforeEach(function () {
     context = createContext();
   });
@@ -112,7 +118,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     const limit = ContextLimits._maximumDrawBuffers;
     try {
       ContextLimits._maximumDrawBuffers = 4;
-      solver = new Solver(context, config());
+      createSolver(config());
     } finally {
       ContextLimits._maximumDrawBuffers = limit;
     }
@@ -126,7 +132,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
   });
 
   it("preserves uniform flow and the exact requested molecular viscosity", function () {
-    solver = new Solver(context, config());
+    createSolver(config());
     for (let i = 0; i < 30; i++) {
       solver.step();
     }
@@ -139,7 +145,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
   });
 
   it("matches independent moment-space collision and conserves mass/momentum with LES", function () {
-    solver = new Solver(context, config({ smagorinskyConstant: 0.12 }));
+    createSolver(config({ smagorinskyConstant: 0.12 }));
     const input = equilibrium([0.02, 0.01, -0.005]).map(
       (v, i) => v + Math.sin(i * 1.7) * 0.0005,
     );
@@ -208,8 +214,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
   it("converges toward analytic viscous shear decay under grid refinement", function () {
     const errors = [];
     for (const ny of [12, 24]) {
-      solver = new Solver(
-        context,
+      createSolver(
         config({
           dimensions: new Cartesian3(4, ny, 4),
           initialVelocity: Cartesian3.ZERO,
@@ -237,9 +242,84 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     expect(errors[1]).toBeLessThan(0.02);
   });
 
+  it("reflects only crossed components at slip faces and corners", function () {
+    const shape = [4, 8, 4];
+    createSolver(
+      config({
+        boundaryConditions: Object.fromEntries(
+          Object.keys(periodic).map((face) => [face, "slip"]),
+        ),
+      }),
+    );
+    const input = (x, y, z) =>
+      model.directions.map(
+        (_, i) => 0.0003 * Math.sin(0.6 * i + x + 2 * y + 3 * z),
+      );
+    upload(input);
+    solver.step();
+    const field = read(solver.velocity);
+    for (const x of [0, 1, 3]) {
+      for (const y of [0, 2, 7]) {
+        for (const z of [0, 1, 3]) {
+          const cell = [x, y, z];
+          const momentum = [0, 0, 0];
+          let density = 1;
+          for (const c of model.directions) {
+            const source = cell.map((p, a) => p - c[a]);
+            const reflected = c.map((v, a) => {
+              if (source[a] < 0 || source[a] >= shape[a]) {
+                source[a] = cell[a];
+                return -v;
+              }
+              return v;
+            });
+            const j = model.directions.findIndex((d) =>
+              d.every((v, a) => v === reflected[a]),
+            );
+            const g = input(...source)[j];
+            density += g;
+            for (let a = 0; a < 3; ++a) {
+              momentum[a] += g * c[a];
+            }
+          }
+          const k = 4 * pixel(...cell);
+          expect(field[k + 3]).toEqualEpsilon(density, 5e-7);
+          for (let a = 0; a < 3; ++a) {
+            expect(field[k + a]).toEqualEpsilon(momentum[a] / density, 2e-7);
+          }
+        }
+      }
+    }
+  });
+
+  it("accumulates both outlet fluxes from the previous cell at an edge", function () {
+    createSolver(
+      config({
+        windSpeed: 0.025,
+        windDirection: Math.PI / 6,
+        boundaryConditions: { zMin: "slip", zMax: "slip" },
+      }),
+    );
+    const input = (x, y) =>
+      model.directions.map((_, i) => 0.0001 * (x * (i + 1) + y * (19 - i)));
+    upload(input);
+    solver.step();
+    const { x, y } = solver.config.latticeWind;
+    const previous = input(3, 7);
+    const left = input(2, 7);
+    const below = input(3, 6);
+    const k = 4 * pixel(3, 7, 1);
+    const components = solver.buffers[solver.index].textures.map(read);
+    previous.forEach((v, i) => {
+      expect(components[Math.floor(i / 4)][k + (i % 4)]).toEqualEpsilon(
+        v + x * (left[i] - v) + y * (below[i] - v),
+        1e-8,
+      );
+    });
+  });
+
   it("preserves oblique open flow and specular top/bottom", function () {
-    solver = new Solver(
-      context,
+    createSolver(
       config({
         dimensions: new Cartesian3(12, 12, 4),
         windSpeed: 0.025,
@@ -270,8 +350,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
       const dx = 8 / ny,
         dt = dx * dx,
         force = 0.0002;
-      solver = new Solver(
-        context,
+      createSolver(
         config({
           dimensions: new Cartesian3(4, ny, 4),
           cellSize: dx,
@@ -330,8 +409,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
           }
         }
       }
-      solver = new Solver(
-        context,
+      createSolver(
         config({
           dimensions: n,
           windSpeed: 0.03,
@@ -361,7 +439,31 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     console.log("Wind downstream buffer wake probes", probes);
   });
 
-  it("initializes once on first reset and honors manual work before automatic debt", function () {
+  it("publishes no field or time debt while linking and requests a normal frame", async function () {
+    simulation = new SceneGISWindSimulation({
+      dimensions: new Cartesian3(4, 4, 4),
+    });
+    const frame = createFrameState(context);
+    const advance = spyOn(ShaderPreparation, "advance").and.returnValue(false);
+    simulation.update(frame);
+    const solver = simulation._solver;
+    expect(simulation.ready).toBeFalse();
+    expect(simulation.getGpuField()).toBeUndefined();
+    expect(solver.drawCount).toBe(0);
+    expect(frame.afterRender.pop()()).toBeTrue();
+    frame.time = JulianDate.addSeconds(frame.time, 30, frame.time);
+    advance.and.callThrough();
+    await pollToPromise(() => {
+      frame.frameNumber++;
+      simulation.update(frame);
+      return simulation.ready;
+    });
+    expect(simulation._solver).toBe(solver);
+    expect(simulation.pendingTime).toBe(0);
+    expect(simulation.stepsLastFrame).toBe(0);
+  });
+
+  it("initializes once on first reset and honors manual work before automatic debt", async function () {
     simulation = new SceneGISWindSimulation({
       dimensions: new Cartesian3(4, 4, 4),
       maximumStepsPerFrame: 1,
@@ -375,7 +477,11 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     simulation.update(frame);
     expect(simulation.ready).toBeFalse();
     frame.passes.pick = false;
-    simulation.update(frame);
+    await pollToPromise(() => {
+      frame.frameNumber++;
+      simulation.update(frame);
+      return simulation.ready;
+    });
     const field = simulation.getGpuField();
     expect(field.generation).toBe(1);
     expect(field.version).toBe(3);
@@ -397,7 +503,7 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
     expect(simulation.pendingTime).toBe(0);
   });
 
-  it("owns fixed stepping once per normal frame and releases shared field textures", function () {
+  it("owns fixed stepping once per normal frame and releases shared field textures", async function () {
     simulation = new SceneGISWindSimulation({
       windSpeed: 0,
       boundaryConditions: periodic,
@@ -419,7 +525,11 @@ describe("SceneGIS/Scene/SceneGISWindSimulation", function () {
       simulation.update(frame);
     }
     expect(simulation.getGpuField()).toBeUndefined();
-    tick(0, 1);
+    let id = 0;
+    await pollToPromise(() => {
+      tick(0, id--);
+      return simulation.ready;
+    });
     const field = simulation.getGpuField();
     const texture = field.velocityTexture;
     tick(5, 2);

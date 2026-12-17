@@ -12,8 +12,10 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import { createEnvironmentEffectsProgramForSpecs } from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsRenderer.js";
-import materialSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISGlobeClouds.js";
-import cloudSource from "../../../Source/Shaders/SceneGIS/EnvironmentEffects/SceneGISVolumetricClouds.js";
+import {
+  cloudSource,
+  globeCloudSource as materialSource,
+} from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentRenderResources.js";
 
 describe("SceneGIS/Scene/SceneGISCloudMaterial", function () {
   let scene;
