@@ -83,28 +83,20 @@ function regionVolume(grid) {
   return new CullingVolume(planes);
 }
 
-function selectRegion(job, frameState) {
+function isContainer(tile) {
+  return (
+    tile.hasEmptyContent || tile.hasTilesetContent || tile.hasImplicitContent
+  );
+}
+
+// Cache only the spatial decisions. Loading, cache pinning and error checks
+// remain live, including for tiles the native scheduler has not admitted yet.
+function planRegion(job, frameState) {
   const tileset = job._tileset;
-  const selected = [];
+  const region = [];
   const stack = [tileset.root];
   let visited = 0;
-  let waiting = 0;
   let desired = 0;
-  function requireContent(tile) {
-    if (tile.contentFailed) {
-      throw new RuntimeError(
-        "A required 3D tile failed to load; no complete voxel result can be produced.",
-      );
-    }
-    if (tile.contentExpired || tile.contentUnloaded) {
-      tileset._requestSceneGISGeometryTile(tile);
-    }
-    if (!tile.contentReady) {
-      waiting++;
-      return false;
-    }
-    return true;
-  }
   while (stack.length > 0) {
     const tile = stack.pop();
     if (++visited > job._maximumVisitedTiles) {
@@ -119,47 +111,102 @@ function selectRegion(job, frameState) {
     ) {
       continue;
     }
-    Cesium3DTilesetTraversal.touchTile(tile, frameState);
-    if (tile.contentExpired) {
-      requireContent(tile);
-      continue;
-    }
-    const container =
-      tile.hasEmptyContent || tile.hasTilesetContent || tile.hasImplicitContent;
+
+    const container = isContainer(tile);
     const refine =
       container ||
       (tile.children.length > 0 &&
         tile.geometricError > job._maximumGeometricError);
-    if (container) {
-      if (!tile.hasEmptyContent && !requireContent(tile)) {
-        continue;
-      }
-    } else if (!refine || tile.refine === Cesium3DTileRefine.ADD) {
-      if (++desired > job._maximumTiles) {
-        throw new RuntimeError("The region exceeds maximumTiles.");
-      }
-      if (requireContent(tile)) {
-        // A newly loaded URI can resolve to an external tileset or implicit subtree.
-        if (tile.hasRenderableContent) {
-          if (!refine && tile.geometricError > job._maximumGeometricError) {
-            throw new RuntimeError(
-              "A terminal tile cannot meet maximumGeometricError; choose an explicit coarser source tolerance.",
-            );
-          }
-          selected.push(tile);
-        }
-      }
+    const candidate =
+      !container && (!refine || tile.refine === Cesium3DTileRefine.ADD);
+    if (!tile.contentExpired && candidate && ++desired > job._maximumTiles) {
+      throw new RuntimeError("The region exceeds maximumTiles.");
     }
-    if (refine) {
+    const expand =
+      refine &&
+      !tile.contentExpired &&
+      (!container || tile.hasEmptyContent || tile.contentReady);
+    region.push({
+      tile,
+      container,
+      refine,
+      candidate,
+      expand,
+      childCount: tile.children.length,
+    });
+    if (expand) {
       for (let i = tile.children.length - 1; i >= 0; i--) {
         stack.push(tile.children[i]);
       }
     }
   }
   job._visitedTiles = visited;
+  return region;
+}
+
+function regionChanged(region) {
+  for (const { tile, container, expand, childCount } of region) {
+    // A URI can resolve to an external tileset or implicit subtree.
+    if (
+      tile.isDestroyed() ||
+      tile.contentExpired ||
+      container !== isContainer(tile) ||
+      tile.children.length !== childCount ||
+      (container && !tile.hasEmptyContent && expand !== tile.contentReady)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function selectRegion(job, frameState) {
+  if (!job._region || regionChanged(job._region)) {
+    job._region = planRegion(job, frameState);
+  }
+  const region = job._region;
+  let waiting = 0;
+  let selected = 0;
+  for (const { tile, container, candidate, refine } of region) {
+    Cesium3DTilesetTraversal.touchTile(tile, frameState);
+    if (tile.contentExpired) {
+      // Refresh can destroy descendants. Never reuse this partial plan.
+      job._region = undefined;
+    } else if (!candidate && (!container || tile.hasEmptyContent)) {
+      continue;
+    }
+    if (tile.contentFailed) {
+      throw new RuntimeError(
+        "A required 3D tile failed to load; no complete voxel result can be produced.",
+      );
+    }
+    if (tile.contentExpired || tile.contentUnloaded) {
+      job._tileset._requestSceneGISGeometryTile(tile);
+    }
+    if (!tile.contentReady) {
+      waiting++;
+    } else if (candidate && tile.hasRenderableContent) {
+      if (!refine && tile.geometricError > job._maximumGeometricError) {
+        throw new RuntimeError(
+          "A terminal tile cannot meet maximumGeometricError; choose an explicit coarser source tolerance.",
+        );
+      }
+      selected++;
+    }
+  }
   job._waitingTiles = waiting;
-  job._selectedTileCount = selected.length;
-  return waiting === 0 ? selected : undefined;
+  job._selectedTileCount = selected;
+  if (waiting !== 0 || !job._region) {
+    return;
+  }
+  for (const { tile, candidate } of region) {
+    if (candidate && tile.hasRenderableContent) {
+      job._selection.push({ tile, content: tile.content });
+    }
+  }
+  job._region = undefined;
+  job._loadMilliseconds = performance.now() - job._started;
+  job._status = "snapshot";
 }
 
 function visitContent(content, visitor) {
@@ -192,8 +239,10 @@ function finish(job, status, value) {
   job._status = status;
   clearTimeout(job._timeout);
   job._timeout = undefined;
+  job._region = undefined;
   job._selection = [];
   job._meshes = [];
+  job._ownedBuffers.clear();
   job._voxelizer.cancel();
   if (status === "complete") {
     job._resolve(value);
@@ -264,15 +313,17 @@ function SceneGIS3DTilesVoxelizer(options = {}) {
     "timeoutMilliseconds",
     options.timeoutMilliseconds ?? 120000,
   );
-  this._maximumInputBytes = options.grid?.maximumInputBytes ?? 268435456;
-  this._maximumTriangles = options.grid?.maximumTriangles ?? 2000000;
   this._voxelizer = new SceneGISVoxelizer(options.grid);
+  this._ownedBuffers = new Set();
   this._scene = scene;
   this._tileset = tileset;
   this._modelMatrix = Matrix4.clone(tileset.modelMatrix);
   this._maximumGeometricError = error;
   this._volume = regionVolume(this._voxelizer.grid);
   this._status = "loading";
+  this._region = undefined;
+  this._visitor = createVisitor(this);
+  this._commands = [];
   this._selection = [];
   this._meshes = [];
   this._snapshotIndex = 0;
@@ -381,6 +432,136 @@ Object.defineProperties(SceneGIS3DTilesVoxelizer.prototype, {
   },
 });
 
+function validateSource(job, frameState) {
+  if (
+    frameState.context !== job._scene.context ||
+    !frameState.context.webgl2 ||
+    frameState.mode !== SceneMode.SCENE3D
+  ) {
+    throw new RuntimeError(
+      "3D Tiles voxelization requires the source Scene in SCENE3D with WebGL2.",
+    );
+  }
+  if (job._tileset.isDestroyed() || !belongsToScene(job._scene, job._tileset)) {
+    throw new RuntimeError(
+      "The source tileset was removed or destroyed during voxelization.",
+    );
+  }
+  if (
+    !Matrix4.equals(job._tileset.modelMatrix, job._modelMatrix) ||
+    job._tileset.customShader ||
+    frameState.verticalExaggeration !== 1
+  ) {
+    throw new RuntimeError(
+      "Voxelization requires unchanged source placement, no custom shader and verticalExaggeration=1.",
+    );
+  }
+}
+
+function loadRegion(job, frameState) {
+  if (job._started === undefined) {
+    job._started = performance.now();
+    job._timeout = setTimeout(
+      () =>
+        finish(
+          job,
+          "failed",
+          new RuntimeError(
+            "Voxelization timed out; check source availability, tileset cache budget and region size.",
+          ),
+        ),
+      job._timeoutMilliseconds,
+    );
+  }
+  selectRegion(job, frameState);
+}
+
+function createVisitor(job) {
+  const { maximumInputBytes, maximumTriangles } = job._voxelizer._limits;
+  return {
+    transfer: (buffer) => job._ownedBuffers.add(buffer),
+    reserve: (positionBytes, indexBytes, triangles, instances) => {
+      job._reservedBytes += (positionBytes + indexBytes) * instances;
+      job._triangles += triangles * instances;
+      if (
+        job._reservedBytes > maximumInputBytes ||
+        job._triangles > maximumTriangles
+      ) {
+        throw new RuntimeError(
+          "Selected geometry exceeds maximumInputBytes (conservative decoded size) or maximumTriangles.",
+        );
+      }
+    },
+    mesh: (mesh) => job._meshes.push(mesh),
+  };
+}
+
+function captureTiles(job, frameState) {
+  for (const { tile, content } of job._selection) {
+    if (
+      tile.isDestroyed() ||
+      tile.content !== content ||
+      !tile.contentReady ||
+      tile.contentExpired
+    ) {
+      throw new RuntimeError(
+        "Selected content changed during the static geometry snapshot.",
+      );
+    }
+    Cesium3DTilesetTraversal.touchTile(tile, frameState);
+  }
+  const started = performance.now();
+  const end = Math.min(
+    job._selection.length,
+    job._snapshotIndex + job._maximumSnapshotTilesPerFrame,
+  );
+  const commands = frameState.commandList;
+  frameState.commandList = job._commands;
+  try {
+    for (; job._snapshotIndex < end; job._snapshotIndex++) {
+      const { content } = job._selection[job._snapshotIndex];
+      content.update(job._tileset, frameState);
+      visitContent(content, job._visitor);
+      frameState.commandList.length = 0;
+    }
+  } finally {
+    job._commands.length = 0;
+    frameState.commandList = commands;
+  }
+  job._snapshotMilliseconds += performance.now() - started;
+}
+
+function dispatchSnapshot(job) {
+  const source = {
+    complete: true,
+    maximumGeometricError: job._maximumGeometricError,
+    tiles: job._selection.map(({ tile, content }) =>
+      Object.freeze({
+        url: content.url,
+        geometricError: tile.geometricError,
+      }),
+    ),
+    loadMilliseconds: job._loadMilliseconds,
+    snapshotMilliseconds: job._snapshotMilliseconds,
+  };
+  Object.freeze(source.tiles);
+  job._status = "voxelizing";
+  job._voxelizer._voxelize(job._meshes, job._ownedBuffers).then(
+    (result) => {
+      source.totalMilliseconds = performance.now() - job._started;
+      finish(
+        job,
+        "complete",
+        Object.freeze({ ...result, source: Object.freeze(source) }),
+      );
+    },
+    (error) => finish(job, "failed", error),
+  );
+  job._ownedBuffers.clear();
+  job._meshes = [];
+  job._selection = [];
+}
+
 /** @private */
 SceneGIS3DTilesVoxelizer.prototype.update = function (frameState) {
   if (
@@ -394,132 +575,14 @@ SceneGIS3DTilesVoxelizer.prototype.update = function (frameState) {
   }
   this._frame = frameState.frameNumber;
   try {
-    if (
-      frameState.context !== this._scene.context ||
-      !frameState.context.webgl2 ||
-      frameState.mode !== SceneMode.SCENE3D
-    ) {
-      throw new RuntimeError(
-        "3D Tiles voxelization requires the source Scene in SCENE3D with WebGL2.",
-      );
-    }
-    if (
-      this._tileset.isDestroyed() ||
-      !belongsToScene(this._scene, this._tileset)
-    ) {
-      throw new RuntimeError(
-        "The source tileset was removed or destroyed during voxelization.",
-      );
-    }
-    if (
-      !Matrix4.equals(this._tileset.modelMatrix, this._modelMatrix) ||
-      this._tileset.customShader ||
-      frameState.verticalExaggeration !== 1
-    ) {
-      throw new RuntimeError(
-        "Voxelization requires unchanged source placement, no custom shader and verticalExaggeration=1.",
-      );
-    }
-    if (this._started === undefined) {
-      this._started = performance.now();
-      this._timeout = setTimeout(
-        () =>
-          finish(
-            this,
-            "failed",
-            new RuntimeError(
-              "Voxelization timed out; check source availability, tileset cache budget and region size.",
-            ),
-          ),
-        this._timeoutMilliseconds,
-      );
-    }
+    validateSource(this, frameState);
     if (this._status === "loading") {
-      const tiles = selectRegion(this, frameState);
-      if (tiles !== undefined) {
-        this._selection = tiles.map((tile) => ({
-          tile,
-          content: tile.content,
-        }));
-        this._loadMilliseconds = performance.now() - this._started;
-        this._status = "snapshot";
-      }
+      loadRegion(this, frameState);
     }
     if (this._status === "snapshot") {
-      for (const { tile, content } of this._selection) {
-        if (
-          tile.isDestroyed() ||
-          tile.content !== content ||
-          !tile.contentReady ||
-          tile.contentExpired
-        ) {
-          throw new RuntimeError(
-            "Selected content changed during the static geometry snapshot.",
-          );
-        }
-        Cesium3DTilesetTraversal.touchTile(tile, frameState);
-      }
-      const started = performance.now();
-      const end = Math.min(
-        this._selection.length,
-        this._snapshotIndex + this._maximumSnapshotTilesPerFrame,
-      );
-      const visitor = {
-        reserve: (positionBytes, indexBytes, triangles, instances) => {
-          this._reservedBytes += (positionBytes + indexBytes) * instances;
-          this._triangles += triangles * instances;
-          if (
-            this._reservedBytes > this._maximumInputBytes ||
-            this._triangles > this._maximumTriangles
-          ) {
-            throw new RuntimeError(
-              "Selected geometry exceeds maximumInputBytes (conservative decoded size) or maximumTriangles.",
-            );
-          }
-        },
-        mesh: (mesh) => this._meshes.push(mesh),
-      };
-      const commands = frameState.commandList;
-      frameState.commandList = [];
-      try {
-        for (; this._snapshotIndex < end; this._snapshotIndex++) {
-          const { content } = this._selection[this._snapshotIndex];
-          content.update(this._tileset, frameState);
-          visitContent(content, visitor);
-          frameState.commandList.length = 0;
-        }
-      } finally {
-        frameState.commandList = commands;
-      }
-      this._snapshotMilliseconds += performance.now() - started;
+      captureTiles(this, frameState);
       if (this._snapshotIndex === this._selection.length) {
-        const source = {
-          complete: true,
-          maximumGeometricError: this._maximumGeometricError,
-          tiles: this._selection.map(({ tile, content }) =>
-            Object.freeze({
-              url: content.url,
-              geometricError: tile.geometricError,
-            }),
-          ),
-          loadMilliseconds: this._loadMilliseconds,
-          snapshotMilliseconds: this._snapshotMilliseconds,
-        };
-        Object.freeze(source.tiles);
-        this._status = "voxelizing";
-        this._voxelizer.voxelize(this._meshes).then(
-          (result) => {
-            source.totalMilliseconds = performance.now() - this._started;
-            finish(
-              this,
-              "complete",
-              Object.freeze({ ...result, source: Object.freeze(source) }),
-            );
-          },
-          (error) => finish(this, "failed", error),
-        );
-        this._meshes = [];
-        this._selection = [];
+        dispatchSnapshot(this);
       }
     }
     if (this._status === "loading" || this._status === "snapshot") {

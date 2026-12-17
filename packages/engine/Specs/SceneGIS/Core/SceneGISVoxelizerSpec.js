@@ -129,6 +129,30 @@ describe("SceneGIS/Core/SceneGISVoxelizer", function () {
     expect(cut.statistics.interiorCells).toBe(0);
   });
 
+  it("fills disjoint interiors across stack chunks and keeps thin domains open", async function () {
+    create({ dimensions: new Cartesian3(18, 70, 70), fillMode: "enclosed" });
+    const result = await voxelizer.voxelize([
+      box(),
+      {
+        ...box(),
+        modelMatrix: Matrix4.fromTranslation(new Cartesian3(9, 0, 0)),
+      },
+    ]);
+    expect(result.statistics.interiorCells).toBe(128);
+    expect(result.data[8 + 18 * (3 + 70 * 3)]).toBe(0);
+    expect(result.data[12 + 18 * (3 + 70 * 3)]).toBe(2);
+    expect(result.data.includes(3)).toBeFalse();
+    voxelizer.destroy();
+    create({
+      dimensions: new Cartesian3(8, 8, 1),
+      minimum: new Cartesian3(0, 0, 3),
+      fillMode: "enclosed",
+    });
+    const thin = await voxelizer.voxelize([box()]);
+    expect(thin.statistics.interiorCells).toBe(0);
+    expect(thin.data[3 + 8 * 3]).toBe(0);
+  });
+
   it("surface mode leaves interiors empty and is independent of winding and duplicate meshes", async function () {
     create();
     const mesh = box();
@@ -162,6 +186,62 @@ describe("SceneGIS/Core/SceneGISVoxelizer", function () {
     ]);
     expect(result.data[5 + 8 * (5 + 8 * 1)]).toBe(0);
     expect(result.data[1 + 8 * (5 + 8 * 1)]).toBe(1);
+  });
+
+  it("keeps sloped coverage independent of subdivision and charges the full clipped bounds", async function () {
+    create({
+      dimensions: new Cartesian3(128, 128, 128),
+      maximumCandidateTests: 128 ** 3,
+    });
+    function slope(n) {
+      const positions = [];
+      const step = 127.5 / n;
+      function vertex(i, j) {
+        positions.push(0.25 + i * step, 0.25 + j * step, 0.25 + (i + j) * step);
+      }
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n - y; x++) {
+          vertex(x, y);
+          vertex(x + 1, y);
+          vertex(x, y + 1);
+          if (x + y < n - 1) {
+            vertex(x + 1, y);
+            vertex(x + 1, y + 1);
+            vertex(x, y + 1);
+          }
+        }
+      }
+      return { positions: new Float64Array(positions) };
+    }
+    const large = await voxelizer.voxelize([slope(1)]);
+    const split = await voxelizer.voxelize([slope(16)]);
+    expect(large.statistics.candidateTests).toBe(128 ** 3);
+    expect(split.statistics.candidateTests).toBe(186624);
+    expect(large.statistics.surfaceCells).toBe(24766);
+    expect(large.data.every((cell, i) => cell === split.data[i])).toBe(true);
+    await expectAsync(
+      voxelizer.voxelize([slope(1), slope(1)]),
+    ).toBeRejectedWithError(RuntimeError, /maximumCandidateTests/);
+  });
+
+  it("preserves point and edge contacts on a clipped plane with mixed axis signs", async function () {
+    create({ dimensions: new Cartesian3(19, 17, 13) });
+    // The triangle lies on (19 - x) + y + z = 20 in the positive octant of the reflected grid.
+    const result = await voxelizer.voxelize([
+      {
+        positions: new Float64Array([-1, 0, 0, 19, 20, 0, 19, 0, 20]),
+      },
+    ]);
+    const expected = new Uint8Array(19 * 17 * 13);
+    for (let z = 0; z < 13; z++) {
+      for (let y = 0; y < 17; y++) {
+        for (let x = 0; x < 19; x++) {
+          const low = 18 - x + y + z;
+          expected[x + 19 * (y + 17 * z)] = low <= 20 && low + 3 >= 20 ? 1 : 0;
+        }
+      }
+    }
+    expect(result.data).toEqual(expected);
   });
 
   it("preserves local occupancy under ENU placement and affine mesh transforms", async function () {

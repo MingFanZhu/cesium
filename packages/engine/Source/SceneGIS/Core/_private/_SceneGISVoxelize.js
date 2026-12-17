@@ -2,53 +2,75 @@ import Cartesian3 from "../../../Core/Cartesian3.js";
 import Matrix4 from "../../../Core/Matrix4.js";
 import RuntimeError from "../../../Core/RuntimeError.js";
 
+// Flood maximal x runs. Mark before pushing so each exterior run has
+// exactly one stack entry, including where multiple boundary faces meet.
 function fillEnclosed(data, nx, ny, nz) {
-  const queue = new Uint32Array(data.length);
-  let head = 0;
-  let tail = 0;
-  function visit(index) {
-    if (data[index] === 0) {
-      data[index] = 3;
-      queue[tail++] = index;
-    }
+  if (nx < 3 || ny < 3 || nz < 3) {
+    return 0;
   }
   const plane = nx * ny;
+  // Disjoint runs must be separated by at least one surface cell.
+  const maximumRuns = Math.ceil(nx / 2) * ny * nz;
+  const chunkSize = 4096;
+  const stack = [];
+  let size = 0;
+
+  function visit(index) {
+    if (data[index] !== 0) {
+      return;
+    }
+    const row = index - (index % nx);
+    let first = index;
+    while (first > row && data[first - 1] === 0) {
+      first--;
+    }
+    let end = index + 1;
+    while (end < row + nx && data[end] === 0) {
+      end++;
+    }
+    data.fill(3, first, end);
+    const chunk = Math.floor(size / chunkSize);
+    if (chunk === stack.length) {
+      stack.push(new Uint32Array(Math.min(chunkSize, maximumRuns - size)));
+    }
+    stack[chunk][size % chunkSize] = first;
+    size++;
+  }
+
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
-      visit(nx * y + plane * z);
-      visit(nx - 1 + nx * y + plane * z);
-    }
-    for (let x = 0; x < nx; x++) {
-      visit(x + plane * z);
-      visit(x + nx * (ny - 1) + plane * z);
+      const row = z * plane + y * nx;
+      if (z === 0 || z === nz - 1 || y === 0 || y === ny - 1) {
+        for (let i = row; i < row + nx; i++) {
+          visit(i);
+        }
+      } else {
+        visit(row);
+        visit(row + nx - 1);
+      }
     }
   }
-  for (let i = 0; i < plane; i++) {
-    visit(i);
-    visit(i + plane * (nz - 1));
-  }
-  while (head < tail) {
-    const i = queue[head++];
-    const x = i % nx;
-    const y = Math.floor(i / nx) % ny;
-    const z = Math.floor(i / plane);
-    if (x > 0) {
-      visit(i - 1);
-    }
-    if (x < nx - 1) {
-      visit(i + 1);
-    }
-    if (y > 0) {
-      visit(i - nx);
-    }
-    if (y < ny - 1) {
-      visit(i + nx);
-    }
-    if (z > 0) {
-      visit(i - plane);
-    }
-    if (z < nz - 1) {
-      visit(i + plane);
+
+  while (size > 0) {
+    size--;
+    const first = stack[Math.floor(size / chunkSize)][size % chunkSize];
+    const row = first - (first % nx);
+    const y = Math.floor(row / nx) % ny;
+    // A maximal run ends at a surface or the row boundary. Only cells
+    // sharing a face with this run can seed the four neighboring rows.
+    for (let i = first; i < row + nx && data[i] === 3; i++) {
+      if (y > 0) {
+        visit(i - nx);
+      }
+      if (y < ny - 1) {
+        visit(i + nx);
+      }
+      if (row >= plane) {
+        visit(i - plane);
+      }
+      if (row < data.length - plane) {
+        visit(i + plane);
+      }
     }
   }
   let interior = 0;
@@ -63,7 +85,8 @@ function fillEnclosed(data, nx, ny, nz) {
   return interior;
 }
 
-function addAxis(axes, x, y, z, a, b, c, coordinateEpsilon) {
+function addAxis(work, x, y, z) {
+  const { a, b, c, axes, epsilon: coordinateEpsilon } = work;
   const scale = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
   if (scale === 0) {
     return;
@@ -77,24 +100,105 @@ function addAxis(axes, x, y, z, a, b, c, coordinateEpsilon) {
   const epsilon =
     coordinateEpsilon * (Math.abs(x) + Math.abs(y) + Math.abs(z)) +
     32 * Number.EPSILON * Math.max(1, Math.abs(p), Math.abs(q), Math.abs(r));
-  axes.push([
-    x,
-    y,
-    z,
-    Math.min(p, q, r) - epsilon,
-    Math.max(p, q, r) + epsilon,
-    0.5 * (Math.abs(x) + Math.abs(y) + Math.abs(z)),
-  ]);
+  const axis = axes[work.axisCount++];
+  axis.x = x;
+  axis.y = y;
+  axis.z = z;
+  axis.min = Math.min(p, q, r) - epsilon;
+  axis.max = Math.max(p, q, r) + epsilon;
+  axis.radius = 0.5 * (Math.abs(x) + Math.abs(y) + Math.abs(z));
 }
 
-function overlaps(axes, x, y, z) {
-  for (const axis of axes) {
-    const p = axis[0] * x + axis[1] * y + axis[2] * z;
-    if (p + axis[5] < axis[3] || p - axis[5] > axis[4]) {
+// Projection extrema occur at the extreme cell centers. Keep the same
+// arithmetic order and radius comparisons as the individual cell test.
+// Each bit is an unresolved axis. Return -1 for separation, 0 for full coverage.
+function blockAxes(axes, mask, x0, y0, z0, x1, y1, z1) {
+  for (let bits = mask; bits; bits &= bits - 1) {
+    const bit = bits & -bits;
+    const axis = axes[31 - Math.clz32(bit)];
+    const { x, y, z, min, max, radius } = axis;
+    const low =
+      x * (x < 0 ? x1 : x0) + y * (y < 0 ? y1 : y0) + z * (z < 0 ? z1 : z0);
+    const high =
+      x * (x < 0 ? x0 : x1) + y * (y < 0 ? y0 : y1) + z * (z < 0 ? z0 : z1);
+    if (high + radius < min || low - radius > max) {
+      return -1;
+    }
+    if (low + radius >= min && high - radius <= max) {
+      mask ^= bit;
+    }
+  }
+  return mask;
+}
+
+function overlaps(axes, mask, x, y, z) {
+  for (let bits = mask; bits; bits &= bits - 1) {
+    const axis = axes[31 - Math.clz32(bits & -bits)];
+    const p = axis.x * x + axis.y * y + axis.z * z;
+    if (p + axis.radius < axis.min || p - axis.radius > axis.max) {
       return false;
     }
   }
   return true;
+}
+
+function coverBlock(work, mask, x0, y0, z0, x1, y1, z1) {
+  const dx = x1 - x0 + 1,
+    dy = y1 - y0 + 1,
+    dz = z1 - z0 + 1;
+  const { axes, nx, ny, data } = work;
+  if (dx * dy * dz > 64) {
+    mask = blockAxes(
+      axes,
+      mask,
+      x0 + 0.5,
+      y0 + 0.5,
+      z0 + 0.5,
+      x1 + 0.5,
+      y1 + 0.5,
+      z1 + 0.5,
+    );
+    if (mask === -1) {
+      return 0;
+    }
+    if (mask !== 0) {
+      if (dx >= dy && dx >= dz) {
+        const mid = Math.floor((x0 + x1) / 2);
+        return (
+          coverBlock(work, mask, x0, y0, z0, mid, y1, z1) +
+          coverBlock(work, mask, mid + 1, y0, z0, x1, y1, z1)
+        );
+      }
+      if (dy >= dz) {
+        const mid = Math.floor((y0 + y1) / 2);
+        return (
+          coverBlock(work, mask, x0, y0, z0, x1, mid, z1) +
+          coverBlock(work, mask, x0, mid + 1, z0, x1, y1, z1)
+        );
+      }
+      const mid = Math.floor((z0 + z1) / 2);
+      return (
+        coverBlock(work, mask, x0, y0, z0, x1, y1, mid) +
+        coverBlock(work, mask, x0, y0, mid + 1, x1, y1, z1)
+      );
+    }
+  }
+  let covered = 0;
+  for (let z = z0; z <= z1; z++) {
+    for (let y = y0; y <= y1; y++) {
+      let index = x0 + nx * (y + ny * z);
+      for (let x = x0; x <= x1; x++, index++) {
+        if (
+          data[index] === 0 &&
+          overlaps(axes, mask, x + 0.5, y + 0.5, z + 0.5)
+        ) {
+          data[index] = 1;
+          covered++;
+        }
+      }
+    }
+  }
+  return covered;
 }
 
 /** Static worker handler. No graphics state, mesh ownership or cached results. @private */
@@ -115,6 +219,18 @@ function _SceneGISVoxelize(parameters, transferableObjects = []) {
     e1 = new Cartesian3(),
     e2 = new Cartesian3(),
     normal = new Cartesian3();
+  const vertices = [a, b, c];
+  const edges = [e0, e1, e2];
+  // The triangle normal and up to nine edge/box cross products.
+  const axes = Array.from({ length: 10 }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    min: 0,
+    max: 0,
+    radius: 0,
+  }));
+  const work = { nx, ny, data, axes, a, b, c, epsilon: 0, axisCount: 0 };
   let candidateTests = 0;
   let surfaceCells = 0;
   for (const mesh of meshes) {
@@ -147,7 +263,6 @@ function _SceneGISVoxelize(parameters, transferableObjects = []) {
     }
     const count = indices?.length ?? vertexCount;
     for (let i = 0; i < count; i += 3) {
-      const vertices = [a, b, c];
       for (let v = 0; v < 3; v++) {
         const index = indices ? indices[i + v] : i + v;
         if (index >= vertexCount) {
@@ -181,11 +296,15 @@ function _SceneGISVoxelize(parameters, transferableObjects = []) {
           Number.EPSILON *
           Math.max(
             1,
-            ...[a, b, c].flatMap((p) => [
-              Math.abs(p.x),
-              Math.abs(p.y),
-              Math.abs(p.z),
-            ]),
+            Math.abs(a.x),
+            Math.abs(a.y),
+            Math.abs(a.z),
+            Math.abs(b.x),
+            Math.abs(b.y),
+            Math.abs(b.z),
+            Math.abs(c.x),
+            Math.abs(c.y),
+            Math.abs(c.z),
           );
       const loX = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x) - epsilon) - 1);
       const loY = Math.max(0, Math.ceil(Math.min(a.y, b.y, c.y) - epsilon) - 1);
@@ -211,31 +330,30 @@ function _SceneGISVoxelize(parameters, transferableObjects = []) {
           "Voxelization exceeds maximumCandidateTests; adjust the explicit budget or input.",
         );
       }
-      const axes = [];
-      addAxis(axes, normal.x, normal.y, normal.z, a, b, c, epsilon);
-      for (const edge of [e0, e1, e2]) {
-        addAxis(axes, 0, edge.z, -edge.y, a, b, c, epsilon);
-        addAxis(axes, -edge.z, 0, edge.x, a, b, c, epsilon);
-        addAxis(axes, edge.y, -edge.x, 0, a, b, c, epsilon);
+      work.epsilon = epsilon;
+      work.axisCount = 0;
+      addAxis(work, normal.x, normal.y, normal.z);
+      for (const edge of edges) {
+        addAxis(work, 0, edge.z, -edge.y);
+        addAxis(work, -edge.z, 0, edge.x);
+        addAxis(work, edge.y, -edge.x, 0);
       }
-      for (let z = loZ; z <= hiZ; z++) {
-        for (let y = loY; y <= hiY; y++) {
-          for (let x = loX; x <= hiX; x++) {
-            const index = x + nx * (y + ny * z);
-            if (
-              data[index] === 0 &&
-              overlaps(axes, x + 0.5, y + 0.5, z + 0.5)
-            ) {
-              data[index] = 1;
-              surfaceCells++;
-            }
-          }
-        }
-      }
+      surfaceCells += coverBlock(
+        work,
+        (1 << work.axisCount) - 1,
+        loX,
+        loY,
+        loZ,
+        hiX,
+        hiY,
+        hiZ,
+      );
     }
   }
   const interiorCells =
-    grid.fillMode === "enclosed" ? fillEnclosed(data, nx, ny, nz) : 0;
+    grid.fillMode === "enclosed" && surfaceCells > 0
+      ? fillEnclosed(data, nx, ny, nz)
+      : 0;
   transferableObjects.push(data.buffer);
   return {
     data,

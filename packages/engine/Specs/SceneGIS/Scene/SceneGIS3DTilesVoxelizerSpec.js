@@ -2,13 +2,18 @@ import {
   Axis,
   Cartesian3,
   Cesium3DTileset,
+  Framebuffer,
   Matrix4,
+  ModelReader,
+  TaskProcessor,
   PrimitiveCollection,
   RuntimeError,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
   SceneGIS3DTilesVoxelizer,
+  SceneGISVoxelizer,
+  SceneGISWindSimulation,
   Transforms,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
@@ -202,8 +207,54 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
     layer.add(tileset);
     return { parent, layer };
   }
+  function checkWindField(result) {
+    const { minimum, dimensions, modelMatrix, cellSize } = result.grid;
+    const mask = SceneGISVoxelizer.createSolidMask(result);
+    const wind = scene.primitives.add(
+      new SceneGISWindSimulation({
+        minimum,
+        dimensions,
+        modelMatrix,
+        cellSize,
+        solidMask: mask,
+        windSpeed: 3,
+        timeStep: 0.01,
+        paused: true,
+      }),
+    );
+    mask.fill(0);
+    wind.step();
+    scene.renderForSpecs();
+    const field = wind.getGpuField();
+    expect(field.modelMatrix).toEqual(modelMatrix);
+    expect(field.simulationTime).toBe(0.01);
+    const texture = field.solidTexture;
+    const context = scene.context;
+    const framebuffer = new Framebuffer({
+      context,
+      colorTextures: [texture],
+      destroyAttachments: false,
+    });
+    try {
+      const z = 3;
+      const row = context.readPixels({
+        framebuffer,
+        x: (z % field.atlasColumns) * dimensions.x,
+        y: Math.floor(z / field.atlasColumns) * dimensions.y + 3,
+        width: dimensions.x,
+        height: 1,
+      });
+      // The same slice crosses air, a surface, enclosed cells and air again.
+      expect([row[0], row[4], row[12], row[28]]).toEqual([0, 255, 255, 0]);
+    } finally {
+      framebuffer.destroy();
+      scene.primitives.remove(wind);
+    }
+    expect(texture.isDestroyed()).toBeTrue();
+  }
+
   [false, true].forEach(function (planar) {
-    it(`loads nested native sources without reparenting in ${planar ? "Planar" : "Globe"}`, async function () {
+    it(`loads nested native sources without reparenting and initializes wind in ${planar ? "Planar" : "Globe"}`, async function () {
       if (planar) {
         scene._initializeWorld(
           new SceneGISPlanarWorld({
@@ -243,6 +294,7 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
       scene.primitives.remove(job);
       expect(tileset.isDestroyed()).toBeFalse();
       expect(parent.contains(layer)).toBeTrue();
+      checkWindField(result);
     });
   });
   it("rejects unmounted, cross-Scene and non-native sources", async function () {
@@ -385,6 +437,38 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
     expect(result.data[11 + 32 * (3 + 8 * 3)]).toBe(2);
   });
 
+  it("transfers a fresh position readback once and retains CPU indices for instanced content", async function () {
+    await load(tile(geometry({ instances: true })));
+    start();
+    const readIndices = ModelReader.readIndicesAsTypedArray;
+    spyOn(ModelReader, "readIndicesAsTypedArray").and.callFake(
+      function (indices) {
+        // Exercise the native retained-CPU branch for indices only.
+        indices.typedArray = readIndices(indices);
+        return readIndices(indices);
+      },
+    );
+    const captured = spyOn(job._visitor, "mesh").and.callThrough();
+    const tasks = spyOn(
+      TaskProcessor.prototype,
+      "scheduleTask",
+    ).and.callThrough();
+    const result = await finish();
+    const original = captured.calls.first().args[0];
+    const [{ meshes }, transfer] = tasks.calls
+      .allArgs()
+      .find(([params]) => params?.meshes);
+    expect(meshes.length).toBe(2);
+    expect(meshes[0].positions).toBe(original.positions);
+    expect(meshes[0].indices).not.toBe(original.indices);
+    expect(original.indices.length).toBe(36);
+    expect(meshes[1].positions).toBe(meshes[0].positions);
+    expect(meshes[1].indices).toBe(meshes[0].indices);
+    expect(transfer.length).toBe(2);
+    expect(transfer.includes(original.indices.buffer)).toBeFalse();
+    expect(result.statistics.inputBytes).toBe(2 * (8 * 3 * 4 + 36 * 2));
+  });
+
   it("rejects unsupported topology and insufficient terminal precision", async function () {
     await load(tile(geometry({ mode: 0 })));
     start();
@@ -433,8 +517,9 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
     expect(job.isDestroyed()).toBe(true);
   });
 
-  it("reads native i3dm and nested composite content without replacing the native decoder", async function () {
+  it("reads native b3dm, i3dm and nested composite content without replacing the native decoder", async function () {
     for (const path of [
+      "Batched/BatchedColors/tileset.json",
       "Instanced/InstancedWithTransform/tileset.json",
       "Composite/CompositeOfComposite/tileset.json",
       "MultipleContents/MultipleContents/tileset_1.1.json",
@@ -527,9 +612,61 @@ describe("SceneGIS/Scene/SceneGIS3DTilesVoxelizer", function () {
         maximumInputBytes: 1,
       },
     });
+    const commands = scene.frameState.commandList;
     await expectAsync(finish()).toBeRejectedWithError(
       RuntimeError,
       /maximumInputBytes/,
+    );
+    expect(scene.frameState.commandList).toBe(commands);
+    expect(job._commands.length).toBe(0);
+  });
+
+  it("reuses regional culling while requests wait and respects per-frame snapshots", async function () {
+    const root = tile(geometry(), 0, 10);
+    root.children = [
+      tile(geometry()),
+      tile(geometry(), 8),
+      tile(geometry(), 100),
+    ];
+    await load(root);
+    const request = spyOn(tileset, "_requestSceneGISGeometryTile");
+    start();
+    const cull = spyOn(job._volume, "computeVisibility").and.callThrough();
+    for (let i = 0; i < 4; i++) {
+      scene.renderForSpecs();
+    }
+    expect(cull.calls.count()).toBe(4);
+    expect(request.calls.count()).toBe(8);
+    expect(job.progress.visitedTiles).toBe(4);
+    expect(job.progress.waitingTiles).toBe(2);
+    request.and.callThrough();
+    await pollToPromise(() => {
+      scene.renderForSpecs();
+      return job.status === "snapshot";
+    });
+    expect(job.progress.capturedTiles).toBe(1);
+    expect(job._region).toBeUndefined();
+    const result = await finish();
+    expect(result.source.tiles.map((item) => item.url)).toEqual(
+      root.children.slice(0, 2).map((item) => item.content.uri),
+    );
+    expect(job.progress.capturedTiles).toBe(2);
+  });
+
+  it("rejects a changed tile even if it was captured in a previous frame", async function () {
+    const root = tile(geometry(), 0, 10);
+    root.children = [tile(geometry()), tile(geometry(), 8)];
+    await load(root);
+    start();
+    await pollToPromise(() => {
+      scene.renderForSpecs();
+      return job.status === "snapshot";
+    });
+    const first = tileset.root.children[0];
+    first.unloadContent();
+    await expectAsync(finish()).toBeRejectedWithError(
+      RuntimeError,
+      /Selected content changed/,
     );
   });
 

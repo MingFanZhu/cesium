@@ -130,10 +130,10 @@ function SceneGISVoxelizer(options = {}) {
  * @property {Cartesian3} [minimum=Cartesian3.ZERO] 格网局部最小角点，单位为米。
  * @property {Matrix4} [modelMatrix=Matrix4.IDENTITY] 格网局部到世界的刚体变换，可为 ENU 或平面。
  * @property {string} [fillMode="surface"] 取值 "surface" 或 "enclosed"。enclosed 填充从域边界不可达的格网空腔，不保证等于真实物理内部。粗单元可能封闭孔洞，开放或裁剪网格可能泄漏。
- * @property {number} [maximumCells=16777216] 输出单元预算，enclosed 填充额外使用与格网大小相同的 Uint32 队列。
- * @property {number} [maximumInputBytes=268435456] 复制的网格位置和索引字节预算。
+ * @property {number} [maximumCells=16777216] 输出单元预算，enclosed 填充按需为连续空格段分配 Uint32 栈。
+ * @property {number} [maximumInputBytes=268435456] 按实例累计的网格位置和索引字节预算。
  * @property {number} [maximumTriangles=2000000] 三角形预算。
- * @property {number} [maximumCandidateTests=50000000] 三角形与候选单元测试预算，超出会拒绝任务。
+ * @property {number} [maximumCandidateTests=50000000] 按各三角形裁剪后的包围盒累计候选单元预算，超出会拒绝任务。
  */
 
 /**
@@ -164,10 +164,10 @@ function SceneGISVoxelizer(options = {}) {
 /**
  * @typedef {object} SceneGISVoxelizer.Statistics
  * @property {number} triangles 输入三角形数。
- * @property {number} candidateTests 占据单元快捷跳过之前的候选单元数。
+ * @property {number} candidateTests 分块剔除与跳过已占据单元之前的候选单元数。
  * @property {number} surfaceCells 表面单元数。
  * @property {number} interiorCells 格网封闭单元数。
- * @property {number} inputBytes 复制的位置与索引字节数。
+ * @property {number} inputBytes 网格位置与索引的逻辑字节数，共享数据仍按实例累计。
  * @property {number} outputBytes 占据数组字节数。
  * @property {number} computeMilliseconds Worker 计算时间，不含加载、复制和消息传输。
  */
@@ -197,16 +197,7 @@ Object.defineProperties(SceneGISVoxelizer.prototype, {
   },
 });
 
-/**
- * 体素化显式三角形，接触单元即计为表面占据。退化三角形、非有限位置或无效索引会拒绝任务。不修复孔洞或推断材质。
- * @param {SceneGISVoxelizer.Mesh[]} meshes 静态三角网格，空数组生成空格网。
- * @returns {Promise<SceneGISVoxelizer.Result>} 独立结果；取消、几何无效或预算耗尽时拒绝。
- * @throws {DeveloperError} 已有待处理任务，或网格描述超出配置限制。
- */
-SceneGISVoxelizer.prototype.voxelize = function (meshes) {
-  if (this.busy) {
-    throw new DeveloperError("Only one voxelization job may run per instance.");
-  }
+function validateMeshes(meshes, limits) {
   if (!Array.isArray(meshes)) {
     throw new DeveloperError("meshes must be an array.");
   }
@@ -241,17 +232,24 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     triangles += count / 3;
     inputBytes += positions.byteLength + (indices?.byteLength ?? 0);
     if (
-      triangles > this._limits.maximumTriangles ||
-      inputBytes > this._limits.maximumInputBytes
+      triangles > limits.maximumTriangles ||
+      inputBytes > limits.maximumInputBytes
     ) {
       throw new DeveloperError(
         "Meshes exceed maximumTriangles or maximumInputBytes.",
       );
     }
   }
-  const transfer = [];
+  return { inputBytes, triangles };
+}
+
+function snapshotMeshes(meshes, ownedBuffers) {
+  const transfer = ownedBuffers ? Array.from(ownedBuffers) : [];
   const copies = new Map();
   function snapshot(view) {
+    if (ownedBuffers?.has(view.buffer)) {
+      return view;
+    }
     let copy = copies.get(view);
     if (!copy) {
       copy = view.slice();
@@ -265,7 +263,11 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     indices: mesh.indices && snapshot(mesh.indices),
     modelMatrix: Matrix4.clone(mesh.modelMatrix ?? Matrix4.IDENTITY),
   }));
-  this._processor ??= new TaskProcessor("SceneGISVoxelizeWorker", 1);
+  return { meshes: snapshots, transfer };
+}
+
+function dispatch(voxelizer, { meshes, transfer }, { inputBytes, triangles }) {
+  voxelizer._processor ??= new TaskProcessor("SceneGISVoxelizeWorker", 1);
   let resolveJob;
   let rejectJob;
   const promise = new Promise((resolve, reject) => {
@@ -273,12 +275,12 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     rejectJob = reject;
   });
   const pending = { reject: rejectJob };
-  this._pending = pending;
+  voxelizer._pending = pending;
   const finish = (error, result) => {
-    if (this._pending !== pending) {
+    if (voxelizer._pending !== pending) {
       return;
     }
-    this._pending = undefined;
+    voxelizer._pending = undefined;
     if (error) {
       rejectJob(error);
       return;
@@ -286,7 +288,7 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     resolveJob(
       Object.freeze({
         version: 1,
-        grid: this._grid,
+        grid: voxelizer._grid,
         data: result.data,
         statistics: Object.freeze({
           ...result.statistics,
@@ -297,12 +299,12 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     );
   };
   try {
-    this._processor
+    voxelizer._processor
       .scheduleTask(
         {
-          grid: this._grid,
-          meshes: snapshots,
-          limits: this._limits,
+          grid: voxelizer._grid,
+          meshes,
+          limits: voxelizer._limits,
           triangles,
         },
         transfer,
@@ -315,6 +317,26 @@ SceneGISVoxelizer.prototype.voxelize = function (meshes) {
     finish(error);
   }
   return promise;
+}
+
+/**
+ * 体素化显式三角形，接触单元即计为表面占据。退化三角形、非有限位置或无效索引会拒绝任务。不修复孔洞或推断材质。
+ * @param {SceneGISVoxelizer.Mesh[]} meshes 静态三角网格，空数组生成空格网。
+ * @returns {Promise<SceneGISVoxelizer.Result>} 独立结果；取消、几何无效或预算耗尽时拒绝。
+ * @throws {DeveloperError} 已有待处理任务，或网格描述超出配置限制。
+ */
+SceneGISVoxelizer.prototype.voxelize = function (meshes) {
+  return this._voxelize(meshes);
+};
+
+// Only the static Model reader may grant ownership of fresh readback buffers.
+/** @private */
+SceneGISVoxelizer.prototype._voxelize = function (meshes, ownedBuffers) {
+  if (this.busy) {
+    throw new DeveloperError("Only one voxelization job may run per instance.");
+  }
+  const totals = validateMeshes(meshes, this._limits);
+  return dispatch(this, snapshotMeshes(meshes, ownedBuffers), totals);
 };
 
 /**

@@ -59,6 +59,14 @@ function _SceneGISReadModelTriangles(model, visitor) {
       const indices = primitive.indices
         ? ModelReader.readIndicesAsTypedArray(primitive.indices)
         : undefined;
+      // ModelReader can return a retained CPU view. Only fresh compact
+      // readbacks and decoded arrays can be detached by the Worker.
+      if (positions.buffer !== attribute.typedArray?.buffer) {
+        visitor.transfer(positions.buffer);
+      }
+      if (indices && indices.buffer !== primitive.indices.typedArray?.buffer) {
+        visitor.transfer(indices.buffer);
+      }
       for (const instance of instances) {
         visitor.mesh({
           positions,
