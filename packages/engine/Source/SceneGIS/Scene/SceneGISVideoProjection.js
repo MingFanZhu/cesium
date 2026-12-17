@@ -1,9 +1,10 @@
 import Cartesian3 from "../../Core/Cartesian3.js";
 import DeveloperError from "../../Core/DeveloperError.js";
-import PerspectiveFrustum from "../../Core/PerspectiveFrustum.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
-import Observer from "./_private/_SceneGISObserverState.js";
-import ProjectionTexture from "./_private/_SceneGISVideoTexture.js";
+import Observer from "./_private/Observer/_SceneGISObserverState.js";
+import ObserverCamera from "./_private/Observer/_SceneGISObserverCamera.js";
+import ProjectionCamera from "./_private/Projection/_SceneGISProjectionCamera.js";
+import ProjectionMedia from "./_private/Projection/_SceneGISProjectionMedia.js";
 import observerShader from "../../Shaders/SceneGIS/Viewshed/SceneGISObserverVisibility.js";
 import fragmentShader from "../../Shaders/SceneGIS/Viewshed/SceneGISVideoProjection.js";
 
@@ -26,51 +27,6 @@ function boolean(value, name) {
     throw new DeveloperError(`${name} must be boolean.`);
   }
   return value;
-}
-
-function validateViewCamera(value) {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!value || typeof value !== "object") {
-    throw new DeveloperError("viewCamera must be an object or undefined.");
-  }
-  const checkVec = (v, name) => {
-    if (!v || ![v.x, v.y, v.z].every(Number.isFinite)) {
-      throw new DeveloperError(
-        `viewCamera.${name} must be a finite Cartesian3.`,
-      );
-    }
-    return Cartesian3.clone(v);
-  };
-  const position = checkVec(value.position, "position");
-  const direction = checkVec(value.direction, "direction");
-  const up = checkVec(value.up, "up");
-  if (
-    Cartesian3.magnitudeSquared(direction) === 0 ||
-    Cartesian3.magnitudeSquared(up) === 0
-  ) {
-    throw new DeveloperError("viewCamera direction and up must be nonzero.");
-  }
-  Cartesian3.normalize(direction, direction);
-  Cartesian3.normalize(up, up);
-  const right = Cartesian3.cross(direction, up, new Cartesian3());
-  if (Cartesian3.magnitudeSquared(right) < 1e-12) {
-    throw new DeveloperError(
-      "viewCamera direction and up must not be parallel.",
-    );
-  }
-  Cartesian3.normalize(right, right);
-  Cartesian3.cross(right, direction, up);
-
-  let fov;
-  if (value.fov !== undefined) {
-    if (!Number.isFinite(value.fov) || value.fov <= 0 || value.fov >= Math.PI) {
-      throw new DeveloperError("viewCamera.fov must be in (0, PI).");
-    }
-    fov = value.fov;
-  }
-  return { position, direction, up, fov };
 }
 
 /**
@@ -143,7 +99,7 @@ class SceneGISVideoProjection extends PostProcessStage {
     state.gaussianAlphaThreshold = threshold;
     state.opacity = opacity(options.opacity ?? 1);
     state.feather = feather(options.feather ?? 0);
-    state.viewCamera = validateViewCamera(options.viewCamera);
+    state.viewCamera = ProjectionCamera.validate(options.viewCamera);
     state.flipY = boolean(options.flipY ?? false, "flipY");
     // Create the media owner after the native constructor accepts its options.
     super({
@@ -168,7 +124,7 @@ class SceneGISVideoProjection extends PostProcessStage {
         u_gaussianOnly: () => state.gaussianTargets.length > 0,
       },
     });
-    state.media = new ProjectionTexture(state.scene, options, state.errorEvent);
+    state.media = new ProjectionMedia(state.scene, options, state.errorEvent);
     state.savedCameraState = undefined;
     this._observer = state;
     this.enabled = options.enabled ?? true;
@@ -304,7 +260,7 @@ class SceneGISVideoProjection extends PostProcessStage {
     };
   }
   set viewCamera(value) {
-    this._observer.viewCamera = validateViewCamera(value);
+    this._observer.viewCamera = ProjectionCamera.validate(value);
   }
 
   /**
@@ -331,7 +287,7 @@ class SceneGISVideoProjection extends PostProcessStage {
     };
   }
   set distortion(value) {
-    Observer.setDistortion(this._observer, value);
+    ObserverCamera.setDistortion(this._observer, value);
   }
 
   /**
@@ -422,7 +378,7 @@ class SceneGISVideoProjection extends PostProcessStage {
   }
 
   /**
-   *  捕获绘制次数与 CPU 时间，以及分视频和图片统计的累计上传次数、RGBA 字节数和最近上传 CPU 时间。时间不测量 GPU 完成耗时。
+   *  捕获绘制次数与 CPU 时间，以及分视频和图片统计的累计上传次数、RGBA 字节数和最近上传 CPU 时间。共享时仅实际提交的实例计入开销。复用者本帧的绘制次数与捕获时间为零。时间不测量 GPU 完成耗时。
    * @type {object}
    * @readonly
    */
@@ -452,7 +408,7 @@ class SceneGISVideoProjection extends PostProcessStage {
    * @param {object} [options.distortion] 可选 Brown-Conrady 径向畸变系数 `{ k1, k2 }`。
    */
   setView(options) {
-    Observer.setView(this._observer, options);
+    ObserverCamera.setView(this._observer, options);
   }
 
   /**
@@ -475,68 +431,7 @@ class SceneGISVideoProjection extends PostProcessStage {
    * @exception {DeveloperError} duration 无效。
    */
   flyTo(options = {}) {
-    const state = this._observer;
-    const duration = options.duration ?? 1.2;
-    if (!Number.isFinite(duration) || duration < 0) {
-      throw new DeveloperError(
-        "duration must be a finite non-negative number.",
-      );
-    }
-    const scene = state.scene;
-    const camera = scene.camera;
-    const vc = state.viewCamera;
-
-    if (state.savedCameraState === undefined) {
-      state.savedCameraState = {
-        position: Cartesian3.clone(camera.positionWC),
-        direction: Cartesian3.clone(camera.directionWC),
-        up: Cartesian3.clone(camera.upWC),
-        fov:
-          camera.frustum instanceof PerspectiveFrustum
-            ? camera.frustum.fov
-            : undefined,
-      };
-    }
-
-    const destination = vc
-      ? Cartesian3.clone(vc.position)
-      : Cartesian3.clone(state.camera.positionWC);
-    const direction = vc
-      ? Cartesian3.clone(vc.direction)
-      : Cartesian3.clone(state.camera.directionWC);
-    const up = vc
-      ? Cartesian3.clone(vc.up)
-      : Cartesian3.clone(state.camera.upWC);
-
-    if (camera.frustum instanceof PerspectiveFrustum) {
-      if (vc) {
-        if (vc.fov !== undefined) {
-          camera.frustum.fov = vc.fov;
-        }
-      } else {
-        const aspect = camera.frustum.aspectRatio ?? 1;
-        camera.frustum.fov = aspect >= 1 ? state.horizontal : state.vertical;
-      }
-    }
-
-    if (duration === 0) {
-      camera.setView({
-        destination,
-        orientation: { direction, up },
-      });
-      scene.requestRender();
-      options.complete?.();
-      return;
-    }
-
-    camera.flyTo({
-      destination,
-      orientation: { direction, up },
-      duration,
-      complete: options.complete,
-      cancel: options.cancel,
-      easingFunction: options.easingFunction,
-    });
+    ProjectionCamera.flyTo(this._observer, options);
   }
 
   /**
@@ -553,62 +448,7 @@ class SceneGISVideoProjection extends PostProcessStage {
    * @exception {DeveloperError} duration 无效。
    */
   restoreView(options = {}) {
-    const state = this._observer;
-    const duration = options.duration ?? 1.2;
-    if (!Number.isFinite(duration) || duration < 0) {
-      throw new DeveloperError(
-        "duration must be a finite non-negative number.",
-      );
-    }
-    const restorePose = options.restorePose ?? true;
-    const restoreFov = options.restoreFov ?? true;
-    const saved = state.savedCameraState;
-    if (!saved) {
-      return false;
-    }
-    state.savedCameraState = undefined;
-
-    const scene = state.scene;
-    const camera = scene.camera;
-    if (
-      restoreFov &&
-      saved.fov !== undefined &&
-      camera.frustum instanceof PerspectiveFrustum
-    ) {
-      camera.frustum.fov = saved.fov;
-    }
-
-    if (!restorePose) {
-      scene.requestRender();
-      options.complete?.();
-      return true;
-    }
-
-    if (duration === 0) {
-      camera.setView({
-        destination: Cartesian3.clone(saved.position),
-        orientation: {
-          direction: Cartesian3.clone(saved.direction),
-          up: Cartesian3.clone(saved.up),
-        },
-      });
-      scene.requestRender();
-      options.complete?.();
-      return true;
-    }
-
-    camera.flyTo({
-      destination: Cartesian3.clone(saved.position),
-      orientation: {
-        direction: Cartesian3.clone(saved.direction),
-        up: Cartesian3.clone(saved.up),
-      },
-      duration,
-      complete: options.complete,
-      cancel: options.cancel,
-      easingFunction: options.easingFunction,
-    });
-    return true;
+    return ProjectionCamera.restoreView(this._observer, options);
   }
 
   /** @private

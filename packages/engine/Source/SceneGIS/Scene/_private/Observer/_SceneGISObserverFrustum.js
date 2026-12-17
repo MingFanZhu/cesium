@@ -1,16 +1,16 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import GeometryInstance from "../../../Core/GeometryInstance.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
-import PerInstanceColorAppearance from "../../../Scene/PerInstanceColorAppearance.js";
-import Primitive from "../../../Scene/Primitive.js";
-import ShadowMode from "../../../Scene/ShadowMode.js";
+import BoundingSphere from "../../../../Core/BoundingSphere.js";
+import Color from "../../../../Core/Color.js";
+import ColorGeometryInstanceAttribute from "../../../../Core/ColorGeometryInstanceAttribute.js";
+import ComponentDatatype from "../../../../Core/ComponentDatatype.js";
+import destroyObject from "../../../../Core/destroyObject.js";
+import Geometry from "../../../../Core/Geometry.js";
+import GeometryAttribute from "../../../../Core/GeometryAttribute.js";
+import GeometryInstance from "../../../../Core/GeometryInstance.js";
+import Matrix4 from "../../../../Core/Matrix4.js";
+import PrimitiveType from "../../../../Core/PrimitiveType.js";
+import PerInstanceColorAppearance from "../../../../Scene/PerInstanceColorAppearance.js";
+import Primitive from "../../../../Scene/Primitive.js";
+import ShadowMode from "../../../../Scene/ShadowMode.js";
 
 function createGeometry(state) {
   // Work in observer eye coordinates, normalized by the radial range.
@@ -95,7 +95,7 @@ function createGeometry(state) {
 }
 
 /** Owns a display-only observer range outline. @private */
-class SceneGISViewshedFrustum {
+class SceneGISObserverFrustum {
   constructor(state) {
     this._near = state.near;
     this._distance = state.distance;
@@ -156,4 +156,4 @@ class SceneGISViewshedFrustum {
   }
 }
 
-export default SceneGISViewshedFrustum;
+export default SceneGISObserverFrustum;

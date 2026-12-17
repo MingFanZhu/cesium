@@ -1,49 +1,35 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import Sampler from "../../../Renderer/Sampler.js";
-import Texture from "../../../Renderer/Texture.js";
-import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";
-import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFilter.js";
+import RuntimeError from "../../../../Core/RuntimeError.js";
+import destroyObject from "../../../../Core/destroyObject.js";
+import Sampler from "../../../../Renderer/Sampler.js";
+import Texture from "../../../../Renderer/Texture.js";
+import TextureMinificationFilter from "../../../../Renderer/TextureMinificationFilter.js";
+import TextureMagnificationFilter from "../../../../Renderer/TextureMagnificationFilter.js";
 
-function validateVideo(video) {
-  if (
-    !(video instanceof HTMLVideoElement) ||
-    typeof video.requestVideoFrameCallback !== "function" ||
-    typeof video.cancelVideoFrameCallback !== "function"
-  ) {
-    throw new DeveloperError(
-      "video must be an HTMLVideoElement with video frame callback support.",
-    );
-  }
-}
-
-/** Owns the texture for one borrowed video or still image. @private */
+/** One borrowed element's upload and notification lifecycle. @private */
 class ProjectionTexture {
-  constructor(scene, options, errorEvent) {
+  constructor(scene, video, image) {
     this._scene = scene;
-    this._errorEvent = errorEvent;
-    this._active = false;
+    this.video = video;
+    this.image = image;
+    this.subscribers = new Set();
+    this._activeCount = 0;
     this._generation = 0;
     this._callback = undefined;
     this._listeners = [];
     this.texture = undefined;
-    this.videoStatistics = { uploads: 0, bytes: 0, milliseconds: 0 };
-    this.imageStatistics = { uploads: 0, bytes: 0, milliseconds: 0 };
-    if (options.image !== undefined) {
-      this.setImage(options.image);
-    } else {
-      this.setVideo(options.video);
-    }
-  }
-
-  _setSource(video, image) {
-    this._detach();
-    this.video = video;
-    this.image = image;
     this.ready = false;
     this.error = undefined;
     this._dirty = true;
+
+    if (video) {
+      this._watchVideo(video);
+    } else {
+      this._watchImage(image);
+    }
+  }
+
+  get _active() {
+    return this._activeCount > 0;
   }
 
   _listen(source, name, callback) {
@@ -58,9 +44,7 @@ class ProjectionTexture {
     }
   }
 
-  setVideo(video) {
-    validateVideo(video);
-    this._setSource(video, undefined);
+  _watchVideo(video) {
     const listen = (name, callback) => {
       this._listen(video, name, callback);
     };
@@ -102,11 +86,7 @@ class ProjectionTexture {
     dirty();
   }
 
-  setImage(image) {
-    if (!(image instanceof HTMLImageElement)) {
-      throw new DeveloperError("image must be an HTMLImageElement.");
-    }
-    this._setSource(undefined, image);
+  _watchImage(image) {
     this._listen(image, "load", () => {
       this.error = undefined;
       this.ready = false;
@@ -122,10 +102,11 @@ class ProjectionTexture {
   }
 
   setActive(active) {
-    if (active === this._active) {
+    const wasActive = this._active;
+    this._activeCount += active ? 1 : -1;
+    if (wasActive === this._active) {
       return;
     }
-    this._active = active;
     if (active && this.video) {
       // A disabled stage may have missed media frames while retaining its texture.
       this._dirty = true;
@@ -159,26 +140,21 @@ class ProjectionTexture {
     }
   }
 
-  _detach() {
-    this._cancel();
-    for (const remove of this._listeners) {
-      remove();
-    }
-    this._listeners.length = 0;
-  }
-
   _fail(error) {
     this._cancel();
     this.ready = false;
     this.error = error;
     this._dirty = false;
-    this._errorEvent.raiseEvent(error);
+
     if (this._active) {
       this._scene.requestRender();
     }
+    for (const media of this.subscribers) {
+      media.errorEvent.raiseEvent(error);
+    }
   }
 
-  update(context) {
+  update(context, statistics) {
     const video = this.video;
     const image = this.image;
     if (image) {
@@ -207,7 +183,6 @@ class ProjectionTexture {
       const width = image ? image.naturalWidth : video.videoWidth;
       const height = image ? image.naturalHeight : video.videoHeight;
       const source = image ?? video;
-      const statistics = image ? this.imageStatistics : this.videoStatistics;
       if (
         !this.texture ||
         this.texture.width !== width ||
@@ -241,7 +216,10 @@ class ProjectionTexture {
   }
 
   destroy() {
-    this._detach();
+    this._cancel();
+    for (const remove of this._listeners) {
+      remove();
+    }
     this.texture?.destroy();
     return destroyObject(this);
   }

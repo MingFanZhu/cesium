@@ -1,5 +1,6 @@
 import {
-  _SceneGISViewshedDepth as SceneGISViewshedDepth,
+  _SceneGISObserverView as ObserverView,
+  _SceneGISObserverDepth as SceneGISObserverDepth,
   BoundingRectangle,
   BoundingSphere,
   Camera,
@@ -19,13 +20,13 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 
-describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
+describe("SceneGIS/Scene/SceneGISObserverDepth", function () {
   let scene, capture, resources;
   beforeEach(function () {
     scene = createScene();
     scene.renderForSpecs();
     resources = [];
-    capture = new SceneGISViewshedDepth(scene);
+    capture = new SceneGISObserverDepth(scene);
   });
   afterEach(function () {
     if (!capture.isDestroyed()) {
@@ -37,6 +38,13 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
     scene.destroyForSpecs();
   });
 
+  function draw(depth, camera, commands, resolution) {
+    const state = { scene, world: scene.world, camera, commands, resolution };
+    ObserverView.prepare(state);
+    ObserverView.run(state, (observer, frame) =>
+      depth.capture(frame, observer.resolution),
+    );
+  }
   function camera(frame, y = -10) {
     const result = new Camera(scene);
     result.frustum = new PerspectiveFrustum({
@@ -156,7 +164,7 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
         : Matrix4.fromTranslation(new Cartesian3(20000000, -30000000, 100));
       const observer = camera(frame);
       const command = wall(frame, true);
-      capture.capture(observer, [command], 32);
+      draw(capture, observer, [command], 32);
       expect(capture.ready).toBe(true);
       expect(capture.drawCount).toBe(1);
       expect(distance(sample(capture.texture), observer)).toEqualEpsilon(
@@ -166,7 +174,7 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
       expect(sample(capture.texture, new Cartesian2(0.25, 0.5))).toBe(1);
       // A changed original vertex uniform must affect the depth result.
       command.uniformMap.u_height = () => 100;
-      capture.capture(observer, [command], 32);
+      draw(capture, observer, [command], 32);
       expect(sample(capture.texture)).toBe(1);
       expect(command.framebuffer).toBeUndefined();
       expect(command.renderState.viewport.width).toBe(1);
@@ -177,21 +185,21 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
     const frame = Matrix4.IDENTITY;
     const observer = camera(frame);
     const command = wall(frame);
-    const other = new SceneGISViewshedDepth(scene);
+    const other = new SceneGISObserverDepth(scene);
     try {
-      capture.capture(observer, [command], 32);
+      draw(capture, observer, [command], 32);
       const texture = capture.texture;
       scene.camera.setView({ destination: new Cartesian3(0, -1000, 1000) });
-      capture.capture(observer, [command], 32);
+      draw(capture, observer, [command], 32);
       expect(capture.texture).toBe(texture);
       expect(distance(sample(texture), observer)).toEqualEpsilon(10, 0.001);
-      other.capture(camera(frame, -20), [command], 32);
+      draw(other, camera(frame, -20), [command], 32);
       expect(
         distance(sample(other.texture), camera(frame, -20)),
       ).toEqualEpsilon(20, 0.001);
       expect(other.texture).not.toBe(texture);
       expect(distance(sample(texture), observer)).toEqualEpsilon(10, 0.001);
-      capture.capture(observer, [command], 64);
+      draw(capture, observer, [command], 64);
       expect(texture.isDestroyed()).toBe(true);
       const resized = capture.texture;
       capture.destroy();
@@ -214,12 +222,19 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
     uniforms.updateFrustum(frustum);
     uniforms.updatePass(Pass.TRANSLUCENT);
     uniforms.viewport = new BoundingRectangle(2, 3, 4, 5);
+    const {
+      commandList,
+      cullingVolume,
+      pixelRatio,
+      occluder,
+      cameraUnderground,
+    } = scene.frameState;
     const projection = Matrix4.clone(uniforms.projection);
     const view = Matrix4.clone(uniforms.view);
     command.uniformMap.u_height = () => {
       throw new Error("intentional draw failure");
     };
-    expect(() => capture.capture(observer, [command], 32)).toThrowError(
+    expect(() => draw(capture, observer, [command], 32)).toThrowError(
       "intentional draw failure",
     );
     expect(capture.ready).toBe(false);
@@ -230,6 +245,11 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
     expect(uniforms.pass).toBe(Pass.TRANSLUCENT);
     expect(uniforms.viewport).toEqual(new BoundingRectangle(2, 3, 4, 5));
     expect(scene.frameState.camera).toBe(scene.camera);
+    expect(scene.frameState.commandList).toBe(commandList);
+    expect(scene.frameState.cullingVolume).toBe(cullingVolume);
+    expect(scene.frameState.pixelRatio).toBe(pixelRatio);
+    expect(scene.frameState.occluder).toBe(occluder);
+    expect(scene.frameState.cameraUnderground).toBe(cameraUnderground);
   });
 
   it("culls by observer bounds even when main commands disable culling, and excludes transparent draws", function () {
@@ -237,12 +257,12 @@ describe("SceneGIS/Scene/SceneGISViewshedDepth", function () {
     const command = wall(Matrix4.IDENTITY);
     command.cull = false;
     command.boundingVolume = new BoundingSphere(new Cartesian3(0, -100, 0), 1);
-    capture.capture(observer, [command], 32);
+    draw(capture, observer, [command], 32);
     expect(capture.drawCount).toBe(0);
     expect(sample(capture.texture)).toBe(1);
     command.boundingVolume = undefined;
     command.pass = Pass.TRANSLUCENT;
-    capture.capture(observer, [command], 32);
+    draw(capture, observer, [command], 32);
     expect(capture.drawCount).toBe(0);
   });
 });

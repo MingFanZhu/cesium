@@ -132,6 +132,73 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
     analysis = undefined;
   });
 
+  it("installs the observer camera and computes its culling volume once per render", function () {
+    setup();
+    const { camera } = add([])._observer;
+    const update = spyOn(
+      scene.context.uniformState,
+      "updateCamera",
+    ).and.callThrough();
+    const cull = spyOn(
+      camera.frustum,
+      "computeCullingVolume",
+    ).and.callThrough();
+    render();
+    expect(analysis.analysisReady).toBe(true);
+    expect(
+      update.calls.allArgs().filter((args) => args[0] === camera).length,
+    ).toBe(1);
+    expect(cull).toHaveBeenCalledTimes(1);
+  });
+
+  it("recaptures shared depth every frame and separates changes without stale coverage", async function () {
+    setup();
+    const wall = await box(0, -5, 3, new Cartesian3(4, 1, 6));
+    const first = add([wall]);
+    const second = add([wall]);
+    const other = add([]);
+    const terrain = add([wall], { terrain: true });
+    render();
+    const depth = first._observer.depth;
+    expect(second._observer.depth).toBe(depth);
+    expect(other._observer.depth).not.toBe(depth);
+    expect(terrain._observer.depth).not.toBe(depth);
+    expect(first.statistics.drawCalls).toBeGreaterThan(0);
+    expect(second.statistics.drawCalls).toBe(0);
+    expect(second.statistics.captureMilliseconds).toBe(0);
+    const capture = spyOn(depth, "capture").and.callThrough();
+    wall.show = false;
+    render();
+    expect(first.statistics.drawCalls).toBe(0);
+    wall.show = true;
+    render();
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect(first.statistics.drawCalls).toBeGreaterThan(0);
+    second.setView({
+      position: point(0.001, -10, 2),
+      direction: vector(0, 1, 0),
+      up: vector(0, 0, 1),
+    });
+    render();
+    const split = second._observer.depth;
+    expect(split).not.toBe(depth);
+    expect(second.statistics.drawCalls).toBeGreaterThan(0);
+    second.setView({
+      position: point(0, -10, 2),
+      direction: vector(0, 1, 0),
+      up: vector(0, 0, 1),
+    });
+    render();
+    expect(split.isDestroyed()).toBe(true);
+    expect(second._observer.depth).toBe(depth);
+    first.enabled = false;
+    render();
+    expect(second.statistics.drawCalls).toBeGreaterThan(0);
+    scene.postProcessStages.remove(first);
+    expect(depth.isDestroyed()).toBe(false);
+    scene.postProcessStages.remove(second);
+    expect(depth.isDestroyed()).toBe(true);
+  });
   [false, true].forEach((globe) => {
     it(`isolates display guides from analysis and reuses geometry in ${globe ? "Globe" : "Planar"}`, async function () {
       setup(globe);
@@ -263,8 +330,13 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
       getTileDataAvailable: () => true,
       loadTileDataAvailability: () => undefined,
     };
-    add([], { terrain: true });
+    const primary = add([], { terrain: true });
+    const follower = add([], { terrain: true });
+    analysis = primary;
     render();
+    expect(scene.frameState._sceneGISObservers.length).toBe(1);
+    expect(follower.analysisReady).toBe(false);
+    expect(follower._observer.depth).toBe(primary._observer.depth);
     expect(analysis.analysisReady).toBe(false);
     expect(analysis.status).toBe("loading");
     expect(center()).not.toEqual([0, 255, 0, 255]);
@@ -292,6 +364,7 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
       return analysis.analysisReady;
     });
     expect(center()).toEqual([0, 255, 0, 255]);
+    expect(follower.analysisReady).toBe(true);
     const view = analysis._observer.terrainView;
     const tile = view.tiles[0];
     expect(view.commandStates.get(tile).command).not.toBe(tile.command);
@@ -303,6 +376,8 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
     );
     const errors = jasmine.createSpy("coverageError");
     analysis.errorEvent.addEventListener(errors);
+    const followerErrors = jasmine.createSpy("shared coverage error");
+    follower.errorEvent.addEventListener(followerErrors);
     const failedProvider = {
       ...world.terrainProvider,
       errorEvent: new Event(),
@@ -320,6 +395,8 @@ describe("SceneGIS/Scene/SceneGISViewshed", function () {
     expect(analysis.analysisReady).toBe(false);
     expect(center()).not.toEqual([0, 255, 0, 255]);
     expect(errors).toHaveBeenCalledTimes(1);
+    expect(follower.status).toBe("error");
+    expect(followerErrors).toHaveBeenCalledTimes(1);
   });
 
   it("validates World identity and rejects camera-sized occluders", async function () {

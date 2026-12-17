@@ -73,9 +73,44 @@ for (const world of ["planar", "globe"]) {
     page,
   }) => {
     await open(page, world);
-    expect((await changedPixels(page)).changed).toBeGreaterThan(5000);
-    await page.locator("#second").check();
+    const single = await changedPixels(page);
+    expect(single.changed).toBeGreaterThan(5000);
     await page.locator("#viewshed").check();
+    await page.waitForFunction(() => {
+      const { viewshed } = window.videoProjectionExample;
+      return viewshed?.analysisReady && viewshed.ready;
+    });
+    const pair = await page.evaluate(() => {
+      const { viewer, projection, viewshed } = window.videoProjectionExample;
+      const scene = viewer.scene;
+      document.getElementById("video").pause();
+      viewshed.enabled = false;
+      viewer.render();
+      const original = scene.context.readPixels();
+      viewshed.enabled = true;
+      viewer.render();
+      const composite = scene.context.readPixels();
+      let changed = 0;
+      for (let i = 0; i < original.length; i += 4) {
+        if (
+          Math.abs(original[i] - composite[i]) +
+            Math.abs(original[i + 1] - composite[i + 1]) >
+          15
+        ) {
+          changed++;
+        }
+      }
+      return {
+        changed,
+        captures: scene.frameState._sceneGISObservers.length,
+        draws: projection.statistics.drawCalls + viewshed.statistics.drawCalls,
+        depthBytes: projection._observer.depth.texture.sizeInBytes,
+      };
+    });
+    expect(pair.changed).toBeGreaterThan(100);
+    expect(pair.captures).toBe(1);
+    expect(pair.draws).toBe(single.drawCalls);
+    await page.locator("#second").check();
     await page.locator("#shadows").check();
     await page.waitForFunction(() => {
       const e = window.videoProjectionExample;
@@ -100,11 +135,19 @@ for (const world of ["planar", "globe"]) {
         e.viewer.render();
       }
       return {
-        separate: new Set(depths).size === 3 && depths.every((d) => d !== sun),
+        draws: observers.map((stage) => stage.statistics.drawCalls),
+        depthBytes: Array.from(new Set(depths)).reduce(
+          (sum, t) => sum + t.sizeInBytes,
+          0,
+        ),
+        captures: scene.frameState._sceneGISObservers.length,
+        sameCapture:
+          depths[0] === depths[2] && e.viewshed.statistics.drawCalls === 0,
+        separate: depths[0] !== depths[1] && depths.every((d) => d !== sun),
         sun: !!sun && scene.shadowMap.enabled,
         sharedVideo: e.projection.video === e.second.video,
-        separateMedia:
-          e.projection._observer.media.texture !==
+        sharedMedia:
+          e.projection._observer.media.texture ===
           e.second._observer.media.texture,
         uploads: e.projection.statistics.videoUploads - upload,
         unmoved: e.C.Cartesian3.equals(
@@ -114,15 +157,31 @@ for (const world of ["planar", "globe"]) {
         errors: e.errors,
       };
     });
+    console.log(
+      "OBSERVER_COST",
+      JSON.stringify({
+        world,
+        single: single.drawCalls,
+        pair: pair.draws,
+        three: isolation.draws,
+        depthBytes: isolation.depthBytes,
+        overlayPixels: pair.changed,
+      }),
+    );
     expect(isolation).toEqual({
+      draws: [single.drawCalls, expect.any(Number), 0],
+      depthBytes: pair.depthBytes * 2,
+      captures: 2,
+      sameCapture: true,
       separate: true,
       sun: true,
       sharedVideo: true,
-      separateMedia: true,
+      sharedMedia: true,
       uploads: 0,
       unmoved: true,
       errors: [],
     });
+    expect(isolation.draws[1]).toBeGreaterThan(0);
     await page.screenshot({
       path: `Build/Specs/e2e/video-projection/${world}-coexist.png`,
     });
@@ -133,10 +192,18 @@ for (const world of ["planar", "globe"]) {
       const track = e.projection.video.srcObject.getVideoTracks()[0];
       e.viewer.scene.postProcessStages.remove(e.projection);
       const borrowedAlive = track.readyState === "live";
+      e.viewer.render();
+      const retained =
+        !depth.isDestroyed() &&
+        !texture.isDestroyed() &&
+        e.second.projectionReady &&
+        e.viewshed.analysisReady &&
+        e.viewshed.statistics.drawCalls > 0;
       e.dispose();
       return {
         depth: depth.isDestroyed(),
         texture: texture.isDestroyed(),
+        retained,
         borrowedAlive,
         stopped: track.readyState === "ended",
         viewer: e.viewer.isDestroyed(),
@@ -145,6 +212,7 @@ for (const world of ["planar", "globe"]) {
     expect(lifecycle).toEqual({
       depth: true,
       texture: true,
+      retained: true,
       borrowedAlive: true,
       stopped: true,
       viewer: true,
@@ -269,14 +337,9 @@ test("bounded 720p / 1080p single and dual projection submission costs", async (
               lastUploadMedian: upload[15],
               wholeFrameGpuMedian: !disjoint ? gpu[15] : undefined,
               wholeFrameGpuP95: !disjoint ? gpu[28] : undefined,
-              textureBytes: active.reduce(
-                (sum, p) =>
-                  sum +
-                  p._observer.media.texture.width *
-                    p._observer.media.texture.height *
-                    4,
-                0,
-              ),
+              textureBytes: Array.from(
+                new Set(active.map((p) => p._observer.media.texture)),
+              ).reduce((sum, t) => sum + t.width * t.height * 4, 0),
             };
           },
           { size, dual },
@@ -285,7 +348,18 @@ test("bounded 720p / 1080p single and dual projection submission costs", async (
     }
   }
   for (const result of results) {
-    expect(result.uploads.every((n) => n > 0 && n <= 30)).toBe(true);
+    if (result.dual !== null) {
+      const total = result.uploads.reduce((sum, value) => sum + value, 0);
+      expect(total).toBeGreaterThan(0);
+      expect(total).toBeLessThanOrEqual(result.renders);
+      if (result.dual) {
+        expect(result.uploads.filter((n) => n > 0)).toHaveLength(1);
+        const single = results.find(
+          (row) => row.size === result.size && row.dual === false,
+        );
+        expect(result.textureBytes).toBe(single.textureBytes);
+      }
+    }
     expect(result.depthDraws.every((n) => n > 0)).toBe(true);
   }
   console.log("VIDEO_PROJECTION_COST", JSON.stringify(results));

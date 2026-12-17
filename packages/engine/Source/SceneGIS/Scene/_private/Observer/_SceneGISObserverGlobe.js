@@ -1,6 +1,6 @@
-import Visibility from "../../../Core/Visibility.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
-import QuadtreeOccluders from "../../../Scene/QuadtreeOccluders.js";
+import Visibility from "../../../../Core/Visibility.js";
+import RuntimeError from "../../../../Core/RuntimeError.js";
+import QuadtreeOccluders from "../../../../Scene/QuadtreeOccluders.js";
 
 function available(provider, tile) {
   const known = provider.getTileDataAvailable(tile.x, tile.y, tile.level);
@@ -16,13 +16,22 @@ function available(provider, tile) {
   );
 }
 
+function canRefine(terrain, children) {
+  for (const child of children) {
+    if (available(terrain, child) !== false) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Stateless observer selection over the Globe's shared tile hierarchy.
  * Native selection history, render set and height-query state remain untouched.
  * @private
  */
-const GlobeSelection = {
-  collect(state, frame) {
+const ObserverGlobe = {
+  collect(state, frame, batch) {
     const globe = state.world;
     const tree = globe._surface;
     const provider = tree.tileProvider;
@@ -37,11 +46,16 @@ const GlobeSelection = {
     selection.tiles.length = 0;
     selection.occluders.ellipsoid.cameraPosition = state.camera.positionWC;
     const terrainOnly = (frame._sceneGISObserverTerrainTiles ??= new Set());
-    const mainQueued = new Set([
-      ...tree._tileLoadQueueHigh,
-      ...tree._tileLoadQueueMedium,
-      ...tree._tileLoadQueueLow,
-    ]);
+    if (!batch.queued) {
+      const queued = (batch.queued = new Set(tree._tileLoadQueueHigh));
+      for (const tile of tree._tileLoadQueueMedium) {
+        queued.add(tile);
+      }
+      for (const tile of tree._tileLoadQueueLow) {
+        queued.add(tile);
+      }
+    }
+    const mainQueued = batch.queued;
     let ready = true;
     const visit = (tile) => {
       const fog = frame.fog.enabled;
@@ -86,15 +100,13 @@ const GlobeSelection = {
         (distance * state.camera.frustum.sseDenominator);
       // Known absent children cannot add source detail. Keep the real parent
       // mesh, rather than manufacturing progressively finer flat fill tiles.
-      const children =
-        error > globe.maximumScreenSpaceError ? tile.children : [];
-      const refinable = children.filter(
-        (child) => available(provider.terrainProvider, child) !== false,
-      );
-      if (refinable.length > 0) {
+      if (
+        error > globe.maximumScreenSpaceError &&
+        canRefine(provider.terrainProvider, tile.children)
+      ) {
         // All quadrants participate in coverage; incomplete refinement is
         // loading, never a definitive green result.
-        for (const child of children) {
+        for (const child of tile.children) {
           visit(child);
         }
       } else {
@@ -111,4 +123,4 @@ const GlobeSelection = {
   },
 };
 
-export default GlobeSelection;
+export default ObserverGlobe;

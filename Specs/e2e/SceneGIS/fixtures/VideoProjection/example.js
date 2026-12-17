@@ -167,7 +167,7 @@ function dispose() {
   if (viewshed) {
     scene.postProcessStages.remove(viewshed);
   }
-  if (projection) {
+  if (projection && !projection.isDestroyed()) {
     scene.postProcessStages.remove(projection);
   }
   for (const source of sources) {
@@ -417,7 +417,8 @@ try {
     } else {
       const urls = {
         mesh: "/Specs/e2e/SceneGIS/fixtures/S3M/data/CBD/cbd.scp",
-        instances: "/Specs/e2e/SceneGIS/fixtures/S3M/data/comModel/comModel.scp",
+        instances:
+          "/Specs/e2e/SceneGIS/fixtures/S3M/data/comModel/comModel.scp",
         oblique: "/Build/s3m-samples/oblique/sample.scp",
       };
       source = await C.SceneGISS3MLayer.fromUrl(urls[sample], {
@@ -453,6 +454,10 @@ try {
     let last = 0,
       lastStatus;
     removeStatus = scene.postRender.addEventListener(() => {
+      if (projection.isDestroyed()) {
+        removeStatus();
+        return;
+      }
       const now = window.performance.now();
       if (now - last < 200 && projection.status === lastStatus) {
         return;

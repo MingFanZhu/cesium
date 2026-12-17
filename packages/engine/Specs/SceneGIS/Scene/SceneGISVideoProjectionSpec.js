@@ -254,6 +254,13 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
       expect(pixel(16, 40)).toEqualEpsilon([0, 0, 255, 255], 3);
       expect(stage.statistics.imageUploads).toBe(1);
       expect(stage.statistics.videoUploads).toBe(0);
+      const duplicate = add(undefined, [floor], { image });
+      render();
+      expect(duplicate.imageReady).toBe(true);
+      expect(duplicate._observer.media.texture).toBe(
+        stage._observer.media.texture,
+      );
+      expect(duplicate.statistics.imageUploads).toBe(0);
     });
 
     it(`contains oriented SDR frames and preserves color in HDR/LDR in ${globe ? "Globe" : "Planar"}`, async function () {
@@ -362,8 +369,94 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
       p.enabled = false;
       render();
       expect(p.status).toBe("disabled");
-      expect(p._observer.media._callback).toBeUndefined();
+      expect(p._observer.media._resource._callback).toBeUndefined();
     });
+  });
+
+  it("shares a notification and texture per element and releases only the last binding", async function () {
+    setup();
+    const fixture = await video(32, 32, "red");
+    const request = spyOn(
+      fixture.element,
+      "requestVideoFrameCallback",
+    ).and.callThrough();
+    const first = add(fixture.element, []);
+    const second = add(fixture.element, [], {
+      flipY: true,
+      opacity: 0.5,
+      position: point(1, 0, 10),
+    });
+    await until(() => first.projectionReady && second.projectionReady);
+    const texture = first._observer.media.texture;
+    expect(second._observer.media.texture).toBe(texture);
+    expect(second._observer.depth).not.toBe(first._observer.depth);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(first.statistics.videoUploads + second.statistics.videoUploads).toBe(
+      1,
+    );
+    const cancel = spyOn(
+      fixture.element,
+      "cancelVideoFrameCallback",
+    ).and.callThrough();
+    first.enabled = false;
+    render();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(second.projectionReady).toBe(true);
+    second.enabled = false;
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(texture.isDestroyed()).toBe(false);
+    first.enabled = true;
+    second.enabled = true;
+    render();
+    expect(request).toHaveBeenCalledTimes(2);
+    const firstError = jasmine.createSpy("first"),
+      secondError = jasmine.createSpy("second");
+    first.errorEvent.addEventListener(firstError);
+    second.errorEvent.addEventListener(secondError);
+    fixture.element.dispatchEvent(new Event("error"));
+    expect(firstError).toHaveBeenCalledTimes(1);
+    expect(secondError).toHaveBeenCalledTimes(1);
+    fixture.element.dispatchEvent(new Event("loadeddata"));
+    expect(first.videoReady).toBe(false);
+    fixture.element.dispatchEvent(new Event("loadstart"));
+    render();
+    expect(second.videoReady).toBe(true);
+    first.image = new Image();
+    render();
+    expect(texture.isDestroyed()).toBe(false);
+    expect(second.projectionReady).toBe(true);
+    scene.postProcessStages.remove(first);
+    expect(texture.isDestroyed()).toBe(false);
+    scene.postProcessStages.remove(second);
+    expect(texture.isDestroyed()).toBe(true);
+    expect(fixture.track.readyState).toBe("live");
+  });
+
+  it("keeps an equivalent analysis paired until the capture frustum changes", async function () {
+    setup();
+    const fixture = await video(32, 32, "red");
+    const first = add(fixture.element, []);
+    const second = add(fixture.element, [], { depthBias: 0.5 });
+    await until(() => first.projectionReady && second.projectionReady);
+    const depth = first._observer.depth;
+    expect(second._observer.depth).toBe(depth);
+    second.distortion = { k1: -0.05 };
+    render();
+    const expanded = second._observer.depth;
+    expect(expanded).not.toBe(depth);
+    second.distortion = undefined;
+    render();
+    expect(expanded.isDestroyed()).toBe(true);
+    expect(second._observer.depth).toBe(depth);
+    const texture = second._observer.media.texture;
+    scene.postProcessStages.remove(first);
+    render();
+    expect(second.projectionReady).toBe(true);
+    expect(depth.isDestroyed()).toBe(false);
+    expect(texture.isDestroyed()).toBe(false);
+    scene.postProcessStages.remove(second);
+    expect(depth.isDestroyed()).toBe(true);
+    expect(texture.isDestroyed()).toBe(true);
   });
 
   it("switches the borrowed media and recovers from a failed image load", async function () {
@@ -498,9 +591,11 @@ describe("SceneGIS/Scene/SceneGISVideoProjection", function () {
     first.element.pause();
     expect(oldTexture.isDestroyed()).toBe(true);
     expect(projection.video).toBe(first.element);
-    const currentCallback = projection._observer.media._callback;
+    const currentCallback = projection._observer.media._resource._callback;
     obsolete();
-    expect(projection._observer.media._callback).toBe(currentCallback);
+    expect(projection._observer.media._resource._callback).toBe(
+      currentCallback,
+    );
     expect(projection.error).toBeUndefined();
   });
 

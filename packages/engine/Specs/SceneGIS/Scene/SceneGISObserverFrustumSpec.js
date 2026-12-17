@@ -1,6 +1,6 @@
-import FrustumGuide from "../../../Source/SceneGIS/Scene/_private/_SceneGISViewshedFrustum.js";
+import FrustumGuide from "../../../Source/SceneGIS/Scene/_private/Observer/_SceneGISObserverFrustum.js";
 
-describe("SceneGIS/Scene/SceneGISViewshedFrustum", function () {
+describe("SceneGIS/Scene/SceneGISObserverFrustum", function () {
   it("bounds the angular cone by radial distance and the near plane", function () {
     for (const near of [0.5, 60, 95]) {
       const state = {

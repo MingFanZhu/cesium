@@ -1,7 +1,8 @@
 import Color from "../../Core/Color.js";
 import DeveloperError from "../../Core/DeveloperError.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
-import Observer from "./_private/_SceneGISObserverState.js";
+import Observer from "./_private/Observer/_SceneGISObserverState.js";
+import ObserverCamera from "./_private/Observer/_SceneGISObserverCamera.js";
 import observerShader from "../../Shaders/SceneGIS/Viewshed/SceneGISObserverVisibility.js";
 import fragmentShader from "../../Shaders/SceneGIS/Viewshed/SceneGISViewshed.js";
 
@@ -136,7 +137,7 @@ class SceneGISViewshed extends PostProcessStage {
   }
 
   /**
-   *  最近捕获绘制调用与 CPU 提交时间的快照。
+   *  最近捕获绘制调用与 CPU 提交时间的快照。复用其他实例的同帧深度时两者为零。
    * @type {object}
    * @readonly
    */
@@ -156,7 +157,7 @@ class SceneGISViewshed extends PostProcessStage {
    * @param {number} [options.verticalAngle] 竖直角，单位为弧度。
    */
   setView(options) {
-    Observer.setView(this._observer, options);
+    ObserverCamera.setView(this._observer, options);
   }
 
   /** @private */
