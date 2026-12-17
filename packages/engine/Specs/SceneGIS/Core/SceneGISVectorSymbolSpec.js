@@ -1,4 +1,5 @@
-import { RuntimeError, SceneGISVectorTileStyle } from "../../../index.js";
+import { SceneGISVectorTileStyle } from "../../../index.js";
+import RuntimeError from "../../../Source/Core/RuntimeError.js";
 import Glyphs from "../../../Source/SceneGIS/Core/_private/_SceneGISVectorGlyphs.js";
 import Layout from "../../../Source/SceneGIS/Core/_private/_SceneGISVectorSymbolLayout.js";
 import { encodeGlyphs, glyph } from "./vectorSymbolFixture.js";

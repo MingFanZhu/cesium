@@ -1,5 +1,6 @@
 import {
   _SceneGISVectorTileRenderCover as renderCover,
+  _SceneGISVectorTileCover as cover,
   Cartesian2,
   Cartesian3,
   Color,
@@ -132,18 +133,60 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     return feature(3, [[1888, 1888, 2208, 1888, 2208, 2208, 1888, 2208]]);
   }
 
+  it("shares target selection across equal source ranges while continuing to publish each source", async function () {
+    const other = new SceneGISVectorTileSource({
+      url: "https://example.invalid/second/{z}/{x}/{y}",
+      tilingScheme: world.tilingScheme,
+      maximumLevel: 0,
+    });
+    for (const s of [source, other]) {
+      spyOn(s, "requestTile").and.resolveTo(data([polygon()]));
+    }
+    const document = style([
+      definition("fill", { "fill-color": "red" }),
+      {
+        ...definition("fill", { "fill-color": "blue" }, "top"),
+        source: "second",
+      },
+    ]);
+    document.sources.second = document.sources.test;
+    const select = spyOn(cover, "select").and.callThrough();
+    const layer = add([], {
+      style: document,
+      sources: { test: source, second: other },
+    });
+    await loaded(layer);
+    expect(layer.statistics.renderedTiles).toBe(2);
+    expect(read().pick.id.styleLayer).toBe("top");
+    expect(select).toHaveBeenCalledTimes(1);
+    scene.camera.position.x += 1;
+    scene.renderForSpecs();
+    expect(select).toHaveBeenCalledTimes(2);
+    scene.camera.frustum.fov *= 0.9;
+    scene.renderForSpecs();
+    expect(select).toHaveBeenCalledTimes(3);
+    expect(source.requestTile).toHaveBeenCalledTimes(1);
+    expect(other.requestTile).toHaveBeenCalledTimes(1);
+  });
+
   it("retains the published render cover across stable frames and restores it after hiding", async function () {
     spyOn(source, "requestTile").and.resolveTo(data([polygon()]));
     const layer = add([definition("fill", { "fill-color": "red" })]);
     await loaded(layer);
+    const entries = layer._sources.get("test").entries;
+    const scan = spyOn(entries, "values").and.callThrough();
+    const clips = spyOn(layer._drawOrder[0], "setRegions").and.callThrough();
     const select = spyOn(renderCover, "select").and.callThrough();
     expect(read().color[0]).toBeGreaterThan(200);
     expect(select).not.toHaveBeenCalled();
+    expect(scan).not.toHaveBeenCalled();
+    expect(clips).not.toHaveBeenCalled();
     layer.show = false;
     scene.renderForSpecs();
     layer.show = true;
     expect(read().color[0]).toBeGreaterThan(200);
     expect(select).toHaveBeenCalledTimes(1);
+    expect(clips).toHaveBeenCalledTimes(1);
   });
 
   it("submits and picks omitted zoom bounds across zero and twenty-four while retaining explicit ranges and cached batches", async function () {
@@ -288,6 +331,77 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     expect(() => layer.setFilter("fill", null)).toThrowDeveloperError();
   });
 
+  it("edits uniform paint without replacing resources, but rebuilds across zero alpha", async function () {
+    spyOn(source, "requestTile").and.resolveTo(data([polygon()]));
+    const layer = add([
+      definition("fill", { "fill-color": "red", "fill-antialias": false }),
+    ]);
+    await loaded(layer);
+    const batch = layer._drawOrder[0];
+    const va = batch._resources._vertexArrays[0];
+    const pickId = batch._resources._pickIds[0];
+    const initial = layer.statistics;
+    const update = spyOn(batch._resources, "updatePaint").and.callThrough();
+    layer.setPaintProperty("fill", "fill-color", "lime");
+    layer.setPaintProperty("fill", "fill-opacity", 0.5);
+    expect(update).not.toHaveBeenCalled();
+    await loaded(layer);
+    const value = read();
+    expect(value.color[1]).toEqualEpsilon(128, 1);
+    expect(value.pick.id.styleLayer).toBe("fill");
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(batch._resources._vertexArrays[0]).toBe(va);
+    expect(batch._resources._pickIds[0]).toBe(pickId);
+    expect(layer.statistics.workerTasks).toBe(initial.workerTasks);
+    expect(layer.statistics.uploads).toBe(initial.uploads);
+    layer.setPaintProperty("fill", "fill-opacity", 0);
+    await loaded(layer);
+    expect(layer._drawOrder.length).toBe(0);
+    expect(va.isDestroyed()).toBeTrue();
+    layer.setPaintProperty("fill", "fill-opacity", null);
+    await loaded(layer);
+    expect(read().color).toEqual([0, 255, 0, 255]);
+    expect(source.requestTile).toHaveBeenCalledTimes(1);
+  });
+
+  it("binds the latest compatible color when an older Worker result is published", async function () {
+    spyOn(source, "requestTile").and.resolveTo(data([polygon()]));
+    const layer = add([
+      definition("fill", { "fill-color": "red", "fill-antialias": false }),
+    ]);
+    const schedule = spyOn(layer._workers, "schedule").and.callThrough();
+    scene.renderForSpecs();
+    await Promise.resolve();
+    scene.renderForSpecs();
+    const pending = schedule.calls.mostRecent().returnValue;
+    layer.setPaintProperty("fill", "fill-color", "blue");
+    await pending;
+    await loaded(layer);
+    expect(read().color).toEqual([0, 0, 255, 255]);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(layer.statistics.uploads).toBe(1);
+  });
+
+  it("edits line dimensions in place within a join envelope", async function () {
+    spyOn(source, "requestTile").and.resolveTo(
+      data([feature(2, [[1500, 2048, 2048, 2048, 2600, 1800]], "road")]),
+    );
+    const line = definition("line", { "line-width": 5, "line-color": "red" });
+    line.layout = { "line-join": "round" };
+    const layer = add([line]);
+    await loaded(layer);
+    const resources = layer._drawOrder[0]._resources;
+    const initial = layer.statistics;
+    layer.setPaintProperty("line", "line-width", 7);
+    await loaded(layer);
+    expect(resources._paintAttributes[0].dimensions[0]).toBe(7);
+    expect(layer.statistics.workerTasks).toBe(initial.workerTasks);
+    layer.setPaintProperty("line", "line-width", 10);
+    await loaded(layer);
+    expect(resources.isDestroyed()).toBeTrue();
+    expect(layer.statistics.workerTasks).toBe(initial.workerTasks + 1);
+  });
+
   it("dynamic rules refresh only the affected batches and preserve source data and state", async function () {
     scene.environmentEffects.enabled = false;
     scene.gamma = 1;
@@ -393,11 +507,13 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
               new Promise((resolve) => completions.push(() => resolve(result))),
           );
     });
+    layer.setPaintProperty("fill", "fill-antialias", true);
     layer.setPaintProperty("fill", "fill-color", "blue");
     await pollToPromise(() => {
       scene.renderForSpecs();
       return completions.length > 0;
     });
+    layer.setPaintProperty("fill", "fill-antialias", false);
     layer.setPaintProperty("fill", "fill-color", "lime");
     completions.shift()();
     await pollToPromise(() => {
@@ -409,6 +525,7 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     await loaded(layer);
     expect(read().color).toEqual([0, 255, 0, 255]);
     expect(source.requestTile.calls.count()).toBe(1);
+    layer.setPaintProperty("fill", "fill-antialias", true);
     layer.setPaintProperty("fill", "fill-color", "blue");
     await pollToPromise(() => {
       scene.renderForSpecs();
@@ -474,16 +591,19 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     const entry = layer._sources.get("test").visible[0];
     await schedule.calls.mostRecent().returnValue;
     expect(entry.work.result).toBeDefined();
+    expect(layer._scheduler.retained).toBe(1);
     expect(entry.batches.size).toBe(0);
     expect(layer.statistics.uploads).toBe(0);
     const work = entry.work;
     scene.renderForSpecs();
     expect(work.cursor).toBe(1);
+    expect(layer._scheduler.retained).toBe(1);
     expect(entry.signature).toBeUndefined();
     expect(layer._drawOrder.length).toBe(0);
     expect(layer.tilesLoaded).toBeFalse();
     scene.renderForSpecs();
     expect(layer.tilesLoaded).toBeTrue();
+    expect(layer._scheduler.retained).toBe(0);
     expect(read().color).toEqual([0, 0, 255, 255]);
     expect(
       decoded.layers[0].features[0].geometry.parts[0].byteLength,
@@ -518,6 +638,7 @@ describe("SceneGIS/Scene/SceneGISVectorTileLayer", function () {
     layer.show = false;
     scene.renderForSpecs();
     expect(resource.isDestroyed()).toBeTrue();
+    expect(layer._scheduler.retained).toBe(0);
     expect(entry.work).toBeUndefined();
     expect(layer.statistics.preparationTasks).toBe(0);
   });

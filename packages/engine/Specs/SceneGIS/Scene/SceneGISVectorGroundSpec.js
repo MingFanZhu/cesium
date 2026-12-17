@@ -304,9 +304,10 @@ describe("SceneGIS/Scene/SceneGISVectorGround", function () {
     let count = 0;
     let maximumError = 0;
     for (let i = 0; i < pixels.length; i += 4) {
-      if (opaque[i] === 128) {
+      // Half intensity can quantize to either neighboring byte.
+      if (opaque[i] === 127 || opaque[i] === 128) {
         ++count;
-        maximumError = Math.max(maximumError, Math.abs(pixels[i] - 128));
+        maximumError = Math.max(maximumError, Math.abs(pixels[i] - opaque[i]));
       }
     }
     expect(count).toBeGreaterThan(1000);

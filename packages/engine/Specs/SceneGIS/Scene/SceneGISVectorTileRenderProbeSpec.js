@@ -1,4 +1,7 @@
 import {
+  _SceneGISPlanarGroundCommands as createGroundCommands,
+  _SceneGISPlanarGroundVolume as groundVolume,
+  _SceneGISPlanarGroundLineShader as groundShaders,
   Cartesian2,
   Cartesian3,
   Color,
@@ -25,9 +28,6 @@ import {
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
-import createGroundCommands from "../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarGroundCommands.js";
-import groundVolume from "../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarGroundVolume.js";
-import groundShaders from "../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarGroundLineShader.js";
 
 describe("SceneGIS/Scene/SceneGISVectorTileRenderProbe", function () {
   let scene;
@@ -50,6 +50,9 @@ describe("SceneGIS/Scene/SceneGISVectorTileRenderProbe", function () {
       baseColor: Color.BLACK,
     });
     scene._initializeWorld(world);
+    // Measure source-over in linear bytes, independent of scene lighting.
+    scene.environmentEffects.enabled = false;
+    scene.gamma = 1;
     scene.msaaSamples = 1;
     scene.postProcessStages.fxaa.enabled = false;
     scene.camera.position = new Cartesian3(0, 0, 80);

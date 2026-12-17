@@ -157,6 +157,7 @@ const operators = new Set([
   "number",
   "string",
   "boolean",
+  "typeof",
   "to-number",
   "to-string",
   "to-boolean",
@@ -802,6 +803,22 @@ SceneGISVectorTileStyle.prototype._getGeometryKey = function (
   return JSON.stringify(values);
 };
 
+function supportsUniformPaint(compiled) {
+  return (
+    ["line", "fill"].includes(compiled.definition.type) &&
+    compiled.paint["fill-outline-color"] === undefined &&
+    !Object.values(compiled.paint).some(
+      (expression) =>
+        expression.kind === "source" || expression.kind === "composite",
+    )
+  );
+}
+
+/** @private */
+SceneGISVectorTileStyle.prototype._supportsUniformPaint = function (layerId) {
+  return supportsUniformPaint(getLayer(this, layerId));
+};
+
 /**
  *  与要素无关的绘制可使用常量顶点属性。 @private
  */
@@ -811,14 +828,7 @@ SceneGISVectorTileStyle.prototype._getUniformPaint = function (
   context,
 ) {
   const compiled = getLayer(this, layerId);
-  if (
-    !["line", "fill"].includes(compiled.definition.type) ||
-    compiled.paint["fill-outline-color"] !== undefined ||
-    Object.values(compiled.paint).some(
-      (expression) =>
-        expression.kind === "source" || expression.kind === "composite",
-    )
-  ) {
+  if (!supportsUniformPaint(compiled)) {
     return undefined;
   }
   const paint = evaluateProperties(

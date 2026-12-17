@@ -1,5 +1,142 @@
+import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
 import Rectangle from "../../../Core/Rectangle.js";
 import Coordinates from "../../Core/_private/_SceneGISVectorGlobeCoordinates.js";
+
+// Each contiguous run shares a roof sample. Include wall feet even outside the
+// vector tile: buffered polygons can depend on a neighboring terrain mesh.
+function planarRuns(bounds, coordinates, data) {
+  const runs = [];
+  for (let first = 0; first < data.length / 4;) {
+    const cx = data[first * 4];
+    const cy = data[first * 4 + 1];
+    let minimumX = cx,
+      maximumX = cx,
+      minimumY = cy,
+      maximumY = cy;
+    let end = first;
+    do {
+      if (data[end * 4 + 2] === 0 && data[end * 4 + 3] === 0) {
+        const x = coordinates[end * 2];
+        const y = coordinates[end * 2 + 1];
+        minimumX = Math.min(minimumX, x);
+        maximumX = Math.max(maximumX, x);
+        minimumY = Math.min(minimumY, y);
+        maximumY = Math.max(maximumY, y);
+      }
+      ++end;
+    } while (
+      end < data.length / 4 &&
+      data[end * 4] === cx &&
+      data[end * 4 + 1] === cy
+    );
+    runs.push({
+      first,
+      end,
+      minimumX: bounds.minimumX + minimumX,
+      maximumX: bounds.minimumX + maximumX,
+      minimumY: bounds.maximumY + minimumY,
+      maximumY: bounds.maximumY + maximumY,
+    });
+    first = end;
+  }
+  return runs;
+}
+
+function intersectsChanges(run, changes) {
+  for (const extent of changes) {
+    if (
+      run.maximumX >= extent.minimumX &&
+      run.minimumX <= extent.maximumX &&
+      run.maximumY >= extent.minimumY &&
+      run.minimumY <= extent.maximumY
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function updatePlanar(batch) {
+  const terrain = batch._owner._terrain;
+  if (!terrain || batch._anchorRevision === terrain.revision) {
+    return;
+  }
+  // Changes describe one publication only. A returning cached batch can have
+  // missed intervening publications and must resolve against the full cover.
+  const changes =
+    batch._anchorRevision === terrain.revision - 1
+      ? terrain.changedExtents
+      : undefined;
+  const bounds = batch._tileBounds;
+  const resources = batch._resources;
+  const streams = resources._anchorBuffers;
+  const runs = (batch._planarRuns ??= []);
+  const encoded = {};
+  for (let i = 0; i < streams.length; i += 2) {
+    const high = streams[i].values;
+    const low = streams[i + 1].values;
+    const coordinates = resources._anchorCoordinates[i / 2];
+    const data = resources._extrusionData[i / 2];
+    const groups = (runs[i / 2] ??= planarRuns(bounds, coordinates, data));
+    let firstHigh = Infinity,
+      lastHigh = 0,
+      firstLow = Infinity,
+      lastLow = 0;
+    for (const run of groups) {
+      if (changes && !intersectsChanges(run, changes)) {
+        continue;
+      }
+      const anchorHeight = terrain.height(
+        bounds.minimumX + data[run.first * 4],
+        bounds.maximumY + data[run.first * 4 + 1],
+      );
+      let lastX, lastY, footHeight;
+      for (let j = run.first; j < run.end; ++j) {
+        const z = data[j * 4 + 2];
+        let height = anchorHeight + z;
+        if (z === 0 && data[j * 4 + 3] === 0) {
+          const x = coordinates[j * 2];
+          const y = coordinates[j * 2 + 1];
+          if (x !== lastX || y !== lastY) {
+            footHeight = terrain.height(
+              bounds.minimumX + x,
+              bounds.maximumY + y,
+            );
+            lastX = x;
+            lastY = y;
+          }
+          height = Math.min(height, footHeight);
+        }
+        // Planar XY is immutable and already encoded by the geometry pipeline.
+        const offset = j * 3 + 2;
+        EncodedCartesian3.encode(height, encoded);
+        if (high[offset] !== Math.fround(encoded.high)) {
+          high[offset] = encoded.high;
+          firstHigh = Math.min(firstHigh, offset);
+          lastHigh = offset + 1;
+        }
+        if (low[offset] !== Math.fround(encoded.low)) {
+          low[offset] = encoded.low;
+          firstLow = Math.min(firstLow, offset);
+          lastLow = offset + 1;
+        }
+      }
+    }
+    if (lastHigh > firstHigh) {
+      streams[i].buffer.copyFromArrayView(
+        high.subarray(firstHigh, lastHigh),
+        firstHigh * 4,
+      );
+    }
+    if (lastLow > firstLow) {
+      streams[i + 1].buffer.copyFromArrayView(
+        low.subarray(firstLow, lastLow),
+        firstLow * 4,
+      );
+    }
+  }
+  batch._anchorRevision = terrain.revision;
+}
 
 function queryRectangle(batch) {
   let minimumX = Infinity,
@@ -199,10 +336,12 @@ function pending(batch) {
 }
 
 function clear(batch) {
+  batch._planarRuns = undefined;
+  batch._anchorRevision = undefined;
   batch._extrusionJob = undefined;
   batch._extrusionState = undefined;
   batch._extrusionTerrain = undefined;
 }
 
-/** Bounded Globe building updates; only normal render publishes Worker results. @private */
-export default { update, pending, clear };
+/** Planar height streams and budgeted Globe building updates. @private */
+export default { update, updatePlanar, pending, clear };

@@ -1,3 +1,4 @@
+import refine from "./_SceneGISVectorTileRefinement.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import Cartographic from "../../../Core/Cartographic.js";
@@ -127,9 +128,10 @@ function visibleGroundReference(camera, center) {
   return bandReference;
 }
 
-function computeZoom(layer, frameState) {
-  const { camera, context } = frameState;
-  if (!context.drawingBufferWidth || !context.drawingBufferHeight) {
+function computeZoom(layer, frameState, viewport = frameState.context) {
+  const { camera } = frameState;
+  const { drawingBufferWidth, drawingBufferHeight } = viewport;
+  if (!drawingBufferWidth || !drawingBufferHeight) {
     return undefined;
   }
   Cartesian3.clone(camera.positionWC, ray.origin);
@@ -173,8 +175,8 @@ function computeZoom(layer, frameState) {
     return undefined;
   }
   camera.frustum.getPixelDimensions(
-    context.drawingBufferWidth,
-    context.drawingBufferHeight,
+    drawingBufferWidth,
+    drawingBufferHeight,
     reference.depth,
     frameState.pixelRatio,
     pixelSize,
@@ -191,7 +193,8 @@ function computeZoom(layer, frameState) {
   return Math.round(zoom * 1e10) / 1e10;
 }
 
-function select(layer, frameState, source) {
+function select(layer, frameState, source, viewport = frameState.context) {
+  const { drawingBufferWidth, drawingBufferHeight } = viewport;
   const scheme = source.tilingScheme,
     limit = layer._maximumVisibleTiles;
   const heights = layer._globeSelectionHeights;
@@ -240,18 +243,21 @@ function select(layer, frameState, source) {
     ) {
       return undefined;
     }
+    return item;
+  }
+  function measure(item) {
+    const volume = item.globeRegion;
     const distance = Math.max(1, volume.distanceToCamera(frameState));
     const latitude = (volume.rectangle.north + volume.rectangle.south) * 0.5;
     const error = (item.bounds.width * Math.cos(latitude)) / 512;
     frameState.camera.frustum.getPixelDimensions(
-      frameState.context.drawingBufferWidth,
-      frameState.context.drawingBufferHeight,
+      drawingBufferWidth,
+      drawingBufferHeight,
       distance,
       frameState.pixelRatio,
       pixelSize,
     );
-    item.error = error / Math.max(pixelSize.x, pixelSize.y);
-    return item;
+    return error / Math.max(pixelSize.x, pixelSize.y);
   }
   const roots = [],
     stack = [[0, 0, 0]];
@@ -275,40 +281,13 @@ function select(layer, frameState, source) {
       }
     }
   }
-  const leaves = new Map(roots.map((item) => [item.key, item]));
-  const queue = roots.slice();
-  const compare = (a, b) =>
-    b.error - a.error || a.level - b.level || a.y - b.y || a.x - b.x;
-  while (queue.length) {
-    queue.sort(compare);
-    const item = queue.shift();
-    if (item.error <= 2 || item.level >= source.maximumLevel) {
-      continue;
-    }
-    const children = [];
-    for (let y = 0; y < 2; y++) {
-      for (let x = 0; x < 2; x++) {
-        const child = tile(item.x * 2 + x, item.y * 2 + y, item.level + 1);
-        if (child) {
-          children.push(child);
-        }
-      }
-    }
-    if (leaves.size - 1 + children.length > limit) {
-      continue;
-    }
-    leaves.delete(item.key);
-    for (const child of children) {
-      leaves.set(child.key, child);
-      queue.push(child);
-    }
-  }
+  const leaves = refine(roots, limit, source.maximumLevel, tile, measure);
   for (const [key, item] of cache) {
     if (item.lastFrame !== frameState.frameNumber) {
       cache.delete(key);
     }
   }
-  return [...leaves.values()].sort(compare);
+  return leaves;
 }
 
 /** Geographic bounds, horizon culling and bounded mixed-level vector selection. @private */

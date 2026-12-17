@@ -183,6 +183,7 @@ function command(runtime, batch, frameState) {
 }
 
 function order(runtime) {
+  runtime.owner._drawOrderDirty = true;
   runtime.batches.clear();
   const surfaceState = RenderState.fromCache({
     depthTest: { enabled: false },
@@ -235,20 +236,39 @@ function upload(batch) {
   batch.fixedDirty[1] = batch.dynamicDirty[1] = 0;
 }
 
-function copyChanged(batch, fixed, source, length) {
-  const array = fixed ? batch.fixed : batch.staging;
-  const range = fixed ? batch.fixedDirty : batch.dynamicDirty;
-  for (let i = 0; i < length; i++) {
-    if (array[i] !== source[i]) {
-      array[i] = source[i];
-      range[0] = Math.min(range[0], i);
-      range[1] = Math.max(range[1], i + 1);
+// Ordered labels may span atlas pages. Keep the original per-label page order,
+// merging only adjacent draws within the same style and icon/text stream.
+function mergeRuns(groups, ordered) {
+  if (!ordered.size) {
+    return groups;
+  }
+  const merged = new Map();
+  const last = new Map();
+  for (const group of groups.values()) {
+    if (!ordered.has(group.record)) {
+      merged.set(group.key, group);
+      continue;
+    }
+    const stream = group.record * 2 + Number(group.text);
+    const previous = last.get(stream);
+    if (previous?.page === group.page) {
+      for (const slot of group.slots) {
+        slot.start += previous.length;
+        previous.slots.push(slot);
+      }
+      previous.length += group.length;
+    } else {
+      group.run = (previous?.run ?? -1) + 1;
+      group.key = `${stream}/run/${group.run}/${group.page.key}`;
+      last.set(stream, group);
+      merged.set(group.key, group);
     }
   }
+  return merged;
 }
 
 function publish(runtime, candidates, frameState) {
-  const groups = new Map();
+  const parts = new Map();
   const ordered = new Set(
     candidates
       .filter((candidate) =>
@@ -271,7 +291,7 @@ function publish(runtime, candidates, frameState) {
       for (let index = 0; index < quads.length; index++) {
         const quad = quads[index];
         const key = `${candidate.order}/${Number(text)}/${quad.page.key}/${ordered.has(candidate.order) ? candidate.id : "batch"}`;
-        let group = groups.get(key);
+        let group = parts.get(key);
         if (!group) {
           group = {
             key,
@@ -281,7 +301,7 @@ function publish(runtime, candidates, frameState) {
             slots: [],
             length: 0,
           };
-          groups.set(key, group);
+          parts.set(key, group);
         }
         group.slots.push({
           candidate,
@@ -294,26 +314,24 @@ function publish(runtime, candidates, frameState) {
       }
     }
   }
+  const groups = mergeRuns(parts, ordered);
+  const previous = runtime._groups.values();
+  let changed = groups.size !== runtime._groups.size;
   const next = new Map(),
     allocated = [];
   try {
     for (const [key, group] of groups) {
-      const old = runtime._groups.get(key);
-      const capacity =
-        old?.resources.capacity >= group.length
-          ? old.resources.capacity
-          : group.length;
-      group.fixed = new Float32Array(capacity * fixedStride);
-      group.staging = new Float32Array(capacity * dynamicStride);
-      group.fixedDirty = [Infinity, 0];
-      group.dynamicDirty = [Infinity, 0];
-      for (const slot of group.slots) {
-        writeSlot(group, slot, true);
-      }
       runtime.assets.texture(group.page, frameState.context);
-      let batch = old;
+      let batch = runtime._groups.get(key);
       if (!batch || batch.resources.capacity < group.length) {
         batch = group;
+        batch.fixed = new Float32Array(group.length * fixedStride);
+        batch.staging = new Float32Array(group.length * dynamicStride);
+        batch.fixedDirty = [Infinity, 0];
+        batch.dynamicDirty = [Infinity, 0];
+        for (const slot of group.slots) {
+          writeSlot(batch, slot, true);
+        }
         batch.resources = new Resources(
           frameState.context,
           group.fixed,
@@ -325,6 +343,7 @@ function publish(runtime, candidates, frameState) {
         batch.fixedDirty = [Infinity, 0];
         batch.dynamicDirty = [Infinity, 0];
       }
+      changed ||= previous.next().value !== batch;
       next.set(key, batch);
     }
   } catch (error) {
@@ -337,8 +356,9 @@ function publish(runtime, candidates, frameState) {
   for (const [key, group] of groups) {
     const batch = next.get(key);
     if (batch !== group) {
-      copyChanged(batch, true, group.fixed, group.length * fixedStride);
-      copyChanged(batch, false, group.staging, group.length * dynamicStride);
+      for (const slot of group.slots) {
+        writeSlot(batch, slot, true);
+      }
       batch.slots = group.slots;
       batch.page = group.page;
       upload(batch);
@@ -351,7 +371,9 @@ function publish(runtime, candidates, frameState) {
     }
   }
   runtime._groups = next;
-  order(runtime);
+  if (changed) {
+    order(runtime);
+  }
 }
 
 function update(runtime) {

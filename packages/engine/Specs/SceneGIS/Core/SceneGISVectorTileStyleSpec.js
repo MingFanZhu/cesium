@@ -305,6 +305,30 @@ describe("SceneGIS/Core/SceneGISVectorTileStyle", function () {
     expect(hidden.evaluateLayer("roads", feature(), 3).show).toBe(false);
   });
 
+  it("checks the type of admin_level before applying the Bright boundary range", function () {
+    const style = new SceneGISVectorTileStyle(
+      json({
+        filter: [
+          "all",
+          ["==", ["typeof", ["get", "admin_level"]], "number"],
+          [">=", ["get", "admin_level"], 3],
+          ["<=", ["get", "admin_level"], 6],
+        ],
+      }),
+    );
+    for (const [properties, visible] of [
+      [{ admin_level: 3 }, true],
+      [{ admin_level: 6 }, true],
+      [{ admin_level: 7 }, false],
+      [{ admin_level: "4" }, false],
+      [{}, false],
+    ]) {
+      expect(style.evaluateLayer("roads", feature(properties), 8).show).toBe(
+        visible,
+      );
+    }
+  });
+
   it("filters renderer features before property evaluation and preserves fractional paint with cached integer layout", function () {
     const style = new SceneGISVectorTileStyle(
       json({
@@ -458,6 +482,7 @@ describe("SceneGIS/Core/SceneGISVectorTileStyle", function () {
       { "line-width": -1 },
       { "line-color": "not-a-color" },
       { "line-width": ["get"] },
+      { "line-width": ["case", ["==", ["typeof"], "number"], 2, 1] },
     ]) {
       expect(
         SceneGISVectorTileStyle.validate(json({ paint })).length,

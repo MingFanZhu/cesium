@@ -102,7 +102,7 @@ function updateAnchors(batch, frameState) {
     if (batch._owner._globe) {
       extrusionAnchoring.update(batch, frameState);
     } else {
-      updateExtrusionAnchors(batch);
+      extrusionAnchoring.updatePlanar(batch);
     }
     return;
   }
@@ -185,78 +185,6 @@ function updateAnchors(batch, frameState) {
   }
 }
 
-function updateExtrusionAnchors(batch) {
-  const terrain = batch._owner._terrain;
-  if (!terrain || batch._anchorTerrain === terrain) {
-    return;
-  }
-  batch._anchorTerrain = terrain;
-  const resources = batch._resources;
-  const streams = resources._anchorBuffers;
-  const point = new Cartesian3();
-  const encoded = new EncodedCartesian3();
-  for (let i = 0; i < streams.length; i += 2) {
-    const high = streams[i].values,
-      low = streams[i + 1].values;
-    const coordinates = resources._anchorCoordinates[i / 2];
-    const data = resources._extrusionData[i / 2];
-    let first = Infinity,
-      last = 0,
-      previousX,
-      previousY,
-      anchorHeight;
-    for (let j = 0; j < high.length / 3; j++) {
-      const cx = data[j * 4],
-        cy = data[j * 4 + 1];
-      if (cx !== previousX || cy !== previousY) {
-        anchorHeight = terrain.height(
-          cx + batch._tileBounds.minimumX,
-          cy + batch._tileBounds.maximumY,
-        );
-        previousX = cx;
-        previousY = cy;
-      }
-      const x = coordinates[j * 2],
-        y = coordinates[j * 2 + 1];
-      const z = data[j * 4 + 2];
-      let height = anchorHeight + z;
-      if (z === 0 && data[j * 4 + 3] === 0) {
-        height = Math.min(
-          height,
-          terrain.height(
-            x + batch._tileBounds.minimumX,
-            y + batch._tileBounds.maximumY,
-          ),
-        );
-      }
-      Cartesian3.fromElements(x, y, height, point);
-      EncodedCartesian3.fromCartesian(point, encoded);
-      for (let axis = 0; axis < 3; axis++) {
-        const key = axis === 0 ? "x" : axis === 1 ? "y" : "z";
-        const offset = j * 3 + axis;
-        const h = Math.fround(encoded.high[key]),
-          l = Math.fround(encoded.low[key]);
-        if (high[offset] !== h || low[offset] !== l) {
-          high[offset] = h;
-          low[offset] = l;
-          first = Math.min(first, offset);
-          last = offset + 1;
-        }
-      }
-    }
-    if (last > first) {
-      streams[i].buffer.copyFromArrayView(
-        high.subarray(first, last),
-        first * 4,
-      );
-      streams[i + 1].buffer.copyFromArrayView(
-        low.subarray(first, last),
-        first * 4,
-      );
-    }
-  }
-}
-
 /** Owns one tile/style geometry batch and its last published commands. @private */
 function SceneGISVectorTileBatch(owner, tile, prepared, allowPicking, record) {
   if (prepared.kind === "fill-extrusion" && prepared.instances) {
@@ -291,7 +219,7 @@ function SceneGISVectorTileBatch(owner, tile, prepared, allowPicking, record) {
   this._owner = owner;
   this._prepared = prepared;
   this._record = record;
-  this._styleOrder = owner._records.indexOf(record) + 1;
+  this._styleOrder = record ? record.order + 1 : 0;
   this._geometryKey = record?.key;
   this._resources = undefined;
   this._modelMatrix = Matrix4.fromTranslation(
@@ -310,13 +238,15 @@ function SceneGISVectorTileBatch(owner, tile, prepared, allowPicking, record) {
 
 SceneGISVectorTileBatch.prototype.update = function (frameState) {
   const extrusion = this._kind === "fill-extrusion";
-  const heights = Cartesian2.fromElements(
+  const heights = this._heightRange;
+  const minimum =
     (this._owner._ground ? this._owner._groundHeights.x : 0) +
-      this._minimumHeight,
+    this._minimumHeight;
+  const maximum =
     (this._owner._ground ? this._owner._groundHeights.y : 0) +
-      this._maximumHeight,
-    this._heightRange,
-  );
+    this._maximumHeight;
+  const changed = heights.x !== minimum || heights.y !== maximum;
+  Cartesian2.fromElements(minimum, maximum, heights);
   if (this._owner._globe) {
     if (
       !this._globeRegion ||
@@ -326,7 +256,7 @@ SceneGISVectorTileBatch.prototype.update = function (frameState) {
       this._globeRegion = GlobeCover.region(this._tileBounds, heights);
       BoundingSphere.clone(this._globeRegion.boundingSphere, this._bounds);
     }
-  } else if (this._owner._ground || extrusion) {
+  } else if (changed && (this._owner._ground || extrusion)) {
     const bounds = this._tileBounds;
     Cartesian3.fromElements(
       bounds.minimumX,
@@ -344,15 +274,31 @@ SceneGISVectorTileBatch.prototype.update = function (frameState) {
   }
   if (this._resources !== undefined) {
     const program = shaderProgram(this);
+    let commandsChanged = false;
     for (const command of this.commands) {
-      EnvironmentResources.setProgram(command, program);
-      if (extrusion) {
-        updateExtrusionState(this, command);
+      if (command.shaderProgram !== program) {
+        EnvironmentResources.setProgram(command, program);
+        commandsChanged = true;
+      }
+      if (extrusion && updateExtrusionState(this, command)) {
+        commandsChanged = true;
+      }
+    }
+    if (commandsChanged) {
+      for (const published of this._regionCommands) {
+        syncCommand(published);
       }
     }
     updateAnchors(this, frameState);
-    if (this._record?.uniformPaint && this._record.key === this._geometryKey) {
-      this._resources.updatePaint(this._record.uniformPaint);
+    const record = this._record && this._owner._records[this._record.order];
+    if (
+      record?.uniformPaint &&
+      record.key === this._geometryKey &&
+      this._appliedPaint !== record.uniformPaint
+    ) {
+      this._record = record;
+      this._resources.updatePaint(record.uniformPaint);
+      this._appliedPaint = record.uniformPaint;
     }
     return;
   }
@@ -446,7 +392,7 @@ function updateExtrusionState(batch, command) {
     command.pass === pass &&
     command.renderState.blending.enabled === !!translucent
   ) {
-    return;
+    return false;
   }
   command.pass = pass;
   command.renderState = RenderState.fromCache({
@@ -455,6 +401,13 @@ function updateExtrusionState(batch, command) {
     cull: { enabled: true, face: CullFace.BACK },
     blending: translucent ? BlendingState.ALPHA_BLEND : undefined,
   });
+  return true;
+}
+
+function syncCommand({ render, source }) {
+  EnvironmentResources.setProgram(render, source.shaderProgram);
+  render.pass = source.pass;
+  render.renderState = source.renderState;
 }
 
 SceneGISVectorTileBatch.prototype.setRegions = function (regions) {
@@ -492,13 +445,12 @@ SceneGISVectorTileBatch.prototype.setRegions = function (regions) {
         published.render = DrawCommand.shallowClone(source, published.render);
         published.render.uniformMap = published.uniformMap;
       }
-      EnvironmentResources.setProgram(published.render, source.shaderProgram);
-      published.render.pass = source.pass;
-      published.render.renderState = source.renderState;
+      syncCommand(published);
       this.renderCommands.push(published.render);
       index++;
     }
   }
+  this._regions = regions;
 };
 
 SceneGISVectorTileBatch.prototype.queue = function (frameState) {
@@ -523,6 +475,7 @@ SceneGISVectorTileBatch.prototype.destroy = function () {
   this._prepared = undefined;
   this.commands.length = 0;
   this.renderCommands.length = 0;
+  this._regions = undefined;
   this._regionCommands.length = 0;
 };
 

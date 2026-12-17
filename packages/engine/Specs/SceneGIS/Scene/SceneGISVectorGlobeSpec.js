@@ -296,9 +296,12 @@ describe("SceneGIS/Scene/SceneGISVectorGlobe", function () {
     const count = source.requestTile.calls.count(),
       pool = layer._workers;
     expect(sample().color).toEqual([255, 0, 0, 255]);
+    const before = layer.statistics;
     layer.setPaintProperty("area", "fill-color", "lime");
     await ready(layer);
     expect(sample().color).toEqual([0, 255, 0, 255]);
+    expect(layer.statistics.workerTasks).toBe(before.workerTasks);
+    expect(layer.statistics.uploads).toBe(before.uploads);
     expect(scene.pick(sample().point)?.primitive).toBe(layer);
     layer.setLayoutProperty("area", "visibility", "none");
     await ready(layer);

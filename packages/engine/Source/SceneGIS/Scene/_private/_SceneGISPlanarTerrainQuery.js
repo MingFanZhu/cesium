@@ -24,6 +24,8 @@ function getVertex(mesh, index, result) {
   return result;
 }
 
+const triangleTolerance = 1.0e-12;
+
 function interpolateTriangle(mesh, index0, index1, index2, x, y) {
   const positions = mesh.positions;
   const offset0 = index0 * 3;
@@ -42,8 +44,11 @@ function interpolateTriangle(mesh, index0, index1, index2, x, y) {
   const weight0 = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / denominator;
   const weight1 = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / denominator;
   const weight2 = 1.0 - weight0 - weight1;
-  const tolerance = 1.0e-12;
-  if (weight0 < -tolerance || weight1 < -tolerance || weight2 < -tolerance) {
+  if (
+    weight0 < -triangleTolerance ||
+    weight1 < -triangleTolerance ||
+    weight2 < -triangleTolerance
+  ) {
     return undefined;
   }
   return (
@@ -111,12 +116,19 @@ function getHeight(tile, content, x, y) {
   const idealColumn = Math.min(Math.floor(columnCoordinate), mesh.width - 2);
   const idealRow = Math.min(Math.floor(rowCoordinate), mesh.height - 2);
   const indices = mesh.indices;
-  for (let rowOffset = -1; rowOffset <= 1; ++rowOffset) {
+  // Skip north and west neighbors only when outside their actual Float32 edges.
+  // Two barycentric weights can be negative within tolerance on a unit tile.
+  const northwest = (idealRow * mesh.width + idealColumn) * 3;
+  const firstRow =
+    localY < mesh.positions[northwest + 1] - 2 * triangleTolerance ? 0 : -1;
+  const firstColumn =
+    localX > mesh.positions[northwest] + 2 * triangleTolerance ? 0 : -1;
+  for (let rowOffset = firstRow; rowOffset <= 1; ++rowOffset) {
     const row = idealRow + rowOffset;
     if (row < 0 || row >= mesh.height - 1) {
       continue;
     }
-    for (let columnOffset = -1; columnOffset <= 1; ++columnOffset) {
+    for (let columnOffset = firstColumn; columnOffset <= 1; ++columnOffset) {
       const column = idealColumn + columnOffset;
       if (column < 0 || column >= mesh.width - 1) {
         continue;
@@ -164,6 +176,7 @@ function updateSlab(origin, direction, minimum, maximum, interval) {
 }
 
 const scratchInterval = { minimum: 0.0, maximum: Number.POSITIVE_INFINITY };
+const scratchRowInterval = { minimum: 0.0, maximum: 0.0 };
 
 function transformRay(tile, mesh, ray) {
   const extent = tile.extent;
@@ -182,13 +195,9 @@ function intersectsMeshBounds(mesh, ray) {
   const interval = scratchInterval;
   interval.minimum = 0.0;
   interval.maximum = Number.POSITIVE_INFINITY;
-  let minimumZ = Number.POSITIVE_INFINITY;
-  let maximumZ = Number.NEGATIVE_INFINITY;
-  for (let i = 0; i < mesh.surfaceVertexCount; ++i) {
-    const z = mesh.positions[i * 3 + 2];
-    minimumZ = Math.min(minimumZ, z);
-    maximumZ = Math.max(maximumZ, z);
-  }
+  // Match the monotone Float32 encoding of surface heights, excluding skirts.
+  const minimumZ = Math.fround(mesh.minimumHeight - mesh.referenceHeight);
+  const maximumZ = Math.fround(mesh.maximumHeight - mesh.referenceHeight);
   return (
     updateSlab(ray.origin.x, ray.direction.x, -0.5, 0.5, interval) &&
     updateSlab(ray.origin.y, ray.direction.y, -0.5, 0.5, interval) &&
@@ -196,14 +205,16 @@ function intersectsMeshBounds(mesh, ray) {
   );
 }
 
-function intersectTerrain(tile, content, ray, clipping) {
-  const mesh = content.mesh;
-  const localRay = transformRay(tile, mesh, ray);
-  if (!intersectsMeshBounds(mesh, localRay)) {
-    return undefined;
-  }
-  let nearest;
-  for (let offset = 0; offset < mesh.surfaceIndexCount; offset += 3) {
+function intersectTriangles(
+  mesh,
+  localRay,
+  ray,
+  clipping,
+  start,
+  end,
+  nearest,
+) {
+  for (let offset = start; offset < end; offset += 3) {
     const t = IntersectionTests.rayTriangleParametric(
       localRay,
       getVertex(mesh, mesh.indices[offset], scratchVertex0),
@@ -219,6 +230,68 @@ function intersectTerrain(tile, content, ray, clipping) {
     ) {
       nearest = t;
     }
+  }
+  return nearest;
+}
+
+function intersectTerrain(tile, content, ray, clipping) {
+  const mesh = content.mesh;
+  const localRay = transformRay(tile, mesh, ray);
+  if (!intersectsMeshBounds(mesh, localRay)) {
+    return undefined;
+  }
+  if (Number.isInteger(mesh.queryGridDimension)) {
+    return intersectTriangles(
+      mesh,
+      localRay,
+      ray,
+      clipping,
+      0,
+      mesh.surfaceIndexCount,
+    );
+  }
+
+  // Heightmap surface indices are row-major, with two triangles per cell.
+  // As in getHeight, include neighboring cells at rounded Float32 grid lines.
+  const { origin, direction } = localRay;
+  const { minimum, maximum } = scratchInterval;
+  const rows = mesh.height - 1;
+  const columns = mesh.width - 1;
+  const y0 = (0.5 - (origin.y + direction.y * minimum)) * rows;
+  const y1 = (0.5 - (origin.y + direction.y * maximum)) * rows;
+  const firstRow = Math.max(0, Math.floor(Math.min(y0, y1)) - 1);
+  const lastRow = Math.min(rows - 1, Math.floor(Math.max(y0, y1)) + 1);
+  const interval = scratchRowInterval;
+  let nearest;
+  for (let row = firstRow; row <= lastRow; ++row) {
+    interval.minimum = minimum;
+    interval.maximum = maximum;
+    const north = row * mesh.width * 3 + 1;
+    const south = north + mesh.width * 3;
+    if (
+      !updateSlab(
+        origin.y,
+        direction.y,
+        mesh.positions[south],
+        mesh.positions[north],
+        interval,
+      )
+    ) {
+      continue;
+    }
+    const x0 = (origin.x + direction.x * interval.minimum + 0.5) * columns;
+    const x1 = (origin.x + direction.x * interval.maximum + 0.5) * columns;
+    const first = Math.max(0, Math.floor(Math.min(x0, x1)) - 1);
+    const last = Math.min(columns - 1, Math.floor(Math.max(x0, x1)) + 1);
+    nearest = intersectTriangles(
+      mesh,
+      localRay,
+      ray,
+      clipping,
+      (row * columns + first) * 6,
+      (row * columns + last + 1) * 6,
+      nearest,
+    );
   }
   return nearest;
 }

@@ -11,6 +11,7 @@ import {
   finalizeSceneGISPlanarTerrainMesh,
 } from "../../../../Source/SceneGIS/Renderer/_private/_SceneGISPlanarTerrainMesh.js";
 import DirectSceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
+import IntersectionTests from "../../../../Source/Core/IntersectionTests.js";
 import SceneGISPlanarQuantizedMeshTerrainData from "../../../../Source/SceneGIS/Core/SceneGISPlanarQuantizedMeshTerrainData.js";
 import processSceneGISPlanarTerrainTask from "../../../../Source/SceneGIS/Core/_private/_SceneGISPlanarTerrainWorkerTasks.js";
 import SceneGISPlanarTerrainQuery from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarTerrainQuery.js";
@@ -155,6 +156,46 @@ describe("SceneGIS/Scene/_SceneGISPlanarTerrainQuery", function () {
     expect(height).toBeCloseTo(picked.z, 12);
   });
 
+  it("samples interior cells directly while preserving the rounded northwest boundary", function () {
+    const fixture = createTile({
+      width: 4,
+      height: 4,
+      buffer: new Float32Array([
+        0, 6, 1, 3, 2, 5, 10, 1, 5, 4, 7, 8, 9, 12, 5, 13,
+      ]),
+    });
+    const { tile, content } = fixture;
+    const indices = content.mesh.indices;
+    const reads = [];
+    const tracked = new Proxy(indices, {
+      get(array, key) {
+        reads.push(Number(key));
+        return array[key];
+      },
+    });
+    const interior = SceneGISPlanarTerrainQuery.getHeight(
+      tile,
+      { mesh: { ...content.mesh, indices: tracked } },
+      12,
+      13,
+    );
+    expect(interior).toBeDefined();
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.every((offset) => offset >= 24 && offset < 30)).toBeTrue();
+    // Both ideal coordinates round to cell (2,2), just across its Float32 edges.
+    const snapshot = [snapshotEntry(fixture)];
+    const x = 128 / 3,
+      y = -128 / 3;
+    const hit = SceneGISPlanarTerrainQuery.pick(
+      snapshot,
+      1,
+      new Ray(new Cartesian3(x, y, 100), new Cartesian3(0, 0, -1)),
+    );
+    expect(
+      SceneGISPlanarTerrainQuery.getHeight(tile, content, x, y),
+    ).toBeCloseTo(hit.z, 10);
+  });
+
   it("picks the nearest double-sided surface with affine ray parameters", function () {
     const fixture = createTile({ buffer: new Float32Array([30, 30, 30, 30]) });
     const snapshot = [snapshotEntry(fixture)];
@@ -185,6 +226,32 @@ describe("SceneGIS/Scene/_SceneGISPlanarTerrainQuery", function () {
         new Ray(new Cartesian3(0, 0, 30), new Cartesian3(1, 0, 1)),
       ),
     ).toEqual(new Cartesian3(0, 0, 30));
+  });
+
+  it("limits a diagonal ray to crossed cells of a rectangular heightmap", function () {
+    const width = 73;
+    const height = 41;
+    const buffer = new Float32Array(width * height);
+    for (let row = 0; row < height; ++row) {
+      buffer.fill(2 * row, row * width, (row + 1) * width);
+    }
+    const fixture = createTile({ width, height, buffer });
+    const snapshot = [snapshotEntry(fixture)];
+    const intersect = spyOn(
+      IntersectionTests,
+      "rayTriangleParametric",
+    ).and.callThrough();
+    // A horizontal ray through the middle row crosses the slope at a grid vertex.
+    for (const sign of [-1, 1]) {
+      intersect.calls.reset();
+      const hit = SceneGISPlanarTerrainQuery.pick(snapshot, 1, {
+        origin: new Cartesian3(-200 * sign, 200 * sign, 40),
+        direction: new Cartesian3(2 * sign, -2 * sign, 0),
+      });
+      expect(hit).toEqualEpsilon(new Cartesian3(0, 0, 40), 1e-10);
+      expect(intersect.calls.count()).toBeGreaterThan(0);
+      expect(intersect.calls.count()).toBeLessThan(10 * (width + height));
+    }
   });
 
   it("uses actual Float32 surface extrema for non-unit horizontal rays", function () {

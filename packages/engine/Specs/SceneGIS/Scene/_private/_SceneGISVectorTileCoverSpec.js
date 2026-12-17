@@ -144,7 +144,18 @@ describe("SceneGIS/Scene/_private/SceneGISVectorTileCover", function () {
       pixelRatio: 1,
       cullingVolume: { computeVisibility: visibility },
     };
+    const height = jasmine.createSpy("height").and.returnValue(512);
+    Object.defineProperty(frame.context, "drawingBufferHeight", {
+      get: height,
+    });
+    const error = spyOn(
+      PlanarQuadtree,
+      "computeScreenSpaceError",
+    ).and.callThrough();
     const selected = cover.select(frame, source(), 4);
+    expect(height).toHaveBeenCalledTimes(1);
+    // One root and its four leaves. The final sort reuses these errors.
+    expect(error).toHaveBeenCalledTimes(5);
     expect(selected.map((tile) => tile.key)).toEqual([
       "1/0/0",
       "1/1/0",

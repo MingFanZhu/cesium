@@ -103,10 +103,9 @@ SceneGISPlanarQuadtree.computeScreenSpaceError = function (
   tile,
   geometricError,
   maximumDistance = Infinity,
+  height = frameState._sceneGISObserverViewport ??
+    frameState.context.drawingBufferHeight,
 ) {
-  const height =
-    frameState._sceneGISObserverViewport ??
-    frameState.context.drawingBufferHeight;
   if (height === 0) {
     return 0.0;
   }

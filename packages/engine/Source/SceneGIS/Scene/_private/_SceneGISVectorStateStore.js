@@ -55,6 +55,9 @@ function invalidate(store, identity, keys) {
       continue;
     }
     const source = owner._sources.get(definition.source);
+    if (!identity) {
+      source.styleDirty = true;
+    }
     for (const entry of source.entries.values()) {
       if (
         identity &&

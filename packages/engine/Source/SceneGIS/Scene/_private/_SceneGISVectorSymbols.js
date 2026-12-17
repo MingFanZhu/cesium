@@ -99,17 +99,27 @@ function tileCandidates(runtime, entry, order) {
   return result;
 }
 
-function* queryRun(runtime, run, projection, first, end, previous, current) {
-  yield;
+function rangeBounds(run, projection, first, end) {
   const a = Line.sample(run.line, run.start + first * run.spacing);
-  const b = Line.sample(run.line, run.start + (end - 1) * run.spacing);
-  if (
-    !Projection.intersectsBounds(
-      projection,
-      Projection.segmentBounds(projection, a, b),
-    )
-  ) {
-    return;
+  const b =
+    end === first + 1
+      ? a
+      : Line.sample(run.line, run.start + (end - 1) * run.spacing);
+  return Projection.segmentBounds(projection, a, b);
+}
+
+function* queryRun(runtime, run, projection, first, end, previous, current) {
+  // queryTile has already tested the entire range. Refine only visible runs.
+  if (first !== run.first || end !== run.end) {
+    yield;
+    if (
+      !Projection.intersectsBounds(
+        projection,
+        rangeBounds(run, projection, first, end),
+      )
+    ) {
+      return;
+    }
   }
   if (end - first > 1) {
     const middle = Math.floor((first + end) / 2);
@@ -119,10 +129,12 @@ function* queryRun(runtime, run, projection, first, end, previous, current) {
   }
   let candidate = previous.get(first);
   if (!candidate) {
+    const station = run.start + first * run.spacing;
+    const a = Line.sample(run.line, station);
     const anchor = {
       position: { x: a.x, y: a.y, z: 0 },
       line: run.line,
-      station: run.start + first * run.spacing,
+      station,
     };
     anchor.encoded = EncodedCartesian3.fromCartesian(anchor.position);
     candidate = { ...run.base, ...anchor, anchor, id: ++runtime._nextId };
@@ -135,6 +147,20 @@ function* queryRun(runtime, run, projection, first, end, previous, current) {
 function* queryTile(runtime, cached, projection) {
   yield* queryCandidates(cached.index, projection);
   for (const run of cached.runs) {
+    yield;
+    // The planar interval is fixed in XY even when the height envelope changes.
+    // A globe interval depends on curvature and both height limits.
+    const bounds =
+      run.bounds ?? rangeBounds(run, projection, run.first, run.end);
+    if (!projection.horizon) {
+      run.bounds = bounds;
+    }
+    if (!intersectsIndex(projection, bounds)) {
+      if (run.anchors.size) {
+        run.anchors.clear();
+      }
+      continue;
+    }
     const previous = run.anchors;
     // Retain only the current view's anchors, reusing identities in its overlap.
     run.anchors = new Map();
@@ -151,8 +177,7 @@ function* queryTile(runtime, cached, projection) {
 }
 
 function* indexCandidates(candidates, projection, axis = "x") {
-  // Index construction shares the placement budget. Bounds contain actual attached
-  // anchor positions, so the same query works for flat, terrain and ECEF anchors.
+  // Planar anchor XY is immutable. Globe bounds need the attached ECEF position.
   yield;
   const bounds = [
     Infinity,
@@ -164,8 +189,11 @@ function* indexCandidates(candidates, projection, axis = "x") {
   ];
   if (candidates.length <= 32) {
     for (const candidate of candidates) {
-      Projection.attach(projection, candidate);
-      const point = candidate.position;
+      let point = candidate.anchor.position;
+      if (projection.horizon) {
+        Projection.attach(projection, candidate);
+        point = candidate.position;
+      }
       bounds[0] = Math.min(bounds[0], point.x);
       bounds[1] = Math.min(bounds[1], point.y);
       bounds[2] = Math.min(bounds[2], point.z);
@@ -197,8 +225,19 @@ function* indexCandidates(candidates, projection, axis = "x") {
   return { bounds, left, right };
 }
 
+function intersectsIndex(projection, bounds) {
+  return projection.horizon
+    ? Projection.intersectsBounds(projection, bounds)
+    : Projection.intersectsBounds(
+        projection,
+        bounds,
+        projection.minimumHeight,
+        projection.maximumHeight,
+      );
+}
+
 function* queryCandidates(index, projection) {
-  if (!Projection.intersectsBounds(projection, index.bounds)) {
+  if (!intersectsIndex(projection, index.bounds)) {
     return;
   }
   if (index.candidates) {
@@ -245,6 +284,68 @@ function evaluation(runtime, base, zoom) {
   return { evaluated, shapeKey: label.shapeKey };
 }
 
+function* visibleEntries(state, projection) {
+  for (const [entry, regions] of state.render) {
+    // Planar anchors must lie in a rendered region. Globe bounds are in ECEF
+    // and are tested by the candidate index after attachment.
+    if (
+      projection.horizon ||
+      regions.some((region) => Projection.intersectsRegion(projection, region))
+    ) {
+      yield [entry, regions];
+    }
+  }
+}
+
+function captureCover(runtime, content) {
+  const projection = runtime._projection;
+  const sources = new Map();
+  for (const [id, state] of runtime.owner._sources) {
+    if (!state.hasSymbols) {
+      continue;
+    }
+    const entries = new Map();
+    for (const [entry, regions] of visibleEntries(state, projection)) {
+      entries.set(entry, { regions, symbols: entry.symbols });
+    }
+    sources.set(id, entries);
+  }
+  return { projection, sources, content, revision: runtime._contentRevision };
+}
+
+function currentContent(runtime) {
+  const cover = runtime._cover;
+  const revision = runtime._contentRevision;
+  if (!cover) {
+    return revision;
+  }
+  if (cover.revision !== revision) {
+    // Compare against the placement's frozen view. Motion alone must not
+    // interrupt a budgeted pass. Published symbol maps and bounds are immutable.
+    for (const [id, entries] of cover.sources) {
+      const state = runtime.owner._sources.get(id);
+      let count = 0;
+      for (const [entry, regions] of visibleEntries(state, cover.projection)) {
+        const old = entries.get(entry);
+        if (
+          !old ||
+          old.symbols !== entry.symbols ||
+          old.regions.length !== regions.length ||
+          !regions.every((region) => old.regions.includes(region))
+        ) {
+          return revision;
+        }
+        count++;
+      }
+      if (count !== entries.size) {
+        return revision;
+      }
+    }
+    cover.revision = revision;
+  }
+  return cover.content;
+}
+
 function* collect(runtime, job) {
   const result = [],
     world = runtime.owner._extent;
@@ -253,17 +354,20 @@ function* collect(runtime, job) {
     if (!eligible(definition, job.zoom)) {
       continue;
     }
-    for (const [entry, regions] of job.cover.get(definition.source) ?? []) {
+    for (const [entry, { regions }] of job.cover.get(definition.source) ?? []) {
       const cached = tileCandidates(runtime, entry, order);
       if (cached.candidates.length === 0 && cached.runs.length === 0) {
         continue;
       }
-      if (!cached.index || cached.terrain !== job.projection.terrain) {
+      const globeTerrain = job.projection.horizon
+        ? job.projection.terrain
+        : undefined;
+      if (!cached.index || cached.globeTerrain !== globeTerrain) {
         cached.index = yield* indexCandidates(
           cached.candidates,
           job.projection,
         );
-        cached.terrain = job.projection.terrain;
+        cached.globeTerrain = globeTerrain;
       }
       for (const base of queryTile(runtime, cached, job.projection)) {
         yield;
@@ -644,34 +748,34 @@ function* placement(runtime, job) {
   return retained;
 }
 
-function coverSignature(runtime) {
-  const parts = [];
-  for (const [id, state] of runtime.owner._sources) {
-    for (const [entry, regions] of state.render) {
-      parts.push(id, entry.key, entry.signature, entry.symbolZoom);
-      for (const r of regions) {
-        parts.push(r.minimumX, r.minimumY, r.maximumX, r.maximumY);
-      }
-    }
+function updateProjection(runtime, zoom) {
+  const layer = runtime.owner;
+  const scene = layer.scene;
+  const projection = runtime._projection;
+  if (
+    !projection ||
+    runtime._selectionRevision !== layer._selection.revision ||
+    projection.terrain !== layer._terrain ||
+    projection.canvas.clientWidth !== scene.canvas.clientWidth ||
+    projection.canvas.clientHeight !== scene.canvas.clientHeight ||
+    runtime._pixelRatio !== scene.pixelRatio
+  ) {
+    runtime._projection = Projection.snapshot(
+      scene,
+      layer._terrain,
+      layer._referenceDepth,
+      layer._globe
+        ? layer._globeSelectionHeights
+        : layer._ground
+          ? layer._groundHeights
+          : undefined,
+    );
+    runtime._metersPerPixel = metersPerPixel(runtime, zoom);
+    runtime._selectionRevision = layer._selection.revision;
+    runtime._pixelRatio = scene.pixelRatio;
+    runtime._projectionRevision++;
   }
-  return parts.join("|");
-}
-function viewSignature(runtime, zoom) {
-  const scene = runtime.owner.scene,
-    camera = scene.camera;
-  const view = camera.viewMatrix,
-    projection = camera.frustum.projectionMatrix;
-  return [
-    runtime._styleRevision,
-    runtime.owner._terrain?.revision,
-    runtime.owner._states.revision,
-    ...Array.from({ length: 16 }, (_, i) => view[i]),
-    ...Array.from({ length: 16 }, (_, i) => projection[i]),
-    zoom,
-    scene.canvas.clientWidth,
-    scene.canvas.clientHeight,
-    scene.pixelRatio,
-  ].join("|");
+  return `${runtime._projectionRevision}/${runtime._styleRevision}/${layer._states.revision}`;
 }
 function drawCandidates(runtime, candidates, zoom) {
   const projection = runtime._projection;
@@ -738,6 +842,11 @@ function drawCandidates(runtime, candidates, zoom) {
     candidate._visible = text || icon;
     candidate.placed = candidate._visible ? { text, icon } : undefined;
   }
+}
+
+function updatePublished(runtime, zoom) {
+  drawCandidates(runtime, runtime._placed, zoom);
+  Batches.update(runtime);
 }
 
 function commit(runtime, job, candidates, frameState, zoom) {
@@ -819,17 +928,6 @@ function commit(runtime, job, candidates, frameState, zoom) {
   runtime._protected = new Set(
     [...runtime._groups.values()].map((batch) => batch.page.key),
   );
-  const entries = new Set();
-  for (const state of runtime.owner._sources.values()) {
-    for (const entry of state.entries.values()) {
-      entries.add(entry);
-    }
-  }
-  for (const entry of runtime._tileLayouts.keys()) {
-    if (!entries.has(entry)) {
-      runtime._tileLayouts.delete(entry);
-    }
-  }
   Object.assign(runtime.statistics, {
     candidates: job.candidateCount,
     truncated: Math.max(0, job.candidateCount - runtime.maximumCandidates),
@@ -862,7 +960,8 @@ function SceneGISVectorSymbols(
   this._requirements = new Map();
   this._nextPlacementTime = 0;
   this._placementBudget = 2;
-  this._style = owner.style;
+  this._contentRevision = 0;
+  this._projectionRevision = 0;
   this._styleRevision = 0;
   this.statistics = {
     candidates: 0,
@@ -886,12 +985,8 @@ SceneGISVectorSymbols.prototype.report = function (key, error) {
   }
 };
 SceneGISVectorSymbols.prototype.update = function (frameState, zoom) {
-  if (this._style !== this.owner.style) {
-    this._style = this.owner.style;
-    this._styleRevision++;
-  }
-  const view = viewSignature(this, zoom);
-  const content = coverSignature(this);
+  const view = updateProjection(this, zoom);
+  const content = currentContent(this);
   const resource = `${this.assets.revision}/${this._shaping.revision}`;
   const signature = `${view}|${content}|${resource}`;
   if (
@@ -902,22 +997,8 @@ SceneGISVectorSymbols.prototype.update = function (frameState, zoom) {
     this._placement.iterator.return();
     this._placement = undefined;
   }
-  this._projection = Projection.snapshot(
-    this.owner.scene,
-    this.owner._terrain,
-    this.owner._referenceDepth,
-    this.owner._globe
-      ? this.owner._globeSelectionHeights
-      : this.owner._ground
-        ? this.owner._groundHeights
-        : undefined,
-  );
-  this._metersPerPixel = metersPerPixel(this, zoom);
-  let changed = view !== this._drawView || content !== this._drawContent;
-  if (changed) {
-    drawCandidates(this, this._placed, zoom);
-    Batches.update(this);
-  }
+  const changed = view !== this._drawView || content !== this._drawContent;
+  let committed = false;
   if (
     !this._placement &&
     signature !== this._signature &&
@@ -925,26 +1006,12 @@ SceneGISVectorSymbols.prototype.update = function (frameState, zoom) {
       resource !== this._resource ||
       performance.now() >= this._nextPlacementTime)
   ) {
-    const cover = new Map();
-    for (const [id, state] of this.owner._sources) {
-      cover.set(
-        id,
-        [...state.render].map(([entry, regions]) => [
-          entry,
-          regions.map((r) => ({
-            minimumX: r.minimumX,
-            minimumY: r.minimumY,
-            maximumX: r.maximumX,
-            maximumY: r.maximumY,
-          })),
-        ]),
-      );
-    }
+    this._cover = captureCover(this, content);
     const job = {
       view,
       content,
       styleRevision: this._styleRevision,
-      cover,
+      cover: this._cover.sources,
       zoom,
       projection: this._projection,
       metersPerPixel: this._metersPerPixel,
@@ -968,7 +1035,7 @@ SceneGISVectorSymbols.prototype.update = function (frameState, zoom) {
       if (step.done) {
         commit(this, job, step.value, frameState, zoom);
         this._placement = undefined;
-        changed = true;
+        committed = true;
       }
     } catch (error) {
       job.iterator.return();
@@ -976,8 +1043,15 @@ SceneGISVectorSymbols.prototype.update = function (frameState, zoom) {
       this._signature = signature;
       this._content = content;
       this._resource = resource;
+      if (changed) {
+        updatePublished(this, zoom);
+      }
       throw error;
     }
+  }
+  // A completed commit already projected and uploaded the new cohort.
+  if (changed && !committed) {
+    updatePublished(this, zoom);
   }
   this.assets.prepare(this._requirements, this._spriteNeeded, this._protected);
   for (const error of this.assets.errors.splice(0)) {
@@ -986,7 +1060,7 @@ SceneGISVectorSymbols.prototype.update = function (frameState, zoom) {
   this._shaping.flush();
   this._drawView = view;
   this._drawContent = content;
-  if (changed) {
+  if (changed || committed) {
     this.statistics.placed = this._placed.filter(
       (candidate) => candidate._visible,
     ).length;
@@ -1001,6 +1075,7 @@ SceneGISVectorSymbols.prototype.clear = function () {
   this._placement?.iterator.return();
   this._placement = undefined;
   this._projection = undefined;
+  this._cover = undefined;
   for (const batch of this._groups.values()) {
     batch.resources.destroy();
   }
@@ -1009,6 +1084,7 @@ SceneGISVectorSymbols.prototype.clear = function () {
   }
   this._groups.clear();
   this._pickIds.clear();
+  this.owner._drawOrderDirty = true;
   this.batches.clear();
   this._previous = [];
   this._placed = [];

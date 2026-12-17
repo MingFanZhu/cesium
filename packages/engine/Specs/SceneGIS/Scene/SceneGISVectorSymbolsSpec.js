@@ -761,6 +761,8 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
     });
     const symbols = layer._symbols;
     const candidate = symbols._placed[0];
+    const cache = [...symbols._tileLayouts.values()][0].layers.get(0);
+    const index = cache.index;
     const atlas = [...symbols.assets.pages.values()][0].texture;
     for (const point of candidate.projected.text.quads[0].positions) {
       expect(point.z).toEqualEpsilon(12 + (point.x * 24) / 1024, 0.001);
@@ -772,6 +774,12 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
       return layer.tilesLoaded && symbols._placed[0]?.position.z === 22;
     });
     expect([...symbols.assets.pages.values()][0].texture).toBe(atlas);
+    expect([...symbols._tileLayouts.values()][0].layers.get(0).index).toBe(
+      index,
+    );
+    for (const point of symbols._placed[0].projected.text.quads[0].positions) {
+      expect(point.z).toEqualEpsilon(22 + (point.x * 24) / 1024, 0.001);
+    }
     expect(scene.pick(glyphCenter(symbols._placed[0]))?.id.featureId).toBe("1");
     expect(layer.statistics.symbolFailures).toBe(0);
     scene.primitives.remove(layer);
@@ -912,6 +920,43 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
     expect(runtime._previous[0].identity.featureId).toBe("1");
     expect(farPick.object).toBeUndefined();
     expect(request.calls.count()).toBe(2);
+  });
+
+  it("skips distant tiles during placement and indexes them when the camera approaches", async function () {
+    source = new SceneGISVectorTileSource({
+      url: "https://example.invalid/{z}/{x}/{y}",
+      tilingScheme: world.tilingScheme,
+      maximumLevel: 1,
+    });
+    spyOn(source, "requestTile").and.callFake((x, y) => {
+      const item = feature(y === 0 ? "north" : "south", 8);
+      item.geometry.parts[0][1] = 256 * 8;
+      return Promise.resolve(tile(x === 1 ? [item] : []));
+    });
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.resolveTo(bytes);
+    scene.camera.setView({
+      destination: new Cartesian3(1, -286, 3),
+      orientation: {
+        direction: Cartesian3.normalize(
+          new Cartesian3(0, 1, -0.1),
+          new Cartesian3(),
+        ),
+        up: Cartesian3.normalize(new Cartesian3(0, 0.1, 1), new Cartesian3()),
+      },
+    });
+    const layer = add();
+    await loaded(layer);
+    const runtime = layer._symbols;
+    const north = layer._sources.get("test").entries.get("1/1/0");
+    expect(north.state).toBe("ready");
+    expect(runtime._tileLayouts.has(north)).toBeFalse();
+    expect(runtime._placed[0].identity.featureId).toBe("south");
+    scene.camera.position.y = 226;
+    await loaded(layer);
+    expect(runtime._tileLayouts.has(north)).toBeTrue();
+    expect(scene.pick(glyphCenter(runtime._placed[0]), 1, 1).id.featureId).toBe(
+      "north",
+    );
   });
 
   it("keeps all in-view planar labels in orthographic and top-down perspective views", async function () {
@@ -2022,6 +2067,52 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
     expect(pixel()).toEqual([255, 0, 0, 255]);
   });
 
+  it("batches adjacent overlapping glyphs without relayout for an unrelated paint edit", async function () {
+    const lower = feature("lower", 2048, "A", 1);
+    const upper = feature("upper", 2048, "A", 2);
+    lower.properties.color = "red";
+    upper.properties.color = "blue";
+    spyOn(source, "requestTile").and.resolveTo(tile([lower, upper]));
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.resolveTo(bytes);
+    const layer = add([
+      {
+        id: "base",
+        type: "fill",
+        source: "test",
+        "source-layer": "data",
+        paint: { "fill-color": "red" },
+      },
+      definition(
+        "labels",
+        { "text-allow-overlap": true },
+        { "text-color": ["get", "color"] },
+      ),
+    ]);
+    await loaded(layer);
+    const runtime = layer._symbols;
+    const projection = runtime._projection;
+    const commits = runtime.statistics.placementCommits;
+    const draw = runtime.batches.get("labels")[0];
+    expect(layer.statistics.placedSymbols).toBe(2);
+    expect(layer.statistics.drawCommands).toBe(1);
+    expect(draw.renderCommands[0].count).toBe(12);
+    expect(scene.pick(new Cartesian2(30, 32), 1, 1).id.featureId).toBe("upper");
+    layer.opacity = 0.5;
+    const mixed = pixel();
+    expect(mixed[0]).toEqualEpsilon(64, 2);
+    expect(mixed[2]).toEqualEpsilon(128, 2);
+    layer.setPaintProperty("base", "fill-color", "blue");
+    runtime._nextPlacementTime = 0;
+    await loaded(layer);
+    expect(runtime._projection).toBe(projection);
+    expect(runtime.statistics.placementCommits).toBe(commits);
+    scene.camera.position.x += 0.5;
+    await loaded(layer);
+    expect(runtime._projection).not.toBe(projection);
+    expect(runtime.batches.get("labels")[0]).toBe(draw);
+    expect(runtime.statistics.placementCommits).toBeGreaterThan(commits);
+  });
+
   it("preserves overlapping feature paint and pick order across atlas pages", async function () {
     const lower = feature("lower", 2048, "AĀ", 1),
       upper = feature("upper", 2048, "ĀA", 2);
@@ -2042,6 +2133,8 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
     ]);
     await loaded(layer);
     expect(layer.statistics.placedSymbols).toBe(2);
+    // The middle two glyphs share a page. The first and last cannot cross it.
+    expect(layer.statistics.drawCommands).toBe(3);
     expect(pixel(37, 32)).toEqual([0, 0, 255, 255]);
     expect(scene.pick(new Cartesian2(37, 32), 1, 1).id.featureId).toBe("upper");
     layer.opacity = 0.5;
@@ -2121,6 +2214,44 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
     expect(layer.statistics.truncatedSymbols).toBe(1);
     expect(scene.pick(new Cartesian2(30, 32)).id.featureId).toBe("high");
   });
+  it("preserves placement on priority changes but invalidates different regions of the same ancestor", async function () {
+    source = new SceneGISVectorTileSource({
+      url: "https://example.invalid/{z}/{x}/{y}",
+      tilingScheme: world.tilingScheme,
+      maximumLevel: 1,
+    });
+    spyOn(source, "requestTile").and.callFake((x, y, level) =>
+      level === 0 ? Promise.resolve(tile()) : undefined,
+    );
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.resolveTo(bytes);
+    const layer = add();
+    await loaded(layer);
+    const state = layer._sources.get("test");
+    const runtime = layer._symbols;
+    runtime._placementBudget = 0;
+    const parent = state.visible[0];
+    scene.camera.position.z = 20;
+    scene.camera.position.x = -1;
+    scene.renderForSpecs();
+    const job = runtime._placement;
+    const first = state.visible[0];
+    expect(job).toBeDefined();
+    expect(state.render.get(parent).length).toBe(4);
+    scene.camera.position.x = 1;
+    scene.renderForSpecs();
+    expect(state.visible[0]).not.toBe(first);
+    expect(runtime._placement).toBe(job);
+    scene.camera.position.x = 40;
+    scene.renderForSpecs();
+    expect(state.render.get(parent).length).toBe(2);
+    const right = runtime._drawContent;
+    expect(right).toBeGreaterThan(job.content);
+    scene.camera.position.x = -40;
+    scene.renderForSpecs();
+    expect(state.render.get(parent).length).toBe(2);
+    expect(runtime._drawContent).toBeGreaterThan(right);
+  });
+
   it("retains label identity during delayed LOD replacement and deduplicates quantized border anchors without clipping glyphs", async function () {
     source = new SceneGISVectorTileSource({
       url: "https://example.invalid/{z}/{x}/{y}",
@@ -2168,7 +2299,8 @@ describe("SceneGIS/Scene/SceneGISVectorSymbols", function () {
       i < 80 && runtime.statistics.placementCommits === commits;
       i++
     ) {
-      scene.camera.position.x += 0.001;
+      // Reorder the same four published tiles on every step of the layout.
+      scene.camera.position.x = i % 2 === 0 ? 1 : -1;
       scene.renderForSpecs();
       expect(layer.statistics.placedSymbols).toBe(1);
       const shown = runtime._placed.find((candidate) => candidate.placed);

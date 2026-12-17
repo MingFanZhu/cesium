@@ -34,6 +34,7 @@ function snapshot(scene, terrain, referenceDepth, heights) {
   // instead of invoking that work for every anchor and glyph corner.
   return {
     terrain,
+    anchorKey: terrain?.anchorKey ?? terrain,
     minimumHeight: heights?.x ?? 0,
     maximumHeight: heights?.y ?? 0,
     planes,
@@ -104,28 +105,49 @@ function segmentBounds(scene, a, b) {
   return bounds;
 }
 
-function intersectsBounds(scene, bounds) {
+function intersectsBounds(
+  scene,
+  bounds,
+  minimumZ = bounds[2],
+  maximumZ = bounds[5],
+) {
   const eye = scene.camera.positionWC;
-  const minimum = [bounds[0] - eye.x, bounds[1] - eye.y, bounds[2] - eye.z];
-  const maximum = [bounds[3] - eye.x, bounds[4] - eye.y, bounds[5] - eye.z];
   if (bounds[0] > bounds[3]) {
     return false;
   }
+  const minX = bounds[0] - eye.x;
+  const minY = bounds[1] - eye.y;
+  const minZ = minimumZ - eye.z;
+  const maxX = bounds[3] - eye.x;
+  const maxY = bounds[4] - eye.y;
+  const maxZ = maximumZ - eye.z;
   for (const plane of scene.planes) {
-    let distance = plane[3];
-    for (let i = 0; i < 3; i++) {
-      distance += plane[i] * (plane[i] >= 0 ? maximum[i] : minimum[i]);
-    }
+    const distance =
+      plane[3] +
+      plane[0] * (plane[0] >= 0 ? maxX : minX) +
+      plane[1] * (plane[1] >= 0 ? maxY : minY) +
+      plane[2] * (plane[2] >= 0 ? maxZ : minZ);
     if (distance < 0) {
       return false;
     }
   }
   const direction = scene.camera.directionWC;
   const depth =
-    direction.x * (direction.x >= 0 ? minimum[0] : maximum[0]) +
-    direction.y * (direction.y >= 0 ? minimum[1] : maximum[1]) +
-    direction.z * (direction.z >= 0 ? minimum[2] : maximum[2]);
+    direction.x * (direction.x >= 0 ? minX : maxX) +
+    direction.y * (direction.y >= 0 ? minY : maxY) +
+    direction.z * (direction.z >= 0 ? minZ : maxZ);
   return depth <= scene.maximumAnchorDepth;
+}
+
+function intersectsRegion(scene, region) {
+  return intersectsBounds(scene, [
+    region.minimumX,
+    region.minimumY,
+    scene.minimumHeight,
+    region.maximumX,
+    region.maximumY,
+    scene.maximumHeight,
+  ]);
 }
 
 function terrainPoint(scene, x, y) {
@@ -136,13 +158,13 @@ function terrainPoint(scene, x, y) {
 }
 
 function attach(scene, candidate) {
-  if (candidate.terrain === scene.terrain) {
+  if (candidate.terrain === scene.anchorKey) {
     return;
   }
   const position = candidate.anchor.position;
   candidate.position = terrainPoint(scene, position.x, position.y);
   candidate.encoded = EncodedCartesian3.fromCartesian(candidate.position);
-  candidate.terrain = scene.terrain;
+  candidate.terrain = scene.anchorKey;
 }
 
 function depth(scene, point) {
@@ -375,7 +397,7 @@ function geometry(scene, candidate, shaped, text, metersPerPixel) {
     !reusable ||
     !cached ||
     cached.anchor !== candidate.anchor ||
-    cached.terrain !== scene.terrain ||
+    (mapPitch && cached.terrain !== scene.anchorKey) ||
     (mapPitch && cached.metersPerPixel !== metersPerPixel) ||
     cached.angle !== angle ||
     cached.flip !== flip ||
@@ -421,7 +443,7 @@ function geometry(scene, candidate, shaped, text, metersPerPixel) {
       }
     }
     cached = {
-      terrain: scene.terrain,
+      terrain: scene.anchorKey,
       anchor: candidate.anchor,
       metersPerPixel,
       angle,
@@ -677,6 +699,7 @@ function mapMetersPerPixel(scene, candidate, metersPerPixel) {
 
 /** Separates current glyph drawing from placement collision envelopes. @private */
 const SceneGISVectorSymbolProjection = {
+  intersectsRegion,
   visible,
   shape,
   geometry,

@@ -1,3 +1,4 @@
+import refine from "./_SceneGISVectorTileRefinement.js";
 import Cartesian2 from "../../../Core/Cartesian2.js";
 import Cartesian3 from "../../../Core/Cartesian3.js";
 import DeveloperError from "../../../Core/DeveloperError.js";
@@ -64,7 +65,7 @@ function selectLevel(frameState, scheme, level, limit, heights) {
   return tiles;
 }
 
-function screenSpaceError(frameState, tile, maximumDistance, heights) {
+function screenSpaceError(frameState, tile, maximumDistance, heights, height) {
   scratchLodTile.extent = tile.bounds;
   scratchLodTile.minimumHeight = heights?.x ?? 0;
   scratchLodTile.maximumHeight = heights?.y ?? 0;
@@ -74,11 +75,8 @@ function screenSpaceError(frameState, tile, maximumDistance, heights) {
     scratchLodTile,
     tile.bounds.width / 512,
     maximumDistance,
+    height,
   );
-}
-
-function compareTiles(a, b) {
-  return a.level - b.level || a.y - b.y || a.x - b.x;
 }
 
 function selectAdaptive(
@@ -87,6 +85,7 @@ function selectAdaptive(
   limit,
   maximumTiltedTileDistance,
   heights,
+  height,
 ) {
   const maximumDistance =
     SceneGISPlanarQuadtree.computeMaximumTiltedTileDistance(
@@ -104,54 +103,32 @@ function selectAdaptive(
   if (roots === undefined) {
     return undefined;
   }
-  const leaves = new Map(roots.map((tile) => [tile.key, tile]));
-  const queue = [];
-  function enqueue(tile) {
-    const error = screenSpaceError(frameState, tile, maximumDistance, heights);
-    // Use the same strict refinement threshold as planar imagery and terrain.
-    if (tile.level < source.maximumLevel && error > 2) {
-      queue.push({ tile, error });
-    }
+  function measure(tile) {
+    return screenSpaceError(frameState, tile, maximumDistance, heights, height);
   }
-  roots.forEach(enqueue);
-  while (queue.length > 0) {
-    queue.sort((a, b) => b.error - a.error || compareTiles(a.tile, b.tile));
-    const { tile } = queue.shift();
-    const children = [];
-    const level = tile.level + 1;
-    for (let dy = 0; dy < 2; dy++) {
-      for (let dx = 0; dx < 2; dx++) {
-        const x = tile.x * 2 + dx;
-        const y = tile.y * 2 + dy;
-        const bounds = scheme.tileXYToExtent(x, y, level);
-        if (visible(frameState, bounds, heights)) {
-          children.push({ x, y, level, bounds, key: `${level}/${x}/${y}` });
-        }
+  return refine(
+    roots,
+    limit,
+    source.maximumLevel,
+    (x, y, level) => {
+      const bounds = scheme.tileXYToExtent(x, y, level);
+      if (visible(frameState, bounds, heights)) {
+        return { x, y, level, bounds, key: `${level}/${x}/${y}` };
       }
-    }
-    // Replace the complete visible sibling set or retain the parent. Budget
-    // pressure must never remove coverage or coarsen the entire foreground.
-    if (leaves.size - 1 + children.length > limit) {
-      continue;
-    }
-    leaves.delete(tile.key);
-    for (const child of children) {
-      leaves.set(child.key, child);
-      enqueue(child);
-    }
-  }
-  return [...leaves.values()].sort(
-    (a, b) =>
-      screenSpaceError(frameState, b, maximumDistance, heights) -
-        screenSpaceError(frameState, a, maximumDistance, heights) ||
-      compareTiles(a, b),
+    },
+    measure,
   );
 }
 
 /** Bounded, coordinate-neutral planar view selection independent of terrain tiles. @private */
 const SceneGISVectorTileCover = {};
 
-SceneGISVectorTileCover.computeZoom = function (frameState, rootWidth) {
+SceneGISVectorTileCover.computeZoom = function (
+  frameState,
+  rootWidth,
+  viewport = frameState.context,
+) {
+  const { drawingBufferWidth, drawingBufferHeight } = viewport;
   const camera = frameState.camera;
   const position = camera.positionWC;
   const direction = camera.directionWC;
@@ -159,8 +136,8 @@ SceneGISVectorTileCover.computeZoom = function (frameState, rootWidth) {
     position.z === 0 ||
     direction.z === 0 ||
     position.z * direction.z >= 0 ||
-    frameState.context.drawingBufferHeight === 0 ||
-    frameState.context.drawingBufferWidth === 0
+    drawingBufferHeight === 0 ||
+    drawingBufferWidth === 0
   ) {
     return undefined;
   }
@@ -170,8 +147,8 @@ SceneGISVectorTileCover.computeZoom = function (frameState, rootWidth) {
   // The eye distance is already known. A round trip through a large world-space
   // target and Camera.getPixelSize adds translation/heading roundoff to zoom.
   const pixelSize = camera.frustum.getPixelDimensions(
-    frameState.context.drawingBufferWidth,
-    frameState.context.drawingBufferHeight,
+    drawingBufferWidth,
+    drawingBufferHeight,
     distance,
     frameState.pixelRatio,
     scratchPixelSize,
@@ -192,6 +169,7 @@ SceneGISVectorTileCover.select = function (
   limit,
   maximumTiltedTileDistance = Infinity,
   heights,
+  viewport = frameState.context,
 ) {
   const tiles = selectAdaptive(
     frameState,
@@ -199,6 +177,7 @@ SceneGISVectorTileCover.select = function (
     limit,
     maximumTiltedTileDistance,
     heights,
+    frameState._sceneGISObserverViewport ?? viewport.drawingBufferHeight,
   );
   if (tiles !== undefined) {
     return tiles;
