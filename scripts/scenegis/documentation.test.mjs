@@ -75,8 +75,12 @@ test(`source-derived metadata retains native, Widgets and every public SceneGIS 
 });
 
 test(`doclets contain semantic fields without AST, private entries or machine paths`, () => {
+  const ids = new Set(metadata.doclets.map((doclet) => doclet.id));
   for (const doclet of metadata.doclets) {
     assert.equal(doclet.id, doclet.longname);
+    if (doclet.memberof) {
+      assert.ok(ids.has(doclet.memberof), doclet.id);
+    }
     assert.notEqual(doclet.access, "private", doclet.id);
     assert.equal(doclet.undocumented, undefined, doclet.id);
     assert.equal(doclet.comment, undefined);
