@@ -639,10 +639,18 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
         flowSpeed: 0,
       }),
     );
-    await pollToPromise(() => {
+    // The MRT and single-frustum water shaders link independently. Their
+    // targets can exist while the atmosphere pass still defers the first draw.
+    const draws = spyOn(scene.context, "draw").and.callThrough();
+    const drawTimeout = { timeout: 30000 };
+    function renderAndCheckWaterDraw() {
+      draws.calls.reset();
+      borrowed.length = 0;
       render();
-      return taa._state.waterFramebuffer !== undefined;
-    });
+      return draws.calls.allArgs().some(([command]) => command.owner === water);
+    }
+    await pollToPromise(renderAndCheckWaterDraw, drawTimeout);
+    expect(taa._state.waterFramebuffer).toBeDefined();
     expect(borrowed.pop()).toBe(taa._state.depth.getColorTexture());
     expect(sample(taa._state.depth.getColorTexture())[0]).toEqualEpsilon(
       7000,
@@ -663,9 +671,13 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(scene.frameState._sceneGISWater.captureDraws).toBe(0);
     const multiWater = aerial();
     scene.logarithmicDepthFarToNearRatio = 1e9;
-    render();
+    const waterDrawn = renderAndCheckWaterDraw();
+    // The obsolete target must be released on the first frame of the switch.
     expect(finalTexture.isDestroyed()).toBe(true);
     expect(scene.frameState._sceneGISWater.finalDepth).toBeUndefined();
+    if (!waterDrawn) {
+      await pollToPromise(renderAndCheckWaterDraw, drawTimeout);
+    }
     expect(aerial()).toEqualEpsilon(multiWater, 0.005);
     scene.logarithmicDepthFarToNearRatio = 2;
     render();
