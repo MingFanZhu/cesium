@@ -102,9 +102,13 @@ for (const format of ["heightmap", "mesh"]) {
         JSON.stringify(world._surface._terrain._debug) ===
           JSON.stringify(terrainBefore);
       clippingPolygons.inverse = false;
-      for (const p of polygon.positions) {
-        p.x += 50;
-      }
+      const shifted = new C.ClippingPolygon({
+        positions: polygon.positions.map(
+          (p) => new C.Cartesian3(p.x + 50, p.y, p.z),
+        ),
+      });
+      clippingPolygons.remove(polygon);
+      clippingPolygons.add(shifted);
       viewer.render();
       const moved =
         world.pickTerrain(ray(0, 0)) !== undefined &&

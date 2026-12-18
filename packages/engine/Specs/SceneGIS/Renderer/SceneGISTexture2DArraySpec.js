@@ -1,7 +1,6 @@
+import { PixelDatatype, PixelFormat } from "@cesium/core";
 import {
   _SceneGISTexture2DArray as Texture2DArray,
-  PixelDatatype,
-  PixelFormat,
   Sampler,
 } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";

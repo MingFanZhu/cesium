@@ -1,12 +1,14 @@
 import inputs from "./_SceneGISPlanarGeometryInputs.js";
 import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
-import ArcType from "../../../Core/ArcType.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Color from "../../../Core/Color.js";
+import {
+  ArcType,
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  DeveloperError,
+} from "@cesium/core";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
 import HeightReference from "../../../Scene/HeightReference.js";
 import {
   getPlanarFillMaterial,

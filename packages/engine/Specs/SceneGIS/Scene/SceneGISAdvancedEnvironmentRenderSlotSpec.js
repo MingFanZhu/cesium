@@ -1,11 +1,5 @@
-import {
-  Cartesian2,
-  Cartesian3,
-  Ellipsoid,
-  Globe,
-  Pass,
-  RenderState,
-} from "../../../index.js";
+import { Cartesian2, Cartesian3, Ellipsoid } from "@cesium/core";
+import { Globe, Pass, RenderState } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
 import SceneGISEnvironmentEffectsPipeline from "../../../Source/SceneGIS/Scene/_private/Environment/_SceneGISEnvironmentEffectsPipeline.js";

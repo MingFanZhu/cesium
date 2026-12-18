@@ -5,7 +5,7 @@ import {
   OrthographicOffCenterFrustum,
   PerspectiveFrustum,
   PerspectiveOffCenterFrustum,
-} from "../../../../index.js";
+} from "@cesium/core";
 import SceneGISPlanarAtmosphereRenderer from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarAtmosphereRenderer.js";
 
 describe("SceneGIS/Scene/_private/SceneGISPlanarAtmosphereRenderer", function () {

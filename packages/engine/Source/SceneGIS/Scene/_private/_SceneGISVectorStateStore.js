@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import State from "../../Core/_private/_SceneGISVectorState.js";
 
 /** Layer-scoped immutable snapshots, independent of resident tile lifetimes. @private */

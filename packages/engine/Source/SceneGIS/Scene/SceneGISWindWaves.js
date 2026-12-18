@@ -1,10 +1,12 @@
-import Cartesian2 from "../../Core/Cartesian2.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import JulianDate from "../../Core/JulianDate.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  Cartesian2,
+  DeveloperError,
+  JulianDate,
+  PixelDatatype,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import Framebuffer from "../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../Renderer/PixelDatatype.js";
 import spectrum from "./_private/_SceneGISWindSpectrum.js";
 import WaveFFT from "./_private/_SceneGISWaveFFT.js";
 

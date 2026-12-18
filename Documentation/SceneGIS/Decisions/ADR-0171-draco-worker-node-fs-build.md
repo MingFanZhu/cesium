@@ -1,12 +1,20 @@
 # ADR-0171：Draco Worker 的 Node 内建模块打包兼容
 
-- Status: accepted；验证通过
+- Status: SGP-0061 于 Cesium 1.147 退役，SGP-0046 保留
 - Date: 2026-10-20
 - Scope: 构建维护，不创建新的运行时扩展
 - Upstream baseline: Cesium 1.144，`6d5d8b1f0725b6f831b336463f4b11c98023427b`
 - Upstream files / patches: `scripts/build.js` / SGP-0061；`packages/engine/Source/Scene/Scene.js` / SGP-0046
 
 ## 事实与决定
+
+Cesium 1.146 将 `bundleWorkers` 移入 `scripts/build-utilities.js`。SGP-0061 随函数迁移，验证夹具从 engine 的依赖位置解析 Draco。
+
+Cesium 1.147 的 [#13937](https://github.com/CesiumGS/cesium/pull/13937) 将 `draco3d` 固定为 `1.5.7`。
+确认 engine 实际加载的版本后，恢复官方的 `["fs", "path"]`。独立 ESM 与压缩 IIFE 均在浏览器式
+Worker 环境中通过了真实 WASM 网格解码，SGP-0061 退役。测试继续覆盖实际解码器的环境分支。
+若跳过 npm 的安装脚本，构建前运行 `gulp prepare`，确保 engine 的 WASM 与解码器来自同一版本。
+若以后依赖再次使用 `node:fs`，先用届时的官方构建器复现，再决定是否恢复补丁。
 
 `release → buildRelease → buildEngine → bundleWorkers` 先完成 engine ESM，再打包浏览器 Worker。
 原生 `decodeDraco.js` 使用 Draco 的通用 Emscripten 包装文件

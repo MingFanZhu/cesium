@@ -4,7 +4,8 @@ import {
   prepareStep,
 } from "../../../../Source/SceneGIS/Scene/_private/Gaussian/Paged/_SceneGISGaussianPagedPrepare.js";
 import { GaussianMacroChunkViewTolerances } from "../../../../Source/SceneGIS/Scene/_private/Gaussian/_SceneGISGaussianViewObservation.js";
-import { Matrix4, SceneGISGaussianPagedPrimitive } from "../../../../index.js";
+import { Matrix4 } from "@cesium/core";
+import { SceneGISGaussianPagedPrimitive } from "../../../../index.js";
 
 describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive/Render bridge", function () {
   function camera(x = 0, revision = 0) {

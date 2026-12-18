@@ -1,9 +1,14 @@
 import {
-  SceneGISGaussianPagedPrimitive,
+  BoxGeometry,
   Cartesian3,
   Color,
-  Globe,
+  ColorGeometryInstanceAttribute,
+  GeometryInstance,
   Matrix4,
+} from "@cesium/core";
+import {
+  SceneGISGaussianPagedPrimitive,
+  Globe,
   Transforms,
   SceneGISGaussianSegmentedPrimitive,
   SceneGISVideoProjection,
@@ -12,10 +17,7 @@ import {
   SceneGISPlanarExtent,
   Primitive,
   PrimitiveCollection,
-  GeometryInstance,
-  BoxGeometry,
   PerInstanceColorAppearance,
-  ColorGeometryInstanceAttribute,
   ClippingPlane,
   ClippingPlaneCollection,
 } from "../../../index.js";

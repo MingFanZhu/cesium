@@ -1,19 +1,21 @@
 import {
   Cartesian2,
   Cartesian3,
+  Color,
+  HeadingPitchRange,
+  Matrix4,
+  PixelDatatype,
+} from "@cesium/core";
+import {
   Cesium3DTileset,
   Cesium3DTileStyle,
   ClearCommand,
-  Color,
   Cesium3DTileColorBlendMode,
   DirectionalLight,
   DrawCommand,
   FramebufferManager,
-  HeadingPitchRange,
   ImageBasedLighting,
-  Matrix4,
   Pass,
-  PixelDatatype,
   SceneGISScreenSpaceReflections,
   SceneGISScreenSpaceIndirectLighting,
 } from "../../../index.js";
@@ -197,6 +199,21 @@ describe("SceneGIS/Scene/SceneGISDeferredPointCloud", function () {
     tileset.style = undefined;
     render();
     expectNative();
+  });
+  it("discards hidden points before deferred color, depth and picking with back-face culling", async function () {
+    const tileset = await tiles("PointCloudNormals");
+    tileset.pointCloudShading.backFaceCulling = true;
+    render();
+    expectNative();
+    const pixel = coverage().findIndex((v, i) => i % 4 === 3 && v > 0) >> 2;
+    const position = new Cartesian2(pixel % 64, 63 - Math.floor(pixel / 64));
+    expect(scene.pick(position)?.content).toBe(tileset.root.content);
+    expect(scene.pickPosition(position)).toBeDefined();
+    tileset.style = new Cesium3DTileStyle({ show: false });
+    render();
+    expect(occupied()).toBe(0);
+    expect(scene.pick(position)).toBeUndefined();
+    expect(scene.pickPosition(position)).toBeUndefined();
   });
   it("applies point color gamma after PBR and composes AO before that transform", async function () {
     const tileset = await tiles("PointCloudNormals");

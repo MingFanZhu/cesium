@@ -1,5 +1,5 @@
 import protobuf from "protobufjs/minimal.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 
 /** Glyph PBF decoding and deterministic, single-channel atlas packing. @private */
 const SceneGISVectorGlyphs = {

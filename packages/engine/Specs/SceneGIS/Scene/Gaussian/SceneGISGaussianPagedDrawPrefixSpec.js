@@ -1,12 +1,14 @@
 import {
   BoundingRectangle,
-  Buffer,
   Cartesian3,
-  ClearCommand,
   Color,
   Matrix3,
-  PassState,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  Buffer,
+  ClearCommand,
+  PassState,
   ShaderSource,
   _SceneGISGaussianPagedDrawPrefix as pagedDrawPrefix,
   _SceneGISGaussianPagedRender as PagedRender,

@@ -2,7 +2,7 @@
 
 /* eslint-disable no-unused-vars -- Public JSDoc types require runtime-resolvable imports. */
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import SceneGISPlanarExtent from "./SceneGISPlanarExtent.js";
 /* eslint-enable no-unused-vars */
 
@@ -19,9 +19,11 @@ function throwPropertyInstantiationError() {
  * 定义单个平面瓦片的只读 CPU 地形数据。具体数据须在未来网格消费者使用的相同表面三角形上插值。此接口不拥有 GPU、请求、Worker 或可销毁资源，不应直接实例化。
  *
  * @interface
- * @exception {DeveloperError} 此接口不能直接实例化。
  */
 class SceneGISPlanarTerrainData {
+  /**
+   * @exception {DeveloperError} 此接口不能直接实例化。
+   */
   constructor() {
     DeveloperError.throwInstantiationError();
   }

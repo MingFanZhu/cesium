@@ -2,8 +2,7 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import defined from "../../../../Core/defined.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
+import { DeveloperError, defined } from "@cesium/core";
 import { validatePagePayload } from "./_SceneGISGaussianStreamPackFormat.js";
 import {
   compareGaussianStreamWorkPriority,

@@ -1,16 +1,18 @@
 import {
   BoxGeometry,
   Cartesian3,
+  Color,
+  ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  JulianDate,
+  Matrix4,
+} from "@cesium/core";
+import {
   Cesium3DTileset,
   Cesium3DTileStyle,
   ClassificationPrimitive,
   ClassificationType,
-  Color,
-  ColorGeometryInstanceAttribute,
   ContextLimits,
-  GeometryInstance,
-  JulianDate,
-  Matrix4,
   Model,
   Resource,
   SceneGISLightCollection,

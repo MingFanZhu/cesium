@@ -2,8 +2,7 @@
 
 /* eslint-disable no-unused-vars -- Public JSDoc types require runtime-resolvable imports. */
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Event from "../../Core/Event.js";
+import { DeveloperError, Event } from "@cesium/core";
 import Request from "../../Core/Request.js";
 import SceneGISPlanarTerrainData from "./SceneGISPlanarTerrainData.js";
 import SceneGISPlanarTilingScheme from "./SceneGISPlanarTilingScheme.js";
@@ -22,9 +21,11 @@ function throwPropertyInstantiationError() {
  * 定义平面切片方案所用地形提供者的结构契约。实现须提供完整零级根瓦片，构造后同步就绪，全部高度与几何误差以米表示。此类型不应直接实例化。
  *
  * @interface
- * @exception {DeveloperError} 此接口不能直接实例化。
  */
 class SceneGISPlanarTerrainProvider {
+  /**
+   * @exception {DeveloperError} 此接口不能直接实例化。
+   */
   constructor() {
     DeveloperError.throwInstantiationError();
   }

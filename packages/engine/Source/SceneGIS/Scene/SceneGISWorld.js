@@ -1,14 +1,16 @@
 // @ts-check
 
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 
 /**
  * 定义 {@link Scene} 所有的主世界生命周期契约。实现在场景构造时选择，并与此接口保持结构兼容。此类型不应直接实例化。
  *
  * @interface
- * @exception {DeveloperError} 此接口不能直接实例化。
  */
 class SceneGISWorld {
+  /**
+   * @exception {DeveloperError} 此接口不能直接实例化。
+   */
   constructor() {
     DeveloperError.throwInstantiationError();
   }
@@ -25,6 +27,7 @@ class SceneGISWorld {
    *
    * @type {boolean}
    * @readonly
+   * @constant
    */
   tilesLoaded;
 

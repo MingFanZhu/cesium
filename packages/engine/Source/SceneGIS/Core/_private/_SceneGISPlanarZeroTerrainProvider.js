@@ -1,5 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Event from "../../../Core/Event.js";
+import { DeveloperError, Event } from "@cesium/core";
 import SceneGISPlanarHeightmapTerrainData from "../SceneGISPlanarHeightmapTerrainData.js";
 
 /** Supplies zero-height terrain in the World's canonical tile coordinates. @private */

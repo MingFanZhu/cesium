@@ -1,4 +1,5 @@
-import { Cartesian3, Matrix4, SceneGISWindSimulation } from "../../../index.js";
+import { Cartesian3, Matrix4 } from "@cesium/core";
+import { SceneGISWindSimulation } from "../../../index.js";
 import model from "../../../Source/SceneGIS/Core/_private/_SceneGISWindModel.js";
 
 describe("SceneGIS/Core/SceneGISWindModel", function () {

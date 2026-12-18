@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
-import WebGLConstants from "../../../Core/WebGLConstants.js";
+import { Cartesian3, RuntimeError, WebGLConstants } from "@cesium/core";
 import Sync from "../../../Renderer/Sync.js";
 
 function readCell(simulation, cell, index) {

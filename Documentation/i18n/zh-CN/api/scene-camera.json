@@ -2339,8 +2339,8 @@
     {
       "id": "Scene#logarithmicDepthBuffer",
       "field": "description",
-      "sourceHash": "sha256:6a84553f12dc9f2d45e199c63c5e488926f0d26757d7913dda32ea9d34735627",
-      "text": "是否使用对数深度缓冲。启用后可减少多视锥中的视锥数量，从而提升性能。此属性依赖 fragmentDepth 支持。"
+      "sourceHash": "sha256:0b7f885efc0b32be346a92ea2ed34879e5937be03cd83b878255f62785d95fa4",
+      "text": "是否使用对数深度缓冲区。启用后可减少多视锥渲染所需的视锥数量，提高性能。此属性依赖 fragmentDepth 支持。"
     },
     {
       "id": "Scene#logarithmicDepthFarToNearRatio",
@@ -3775,6 +3775,12 @@
       "field": "returns/0/description",
       "sourceHash": "sha256:10c8d3ce5b1793daede61b7e7f85fcbf26b07718beee2c54e84e7de8902f9bad",
       "text": "缩放成功时兑现为 true 的 Promise；若目标当前未在场景中可视化，或缩放已取消，则兑现为 false。"
+    },
+    {
+      "id": "CameraLike",
+      "field": "description",
+      "sourceHash": "sha256:0293b2687cdac3ec7c2339dc4dbb2159ee2559603a9eb76dd121e5f3262f3264",
+      "text": "包含相机位置、方向和上方向向量的对象，例如 {@link Camera}。"
     }
   ]
 }

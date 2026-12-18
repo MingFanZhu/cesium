@@ -1,4 +1,4 @@
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import Scene from "../../Scene/Scene.js";
 import composite from "../../Shaders/SceneGIS/Reflections/SceneGISSSRComposite.js";
 import TextureUnitCapture from "../Renderer/_private/_SceneGISTextureUnitCapture.js";
@@ -130,11 +130,6 @@ function lightingRole(source, keyword) {
  * 按需采集场景渲染提交的纹理单元占用。实例初始关闭。每个渲染 Context 只允许一个存活实例。
  * 采集由业务代码手动启停，使用原生绘制已有的链接信息。调用方已取得的快照在工具或场景销毁后仍然有效。
  *
- * @alias SceneGISTextureUnitInspector
- * @constructor
- * @param {SceneGISTextureUnitInspector.Options} options 创建选项。
- * @exception {DeveloperError} 场景已销毁、Context 已有实例或明细上限无效。
- *
  * @example
  * const inspector = new Cesium.SceneGISTextureUnitInspector({ scene });
  * inspector.start("点云颜色修正");
@@ -148,6 +143,10 @@ class SceneGISTextureUnitInspector {
   #capture;
   #report;
 
+  /**
+   * @param {SceneGISTextureUnitInspector.Options} options 创建选项。
+   * @exception {DeveloperError} 场景已销毁、Context 已有实例或明细上限无效。
+   */
   constructor(options) {
     const scene = options?.scene;
     const maxRecords =

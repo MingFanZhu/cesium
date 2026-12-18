@@ -46,12 +46,6 @@ out vec3 v_atmosphereMieColor;
 out float v_atmosphereOpacity;
 #endif
 
-#ifdef ENABLE_CLIPPING_POLYGONS
-// SCENEGIS_PATCH_BEGIN SGP-0070: Interpolate RTC positions instead of rounded spherical angles.
-out vec3 v_sceneGISClippingPosition;
-// SCENEGIS_PATCH_END SGP-0070
-#endif
-
 // These functions are generated at runtime.
 vec4 getPosition(vec3 position, float height, vec2 textureCoordinates);
 float get2DYPositionFraction(vec2 textureCoordinates);
@@ -212,12 +206,6 @@ void main()
 
     v_normalMC = normalMC;
     v_normalEC = czm_normal3D * v_normalMC;
-#endif
-
-#ifdef ENABLE_CLIPPING_POLYGONS
-    // SCENEGIS_PATCH_BEGIN SGP-0070: Project the actual terrain fragment, including height and skirts.
-    v_sceneGISClippingPosition = position;
-    // SCENEGIS_PATCH_END SGP-0070
 #endif
 
 #if defined(FOG) || (defined(GROUND_ATMOSPHERE) && !defined(PER_FRAGMENT_GROUND_ATMOSPHERE))

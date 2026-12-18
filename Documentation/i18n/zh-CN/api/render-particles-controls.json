@@ -5,44 +5,44 @@
     {
       "id": "BlendOption.OPAQUE_AND_TRANSLUCENT",
       "field": "description",
-      "sourceHash": "sha256:3dc524e522a727da6ae830294dc0ce75f37a9b1a5fe5ee098ea278ce66c3f7fc",
-      "text": "集合中的广告牌、点或标签同时包含不透明和半透明部分。"
+      "sourceHash": "sha256:75c871525b9d1bdca01b70796c23c0749fb140c5df08e216f6dd9449e07b78d2",
+      "text": "集合内既有不透明图元，也有半透明图元。每个图元按自身的不透明度绘制。"
     },
     {
       "id": "BlendOption.OPAQUE",
       "field": "description",
-      "sourceHash": "sha256:1bbeeb07195f994838aba150faa8483ab00e37587c93ed5cfe7726c2be109402",
-      "text": "集合中的广告牌、点或标签全部为不透明。"
+      "sourceHash": "sha256:5eb5ac0e343b3beab4491ac3abc2dc52cd521835726ab57d60c6740fc89ede02",
+      "text": "集合中的图元均完全不透明。"
     },
     {
       "id": "BlendOption.TRANSLUCENT",
       "field": "description",
-      "sourceHash": "sha256:e27363e27b88991d698c6e04e50f7b8aefbfca45f6e257d1efd5196c7d656901",
-      "text": "集合中的广告牌、点或标签全部为半透明。"
+      "sourceHash": "sha256:037a10cdfd9cd35934b610fdd3a86b6564c4a6bb3ec2351ba6f206489692d7b8",
+      "text": "集合中的图元均为半透明图元。"
     },
     {
       "id": "BlendOption",
       "field": "description",
-      "sourceHash": "sha256:567845dcf9813c61016aeabf4d30759bdc94f976bdbd51ac29a2fbc5f8f963ea",
-      "text": "决定广告牌、点和标签的不透明及半透明部分如何与场景混合。"
+      "sourceHash": "sha256:d93900aeeeff3e705fc818dc6809af4fe34b41af20ce5a111fdbc815730817ea",
+      "text": "决定集合内图元的不透明部分和半透明部分如何与场景混合。各集合为每个选项选择的渲染通道、混合方式和深度处理方式有所不同，详见相应集合的 <code>blendOption</code> 文档。"
     },
     {
       "id": "BlendOption",
       "field": "properties/OPAQUE_AND_TRANSLUCENT/description",
-      "sourceHash": "sha256:3dc524e522a727da6ae830294dc0ce75f37a9b1a5fe5ee098ea278ce66c3f7fc",
-      "text": "集合中的广告牌、点或标签同时包含不透明和半透明部分。"
+      "sourceHash": "sha256:75c871525b9d1bdca01b70796c23c0749fb140c5df08e216f6dd9449e07b78d2",
+      "text": "集合内既有不透明图元，也有半透明图元。每个图元按自身的不透明度绘制。"
     },
     {
       "id": "BlendOption",
       "field": "properties/OPAQUE/description",
-      "sourceHash": "sha256:1bbeeb07195f994838aba150faa8483ab00e37587c93ed5cfe7726c2be109402",
-      "text": "集合中的广告牌、点或标签全部为不透明。"
+      "sourceHash": "sha256:5eb5ac0e343b3beab4491ac3abc2dc52cd521835726ab57d60c6740fc89ede02",
+      "text": "集合中的图元均完全不透明。"
     },
     {
       "id": "BlendOption",
       "field": "properties/TRANSLUCENT/description",
-      "sourceHash": "sha256:e27363e27b88991d698c6e04e50f7b8aefbfca45f6e257d1efd5196c7d656901",
-      "text": "集合中的广告牌、点或标签全部为半透明。"
+      "sourceHash": "sha256:037a10cdfd9cd35934b610fdd3a86b6564c4a6bb3ec2351ba6f206489692d7b8",
+      "text": "集合中的图元均为半透明图元。"
     },
     {
       "id": "BoxEmitter",
@@ -115,12 +115,6 @@
       "field": "params/radius/description",
       "sourceHash": "sha256:0824b65f934deca7fbb7c053d74de46d4310e5417b1d61e385b77445f90be59a",
       "text": "圆的半径，单位为米。"
-    },
-    {
-      "id": "CircleEmitter#angle",
-      "field": "description",
-      "sourceHash": "sha256:90e1fde26c010a0672895811bd3b73490d474168acfbf4ae908a73188fd53116",
-      "text": "圆锥的角度，单位为弧度。"
     },
     {
       "id": "CircleEmitter#radius",
@@ -244,7 +238,7 @@
     },
     {
       "id": "DistanceDisplayCondition",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:c6342b63719bfe7b4f0d7dd95cb80f1bafc577d1cad106dd9a2a2f5a9c2513ed",
       "text": "根据到相机的距离确定可见性。"
     },
@@ -317,8 +311,8 @@
     {
       "id": "HeightReference.CLAMP_TO_TERRAIN",
       "field": "description",
-      "sourceHash": "sha256:bd860419ad360f9813a36e60b68294d1cca4ec2c62236e4c890f9ed566f13e42",
-      "text": "将位置贴合到地形。"
+      "sourceHash": "sha256:1444500cf07708dbfa2432af9e0eed43dda01742aa77de60ea6c740026c9f412",
+      "text": "位置贴合至地形表面。"
     },
     {
       "id": "HeightReference.NONE",
@@ -365,8 +359,8 @@
     {
       "id": "HeightReference",
       "field": "properties/CLAMP_TO_TERRAIN/description",
-      "sourceHash": "sha256:bd860419ad360f9813a36e60b68294d1cca4ec2c62236e4c890f9ed566f13e42",
-      "text": "将位置贴合到地形。"
+      "sourceHash": "sha256:1444500cf07708dbfa2432af9e0eed43dda01742aa77de60ea6c740026c9f412",
+      "text": "位置贴合至地形表面。"
     },
     {
       "id": "HeightReference",
@@ -484,7 +478,7 @@
     },
     {
       "id": "NearFarScalar",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:5fefb6b80affdd36622d2b9058d92c5c9e9e3695d031bacb8f5df6859ec5e121",
       "text": "表示眼空间中近距离和远距离对应的标量值上下界。"
     },
@@ -1183,6 +1177,12 @@
       "field": "properties/TOP/description",
       "sourceHash": "sha256:8d96b7d4a596c57466250f121e4b2cc21309248f1537b80e16b463a0b2588587",
       "text": "原点位于对象顶部。"
+    },
+    {
+      "id": "ConeEmitter#angle",
+      "field": "description",
+      "sourceHash": "sha256:90e1fde26c010a0672895811bd3b73490d474168acfbf4ae908a73188fd53116",
+      "text": "圆锥的角度，单位为弧度。"
     }
   ]
 }

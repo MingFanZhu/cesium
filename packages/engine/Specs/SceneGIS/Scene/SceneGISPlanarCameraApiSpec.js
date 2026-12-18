@@ -1,6 +1,5 @@
 import {
   BoundingSphere,
-  Camera,
   Cartesian2,
   Cartesian3,
   GeographicProjection,
@@ -11,6 +10,9 @@ import {
   OrthographicOffCenterFrustum,
   PerspectiveOffCenterFrustum,
   Ray,
+} from "@cesium/core";
+import {
+  Camera,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

@@ -11,9 +11,7 @@ import {
 
 import { computeSegmentedAtlasPageFootprint } from "../../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianSegmentedAssetPageOwnership.js";
 import TaskProcessor from "../../../../Source/Core/TaskProcessor.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
-import PolygonHierarchy from "../../../../Source/Core/PolygonHierarchy.js";
+import { Cartesian3, Matrix4, PolygonHierarchy } from "@cesium/core";
 import SceneGISModelFlatten from "../../../../Source/SceneGIS/Scene/SceneGISModelFlatten.js";
 
 describe("SceneGIS/Scene/SceneGISGaussianSegmentedGlobalSorter", function () {

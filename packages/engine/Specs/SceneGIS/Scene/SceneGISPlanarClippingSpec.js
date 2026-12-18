@@ -1,18 +1,20 @@
 import {
   Cartesian2,
   Cartesian3,
-  ClippingPlane,
-  ClippingPlaneCollection,
-  ClippingPolygon,
-  ClippingPolygonCollection,
   Color,
-  ContextLimits,
   Event,
-  Material,
   Matrix3,
   Matrix4,
   OrthographicFrustum,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  ClippingPlane,
+  ClippingPlaneCollection,
+  ClippingPolygon,
+  ClippingPolygonCollection,
+  ContextLimits,
+  Material,
   SceneTransforms,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
@@ -45,6 +47,8 @@ describe("SceneGIS/Scene/SceneGISPlanarClipping", function () {
     });
     scene = createScene({ canvas: createCanvas(size, size) });
     scene._initializeWorld(world);
+    // Compare terrain and clear colors without aerial perspective on the skirt.
+    scene.environmentEffects.enabled = false;
     scene.backgroundColor = Color.BLUE;
     scene.camera.position = new Cartesian3(offset, offset, 500);
     scene.camera.direction = new Cartesian3(0, 0, -1);
@@ -305,7 +309,62 @@ describe("SceneGIS/Scene/SceneGISPlanarClipping", function () {
     expectVisible(0, 64, true);
   });
 
-  it("publishes mutable native polygon positions only during normal renders", function () {
+  it("keeps XY zero, cloned holes and overlapping polygons consistent on CPU and GPU", function () {
+    setup();
+    const region = new ClippingPolygon({
+      positions: polygon([
+        [0, 0],
+        [112, 0],
+        [112, 112],
+        [0, 112],
+      ]).positions,
+      holes: [
+        polygon([
+          [16, 16],
+          [96, 16],
+          [96, 96],
+          [16, 96],
+        ]).positions,
+      ],
+    });
+    const copy = ClippingPolygon.clone(
+      region,
+      polygon([
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ]),
+    );
+    expect(Object.isFrozen(copy.holes[0][0])).toBeTrue();
+    const polygons = new ClippingPolygonCollection({ polygons: [copy] });
+    world.clippingPolygons = polygons;
+    scene.renderForSpecs();
+    const clipping = world._surface._clipping;
+    function check(x, visible) {
+      expectVisible(x, 48, visible);
+      expect(clipping.isClipped(position(x, 48))).toBe(!visible);
+    }
+    check(8, false);
+    check(48, true);
+    polygons.add(
+      polygon([
+        [32, 32],
+        [64, 32],
+        [64, 64],
+        [32, 64],
+      ]),
+    );
+    scene.renderForSpecs();
+    check(48, false);
+    check(80, true);
+    polygons.inverse = true;
+    scene.renderForSpecs();
+    check(48, true);
+    check(80, false);
+    expect(polygons._vectorCollectionData).toBeUndefined();
+  });
+
+  it("publishes immutable polygon replacements only during normal renders", function () {
     setup();
     const region = polygon([
       [-96, -96],
@@ -319,9 +378,14 @@ describe("SceneGIS/Scene/SceneGISPlanarClipping", function () {
     scene.renderForSpecs();
     const clipping = world._surface._clipping;
     expect(clipping.isClipped(position(-64, 0))).toBe(true);
-    for (const p of region.positions) {
-      p.x += 128;
-    }
+    const moved = polygon([
+      [32, -96],
+      [96, -96],
+      [96, 96],
+      [32, 96],
+    ]);
+    world.clippingPolygons.remove(region);
+    world.clippingPolygons.add(moved);
     expect(clipping.isClipped(position(-64, 0))).toBe(true);
     expect(clipping.isClipped(position(64, 0))).toBe(false);
     const before = { ...clipping._debug };
@@ -442,18 +506,30 @@ describe("SceneGIS/Scene/SceneGISPlanarClipping", function () {
     scene.renderForSpecs();
     const clipping = world._surface._clipping;
     const before = { ...clipping._debug };
-    region.positions[1].x = Number.NaN;
+    const polygons = world.clippingPolygons;
+    const invalid = polygon([
+      [-48, -48],
+      [Number.NaN, -48],
+      [48, 48],
+      [-48, 48],
+    ]);
+    polygons.remove(region);
+    polygons.add(invalid);
     expect(() => scene.renderForSpecs()).toThrowDeveloperError();
     expect(clipping._debug).toEqual(before);
     expect(clipping.isClipped(position(0, 0))).toBe(true);
-    region.positions[1].x = 48;
-    const swap = region.positions[1];
-    region.positions[1] = region.positions[2];
-    region.positions[2] = swap;
+    const crossing = polygon([
+      [-48, -48],
+      [48, 48],
+      [48, -48],
+      [-48, 48],
+    ]);
+    polygons.remove(invalid);
+    polygons.add(crossing);
     expect(() => scene.renderForSpecs()).toThrowDeveloperError();
     expect(clipping._debug).toEqual(before);
-    region.positions[2] = region.positions[1];
-    region.positions[1] = swap;
+    polygons.remove(crossing);
+    polygons.add(region);
     world.clippingPlanes = new ClippingPlaneCollection({
       planes: [new ClippingPlane(Cartesian3.UNIT_X, 0)],
       modelMatrix: Matrix4.fromScale(new Cartesian3(0, 0, 0)),

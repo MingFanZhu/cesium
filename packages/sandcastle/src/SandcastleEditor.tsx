@@ -73,7 +73,7 @@ function SandcastleEditor({
   html: string;
   onJsChange: OnChange;
   onHtmlChange: OnChange;
-  onRun: () => void;
+  onRun: (trigger: "button" | "keyboard") => void;
   setJs: (newCode: string) => void;
   readOnly: boolean;
   activeTab: "js" | "html";
@@ -139,7 +139,7 @@ function SandcastleEditor({
     monaco.editor.addCommand({
       id: "run-sandcastle",
       run: () => {
-        onRunSandcastle();
+        onRunSandcastle("keyboard");
       },
     });
 
@@ -173,6 +173,8 @@ function SandcastleEditor({
     monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
       target: monaco.languages.typescript.ScriptTarget.ESNext,
       allowNonTsExtensions: true,
+      // Resolves imports of the workspace packages to their types under file:///node_modules/
+      moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
     });
 
     monaco.languages.registerDocumentFormattingEditProvider("javascript", {
@@ -220,10 +222,10 @@ function SandcastleEditor({
     }[] = [
       {
         url: typeImportPaths["cesium"],
-        filename: "ts:cesium.d.ts",
+        filename: "file:///node_modules/cesium/index.d.ts",
         transformTypes(typesContent: string) {
           // define a "global" variable so types work even with out the import statement
-          return `${typesContent}\nvar Cesium: typeof import('cesium');`;
+          return `${typesContent}\ndeclare global {\n  var Cesium: typeof import('cesium');\n}`;
         },
       },
       {
@@ -244,7 +246,7 @@ function SandcastleEditor({
     for (const extraName of extraImportNames) {
       typeImports.push({
         url: typeImportPaths[extraName],
-        filename: `ts:${extraName.replace(/@\//, "-")}.d.ts`,
+        filename: `file:///node_modules/${extraName}/index.d.ts`,
       });
     }
 
@@ -355,7 +357,7 @@ Sandcastle.addToolbarMenu(${variableName});`);
             </DropdownMenu.Content>
           </DropdownMenu.Provider>
           <Tooltip content="Run Sandcastle" placement="bottom">
-            <Button tone="accent" onClick={() => onRunSandcastle()}>
+            <Button tone="accent" onClick={() => onRunSandcastle("button")}>
               <Icon href={play} /> Run <Kbd variant="solid">F8</Kbd>
             </Button>
           </Tooltip>

@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../Source/Core/Cartesian3.js";
-import ComponentDatatype from "../../../Source/Core/ComponentDatatype.js";
-import PrimitiveType from "../../../Source/Core/PrimitiveType.js";
+import { Cartesian3, ComponentDatatype, PrimitiveType } from "@cesium/core";
 import SceneGISPlanarPolygonGeometry from "../../../Source/SceneGIS/Core/SceneGISPlanarPolygonGeometry.js";
 
 describe("SceneGIS/Core/SceneGISPlanarPolygonGeometry", function () {

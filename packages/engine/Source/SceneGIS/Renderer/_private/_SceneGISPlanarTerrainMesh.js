@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import TerrainProvider from "../../../Core/TerrainProvider.js";
 
 function hasValidNormals(result, vertexCount) {

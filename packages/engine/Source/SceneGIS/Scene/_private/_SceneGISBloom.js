@@ -1,4 +1,4 @@
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
+import { PixelDatatype } from "@cesium/core";
 
 function setDatatype(stage, datatype) {
   if (stage.length !== undefined) {

@@ -1,5 +1,4 @@
-import Color from "../../../../Source/Core/Color.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
+import { Color, Matrix4 } from "@cesium/core";
 import SceneGISGaussianSegmentedPrimitive from "../../../../Source/SceneGIS/Scene/SceneGISGaussianSegmentedPrimitive.js";
 import * as Engine from "../../../../index.js";
 

@@ -1,13 +1,15 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Intersect from "../../Core/Intersect.js";
-import JulianDate from "../../Core/JulianDate.js";
-import Matrix3 from "../../Core/Matrix3.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import Quaternion from "../../Core/Quaternion.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  DeveloperError,
+  Intersect,
+  JulianDate,
+  Matrix3,
+  Matrix4,
+  Quaternion,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import SceneMode from "../../Scene/SceneMode.js";
 import ShaderPreparation from "../Renderer/_private/_SceneGISShaderPreparation.js";
 import Solver from "./_private/_SceneGISFluidSolver.js";

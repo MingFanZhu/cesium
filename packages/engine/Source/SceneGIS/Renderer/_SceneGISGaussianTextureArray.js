@@ -1,5 +1,4 @@
-import DeveloperError from "../../Core/DeveloperError.js";
-import destroyObject from "../../Core/destroyObject.js";
+import { DeveloperError, destroyObject } from "@cesium/core";
 
 /** RGBA32UI storage for immutable Gaussian Core/SH pages. @private */
 class _SceneGISGaussianTextureArray {

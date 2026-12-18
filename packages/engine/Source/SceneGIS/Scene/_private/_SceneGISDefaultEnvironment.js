@@ -1,5 +1,4 @@
-import defined from "../../../Core/defined.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
+import { Cartesian3, defined } from "@cesium/core";
 import SceneGISEnvironmentEffects from "../SceneGISEnvironmentEffects.js";
 import SceneGISPlanarEnvironment from "../SceneGISPlanarEnvironment.js";
 import SceneGISPlanarWorld from "../SceneGISPlanarWorld.js";

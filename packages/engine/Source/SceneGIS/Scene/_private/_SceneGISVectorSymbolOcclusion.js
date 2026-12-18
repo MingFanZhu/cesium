@@ -1,10 +1,7 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Color from "../../../Core/Color.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { Cartesian2, Color, PixelDatatype, PixelFormat } from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 

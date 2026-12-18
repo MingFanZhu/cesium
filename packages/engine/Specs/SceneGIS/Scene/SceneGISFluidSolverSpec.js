@@ -1,9 +1,5 @@
-import {
-  Cartesian3,
-  Framebuffer,
-  Quaternion,
-  _SceneGISFluidSolver as Solver,
-} from "../../../index.js";
+import { Cartesian3, Quaternion } from "@cesium/core";
+import { Framebuffer, _SceneGISFluidSolver as Solver } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";
 
 describe("SceneGIS/Scene/SceneGISFluidSolver", function () {

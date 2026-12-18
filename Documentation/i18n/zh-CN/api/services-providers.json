@@ -232,7 +232,7 @@
     },
     {
       "id": "CartographicGeocoderService",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:4b7b3008b458aa9b9020c98930855884673ef435b746442a1f2f8789a12bec37",
       "text": "解析包含经纬度及可选高度的地理编码查询。格式为 `longitude latitude (height)`，经纬度单位为度，高度单位为米。"
     },
@@ -2137,6 +2137,36 @@
       "field": "params/urlTemplate/description",
       "sourceHash": "sha256:8d2b6322ebbcebccb3177c2d5ef3abd14bcf4409097b3e8ce3552a69e202eeed",
       "text": "包含 {z}、{x}、{y} 占位符的 URL 模板。"
+    },
+    {
+      "id": "MVTDataProvider.fromUrl",
+      "field": "params/options.heightReference/description",
+      "sourceHash": "sha256:81c45e4a742a1f7d3686d290a4a9077235bd7440d6b0629753ccaeb0f473266a",
+      "text": "将解码后的点、线和多边形贴合到指定表面。{@link HeightReference.CLAMP_TO_TERRAIN} 贴合地球表面，{@link HeightReference.CLAMP_TO_3D_TILE} 贴合 3D Tiles 和模型，{@link HeightReference.CLAMP_TO_GROUND} 同时贴合两类表面。必须提供 <code>options.scene</code>。"
+    },
+    {
+      "id": "MVTDataProvider.fromUrl",
+      "field": "params/options.scene/description",
+      "sourceHash": "sha256:62c9168b2f57187399a688ed789b41a76a3e02b10aea68b30a6dc840b13bb7de",
+      "text": "用于渲染所生成瓦片集的场景。当 <code>options.heightReference</code> 设为贴合模式时，必须提供此项。"
+    },
+    {
+      "id": "MVTDataProvider#featureLayers",
+      "field": "description",
+      "sourceHash": "sha256:9d486a52b38335c6da6c3136b9330b4ce7438723c1de6eb60bcf0d0807ae6d5e",
+      "text": "此实例提供的要素图层，每个 MVT 源图层对应一个要素图层。加载首个包含该图层要素的瓦片时才会添加图层，因此图层顺序取决于瓦片的加载顺序。请使用 {@link FeatureLayerCollection#getByName} 查找图层。"
+    },
+    {
+      "id": "UrlTemplate3DTilesDataProvider",
+      "field": "params/options.heightReference/description",
+      "sourceHash": "sha256:e8a761e24fec43b9d5d659c195cd3de25494d0c8ec0e089aed83b3a2c8c577b1",
+      "text": "将矢量内容贴合到指定表面。必须提供 <code>options.scene</code>。"
+    },
+    {
+      "id": "UrlTemplate3DTilesDataProvider",
+      "field": "params/options.scene/description",
+      "sourceHash": "sha256:62c9168b2f57187399a688ed789b41a76a3e02b10aea68b30a6dc840b13bb7de",
+      "text": "用于渲染所生成瓦片集的场景。当 <code>options.heightReference</code> 设为贴合模式时，必须提供此项。"
     }
   ]
 }

@@ -7,7 +7,7 @@ export async function getDistributionSymbols() {
   const names = new Set(["VERSION"]);
   const aliases = new Map();
   const sources = new Map();
-  for (const workspace of ["engine", "widgets"]) {
+  for (const workspace of ["core", "gltf", "engine", "widgets"]) {
     const filename = `packages/${workspace}/index.js`;
     const file = ts.createSourceFile(
       filename,
@@ -19,6 +19,13 @@ export async function getDistributionSymbols() {
         !ts.isExportDeclaration(statement) ||
         !statement.exportClause ||
         !ts.isNamedExports(statement.exportClause)
+      ) {
+        continue;
+      }
+      // The combined build exports the original core definitions, without engine's compatibility proxies.
+      if (
+        workspace === "engine" &&
+        statement.moduleSpecifier.text.startsWith("./Source/Core/Deprecated/")
       ) {
         continue;
       }

@@ -4,65 +4,47 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { buildCesium, buildEngine, buildWidgets } from "../build.js";
+import { buildCore } from "../../packages/core/scripts/build.js";
+import { buildGltf } from "../../packages/gltf/scripts/build.js";
+import { buildEngine } from "../../packages/engine/scripts/build.js";
+import { buildWidgets } from "../../packages/widgets/scripts/build.js";
+import { buildCesium } from "../build.js";
 
-import { getDistributionSymbols } from "./distribution-symbols.mjs";
 import { buildDocumentation } from "./build-documentation.mjs";
 
 export const distributionDirectory = "Build/SceneGIS";
 
-/** Generate a standalone external-module declaration from native JSDoc output. */
-export function createDistributionDeclarations(source, symbols, version) {
+/** Keep API Extractor's external module intact, including type-only and aliased exports. */
+export function createDistributionDeclarations(source, version) {
   const file = ts.createSourceFile(
     "Cesium.d.ts",
     source,
     ts.ScriptTarget.Latest,
   );
-  const module = file.statements.find(
-    (statement) =>
-      ts.isModuleDeclaration(statement) && statement.name.text === "cesium",
-  );
-  if (!module || !ts.isModuleBlock(module.body)) {
-    throw new Error("Expected the generated cesium declaration module.");
+  if (
+    !ts.isExternalModule(file) ||
+    !file.statements.some(ts.isClassDeclaration)
+  ) {
+    throw new Error("Expected the generated Cesium ES module declarations.");
   }
-  const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
-  const body = module.body.statements
-    .map((statement) => {
-      let text = printer.printNode(ts.EmitHint.Unspecified, statement, file);
-      const name =
-        statement.name?.text ??
-        statement.declarationList?.declarations[0]?.name?.text;
-      // tsd-jsdoc also emits file-local values. Keep their declaration types local.
-      if (
-        symbols &&
-        name &&
-        !symbols.names.has(name) &&
-        !ts.isInterfaceDeclaration(statement) &&
-        !ts.isTypeAliasDeclaration(statement)
-      ) {
-        text = text.replace(
-          /\bexport (?=(?:class|function|namespace|enum|const|let|var)\b)/,
-          "declare ",
-        );
-        const alias = symbols.aliases.get(name);
-        if (alias) {
-          text += `\nexport { ${name} as ${alias} };`;
-        }
-      }
-      return text.replace(/\bCesium\./g, "SceneGIS.");
-    })
-    .join("\n\n");
-  return `// Generated from the current engine and Widgets JSDoc.\nexport as namespace SceneGIS;\ndeclare global {\n  var SCENEGIS_BASE_URL: string | undefined;\n  var CESIUM_BASE_URL: string | undefined;\n}\n\n${
-    body
-  }\n${
-    version === undefined
-      ? ""
-      : `export const VERSION: ${JSON.stringify(version)};\n`
-  }`;
+
+  // VERSION is added by the runtime barrel, outside the workspace declarations.
+  return `// Generated from the combined Cesium declarations.
+export as namespace SceneGIS;
+declare global {
+  var SCENEGIS_BASE_URL: string | undefined;
+  var CESIUM_BASE_URL: string | undefined;
+}
+
+${source.replace(/\bCesium\./g, "SceneGIS.")}
+export declare const VERSION: ${JSON.stringify(version)};
+`;
 }
 
 /** Build a self-contained browser/ESM distribution from the native source chain. */
 export async function buildDistribution() {
+  await buildCore({});
+  await buildGltf({});
   await buildEngine({});
   await buildWidgets({});
   await buildCesium({
@@ -85,7 +67,6 @@ export async function buildDistribution() {
     path.join(distributionDirectory, "SceneGIS.d.ts"),
     createDistributionDeclarations(
       await readFile("Source/Cesium.d.ts", "utf8"),
-      await getDistributionSymbols(),
       version,
     ),
   );

@@ -1,13 +1,15 @@
 import {
-  ApproximateTerrainHeights,
   BoundingSphere,
   Cartesian2,
   Cartesian3,
   Color,
+  Event,
+} from "@cesium/core";
+import {
+  ApproximateTerrainHeights,
   ColorMaterialProperty,
   CorridorGraphics,
   CustomDataSource,
-  Event,
   HeightReference,
   PointGraphics,
   SceneGISPlanarCoordinateSystem,

@@ -335,14 +335,14 @@
     {
       "id": "ClippingPolygon#length",
       "field": "description",
-      "sourceHash": "sha256:e53672c2847242e30b0e7ace7d0b0a5a856da5af1cf0cd2929302e77da540eca",
-      "text": "返回多边形中的位置总数，包括孔洞。"
+      "sourceHash": "sha256:24b701e8aa43e17ee341028cf5ff0c299a65ac045efe8c1613aa815bd9238833",
+      "text": "返回多边形中位置的总数，包括所有孔洞的位置。"
     },
     {
       "id": "ClippingPolygon#positions",
       "field": "description",
-      "sourceHash": "sha256:c49599a6cc2f0f271478604d61b9e752dbfdfdd9df980e0b2660588a08d7c7cf",
-      "text": "返回外环位置数组。"
+      "sourceHash": "sha256:f31bc638bb7bb7494e7b1c391d3cd532512ae0fd1b4c5348fffa82bb68f7cfeb",
+      "text": "返回外环的位置数组。ClippingPolygon 的几何形状不可变，返回的数组及其中的坐标均已冻结。"
     },
     {
       "id": "ClippingPolygonCollection.isSupported",
@@ -389,8 +389,8 @@
     {
       "id": "ClippingPolygonCollection",
       "field": "params/options.quality/description",
-      "sourceHash": "sha256:8c225272c53dbebae7fc65a3613fd52d07063b3a8bbd2f813532824288914b81",
-      "text": "控制裁剪所用有符号距离纹理分辨率的系数。大于 1.0 时提高质量，小于 1.0 时降低质量；必须大于 0.0。"
+      "sourceHash": "sha256:0901fb8be953627cd3b5c49d19de8b54ba66979239cbea785dbd7ee88cc59356",
+      "text": "控制裁剪所用有符号距离纹理分辨率的比例因子。大于 1.0 时提高质量，小于 1.0 时降低质量。必须大于 0.0。<p>此选项已在 CesiumJS 1.145 中弃用，将在 1.147 中移除。矢量裁剪已取代有符号距离场裁剪，因此此选项不再生效。</p>"
     },
     {
       "id": "ClippingPolygonCollection#add",
@@ -491,8 +491,8 @@
     {
       "id": "ClippingPolygonCollection#quality",
       "field": "description",
-      "sourceHash": "sha256:b82d99c4a955f183e23dc32739c76473988773b05c8789e1095d00557b1562c8",
-      "text": "控制裁剪所用有符号距离纹理分辨率的系数。大于 1.0 时提高质量，小于 1.0 时降低质量；必须大于 0.0。"
+      "sourceHash": "sha256:3a05400d1153a0b2baf61de59f29bb4d1cd65c618b413e50a263dfceb027769d",
+      "text": "此前用于控制裁剪所用有符号距离纹理分辨率的比例因子。"
     },
     {
       "id": "ClippingPolygonCollection#remove",
@@ -1213,6 +1213,72 @@
       "field": "properties/REINHARD/description",
       "sourceHash": "sha256:b4209a18678697058d96da6dead769efb999636c63911c66177816b4512ee66c",
       "text": "使用 Reinhard 色调映射。"
+    },
+    {
+      "id": "ClippingPolygon",
+      "field": "params/options.holes/description",
+      "sourceHash": "sha256:cfe1d4fc04e7416100a93763a44c8488af6d5cabc2ab3dfa4cf7502e228a656e",
+      "text": "内环（孔洞）数组，每个内环由至少三个笛卡尔坐标组成。孔洞内部的区域不属于多边形。"
+    },
+    {
+      "id": "ClippingPolygon#computeRectangle",
+      "field": "deprecated",
+      "sourceHash": "sha256:59e0722a4cfc0c844e73ed5cd36131a8160c74426240085b08cb60ff26fa9c95",
+      "text": "此函数已弃用，将在 CesiumJS 1.147 中移除。请改用 {@link ClippingPolygon#rectangle}。"
+    },
+    {
+      "id": "ClippingPolygon#holes",
+      "field": "description",
+      "sourceHash": "sha256:318d9ea7b9d6860a045bcadd8f3fb83d819c8ab08629c616f370f4ab37a70b0f",
+      "text": "返回多边形的内环（孔洞），每个内环由一组位置组成。"
+    },
+    {
+      "id": "ClippingPolygon#rectangle",
+      "field": "description",
+      "sourceHash": "sha256:1c71b8f5d4d827364cd91facfe81d8bb9f78d40219de7032c12c24c9aa455a5d",
+      "text": "返回包围多边形的经纬度矩形。该矩形仅在构造时计算一次。由于 ClippingPolygon 的几何形状不可变，矩形也始终不变。"
+    },
+    {
+      "id": "ClippingPolygonCollection",
+      "field": "params/options.ellipsoid/description",
+      "sourceHash": "sha256:17813f32723093c3a6b156b864091aab2bc0bb4fc0f86ab4e2b6d4bee2d61f6d",
+      "text": "将裁剪多边形投影到地球表面时使用的椭球体。"
+    },
+    {
+      "id": "ClippingPolygonCollection#debugShowDistanceTexture",
+      "field": "deprecated",
+      "sourceHash": "sha256:be4b7c40bce1c64b423114458a9e09499fc06f94480b389737c4fdee01bc8259",
+      "text": "此属性已在 CesiumJS 1.145 中弃用，将在 1.147 中移除。矢量裁剪已取代有符号距离场裁剪，因此此属性不再生效。"
+    },
+    {
+      "id": "ClippingPolygonCollection#debugShowDistanceTexture",
+      "field": "description",
+      "sourceHash": "sha256:da308f7f674805a30437364177672257b078c45f945b9a3b816042449dea34f9",
+      "text": "为 true 时显示用于可视化有符号距离场的调试纹理。"
+    },
+    {
+      "id": "ClippingPolygonCollection#destroy",
+      "field": "deprecated",
+      "sourceHash": "sha256:ccc9fa093a584dd70a965a3681384920a7ecdf1f2af984fb55e32d75fce82781",
+      "text": "此函数已在 CesiumJS 1.145 中弃用，将在 1.147 中移除。集合已不再持有自己的 GPU 资源，无需销毁。"
+    },
+    {
+      "id": "ClippingPolygonCollection#ellipsoid",
+      "field": "description",
+      "sourceHash": "sha256:17813f32723093c3a6b156b864091aab2bc0bb4fc0f86ab4e2b6d4bee2d61f6d",
+      "text": "将裁剪多边形投影到地球表面时使用的椭球体。"
+    },
+    {
+      "id": "ClippingPolygonCollection#isDestroyed",
+      "field": "deprecated",
+      "sourceHash": "sha256:ccc9fa093a584dd70a965a3681384920a7ecdf1f2af984fb55e32d75fce82781",
+      "text": "此函数已在 CesiumJS 1.145 中弃用，将在 1.147 中移除。集合已不再持有自己的 GPU 资源，无需销毁。"
+    },
+    {
+      "id": "ClippingPolygonCollection#quality",
+      "field": "deprecated",
+      "sourceHash": "sha256:be4b7c40bce1c64b423114458a9e09499fc06f94480b389737c4fdee01bc8259",
+      "text": "此属性已在 CesiumJS 1.145 中弃用，将在 1.147 中移除。矢量裁剪已取代有符号距离场裁剪，因此此属性不再生效。"
     }
   ]
 }

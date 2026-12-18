@@ -1,5 +1,4 @@
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import Matrix3 from "../../../../../Core/Matrix3.js";
+import { Cartesian3, Matrix3 } from "@cesium/core";
 import { depthKey } from "./_SceneGISGaussianPagedOrderGroups.js";
 
 const epsilon = 16 * 2 ** -24;

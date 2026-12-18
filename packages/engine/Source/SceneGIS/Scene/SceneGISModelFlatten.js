@@ -1,10 +1,12 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Cartesian4 from "../../Core/Cartesian4.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import PrimitiveType from "../../Core/PrimitiveType.js";
-import PixelDatatype from "../../Renderer/PixelDatatype.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Cartesian4,
+  DeveloperError,
+  Matrix4,
+  PixelDatatype,
+  PrimitiveType,
+} from "@cesium/core";
 import TextureMagnificationFilter from "../../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../../Renderer/TextureMinificationFilter.js";
 import CustomShader from "../../Scene/Model/CustomShader.js";
@@ -125,16 +127,8 @@ function preparePolygon(hierarchy) {
  *
  * 着色器归调用方所有。销毁前须从全部消费者解绑，并先于渲染 Context 销毁。每实例仅支持一个 Context。
  *
- * @alias SceneGISModelFlatten
- * @constructor
  * @extends CustomShader
- * @param {object} options 配置。
- * @param {PolygonHierarchy} options.polygonHierarchy 局部 XY 环，全部输入位置最多 256 个。
- * @param {Matrix4} options.modelMatrix 右手局部到世界刚体变换，构造时复制。
- * @param {number} options.height 目标局部 Z，单位为米。
- * @param {boolean} [options.enabled=true] 是否使网格变形。
- * @param {boolean} [options.inverse=false] 保留多边形，压平其补集，包含孔洞。
- * @exception {DeveloperError} 不支持此坐标系、多边形、高度或渲染 Context。
+ *
  * @example
  * const flatten = new Cesium.SceneGISModelFlatten({
  *   polygonHierarchy: new Cesium.PolygonHierarchy(localPositions),
@@ -144,6 +138,15 @@ function preparePolygon(hierarchy) {
  * tileset.customShader = flatten;
  */
 class SceneGISModelFlatten extends CustomShader {
+  /**
+   * @param {object} options 配置。
+   * @param {PolygonHierarchy} options.polygonHierarchy 局部 XY 环，全部输入位置最多 256 个。
+   * @param {Matrix4} options.modelMatrix 右手局部到世界刚体变换，构造时复制。
+   * @param {number} options.height 目标局部 Z，单位为米。
+   * @param {boolean} [options.enabled=true] 是否使网格变形。
+   * @param {boolean} [options.inverse=false] 保留多边形，压平其补集，包含孔洞。
+   * @exception {DeveloperError} 不支持此坐标系、多边形、高度或渲染 Context。
+   */
   constructor(options = {}) {
     const frame = rigidFrame(options.modelMatrix);
     const polygon = preparePolygon(options.polygonHierarchy);

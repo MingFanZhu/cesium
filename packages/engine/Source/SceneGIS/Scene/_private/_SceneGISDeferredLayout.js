@@ -1,6 +1,4 @@
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { DeveloperError, RuntimeError, defined } from "@cesium/core";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import Pass from "../../../Renderer/Pass.js";
@@ -159,6 +157,7 @@ function validate(scene, renderer, range, passState, facts) {
         hasOcean ||= info.globeWater;
         hasOceanFabric ||= info.globeOceanFabric;
       }
+      hasClassification ||= info.modelVector;
       hasFeatureStyle ||= info.featureStyle;
       const nativeStyling =
         (fs.defines.includes("HAS_MODEL_COLOR") || info.featureStyle) &&

@@ -1,7 +1,5 @@
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Event from "../../Core/Event.js";
-import Frozen from "../../Core/Frozen.js";
+import { DeveloperError, Event, Frozen } from "@cesium/core";
 import Resource from "../../Core/Resource.js";
 import SceneGISPlanarExtent from "../Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarTilingScheme from "../Core/SceneGISPlanarTilingScheme.js";

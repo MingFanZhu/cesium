@@ -1,14 +1,16 @@
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
+import {
+  ComponentDatatype,
+  DeveloperError,
+  Event,
+  IndexDatatype,
+  RuntimeError,
+  defined,
+} from "@cesium/core";
 import Credit from "../../../Core/Credit.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Event from "../../../Core/Event.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
 import Request from "../../../Core/Request.js";
 import RequestType from "../../../Core/RequestType.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
 import TileProviderError from "../../../Core/TileProviderError.js";
 import VertexArray from "../../../Renderer/VertexArray.js";
 import SceneGISPlanarQuantizedMeshTerrainData from "../../Core/SceneGISPlanarQuantizedMeshTerrainData.js";

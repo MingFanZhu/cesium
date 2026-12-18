@@ -1,17 +1,19 @@
-import BoundingSphere from "../../../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import ComponentDatatype from "../../../../../Core/ComponentDatatype.js";
-import Matrix3 from "../../../../../Core/Matrix3.js";
-import Matrix4 from "../../../../../Core/Matrix4.js";
-import PixelFormat from "../../../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../../../Core/PrimitiveType.js";
-import Quaternion from "../../../../../Core/Quaternion.js";
-import RuntimeError from "../../../../../Core/RuntimeError.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  ComponentDatatype,
+  Matrix3,
+  Matrix4,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  Quaternion,
+  RuntimeError,
+} from "@cesium/core";
 import Buffer from "../../../../../Renderer/Buffer.js";
 import BufferUsage from "../../../../../Renderer/BufferUsage.js";
 import DrawCommand from "../../../../../Renderer/DrawCommand.js";
 import Pass from "../../../../../Renderer/Pass.js";
-import PixelDatatype from "../../../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../../../Renderer/RenderState.js";
 import Sampler from "../../../../../Renderer/Sampler.js";
 import ShaderBuilder from "../../../../../Renderer/ShaderBuilder.js";

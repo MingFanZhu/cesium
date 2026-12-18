@@ -1,9 +1,11 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  Cartesian4,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  destroyObject,
+} from "@cesium/core";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 import tracerShader from "../../../Shaders/SceneGIS/Wind/SceneGISWindTracer.js";

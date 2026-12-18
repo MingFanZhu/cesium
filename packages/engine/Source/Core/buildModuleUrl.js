@@ -1,6 +1,4 @@
-import defined from "./defined.js";
-import DeveloperError from "./DeveloperError.js";
-import getAbsoluteUri from "./getAbsoluteUri.js";
+import { DeveloperError, defined, getAbsoluteUri } from "@cesium/core";
 import Resource from "./Resource.js";
 
 // SCENEGIS_PATCH_BEGIN SGP-0073: Recognize either distribution without renaming modules.

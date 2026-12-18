@@ -1,15 +1,17 @@
 import {
   BoxGeometry,
   Cartesian3,
-  Cesium3DTileset,
   Color,
   ColorGeometryInstanceAttribute,
   GeometryInstance,
   Matrix3,
   Matrix4,
-  PolygonHierarchy,
-  PerInstanceColorAppearance,
   PerspectiveFrustum,
+  PolygonHierarchy,
+} from "@cesium/core";
+import {
+  Cesium3DTileset,
+  PerInstanceColorAppearance,
   Primitive,
   SceneGISWaterSurface,
 } from "../../../index.js";

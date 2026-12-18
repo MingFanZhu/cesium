@@ -1,10 +1,12 @@
-import BoundingRectangle from "../../../../../Core/BoundingRectangle.js";
-import Cartesian2 from "../../../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../../../Core/Cartesian4.js";
-import Color from "../../../../../Core/Color.js";
-import defined from "../../../../../Core/defined.js";
-import Matrix4 from "../../../../../Core/Matrix4.js";
+import {
+  BoundingRectangle,
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  Color,
+  Matrix4,
+  defined,
+} from "@cesium/core";
 import ClearCommand from "../../../../../Renderer/ClearCommand.js";
 import PassState from "../../../../../Renderer/PassState.js";
 import cloudShadowFragmentSource from "../../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISCloudShadowFS.js";

@@ -2,11 +2,13 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
+  JulianDate,
+  PolygonHierarchy,
+} from "@cesium/core";
+import {
   ColorMaterialProperty,
   EntityCollection,
-  JulianDate,
   PolygonGraphics,
-  PolygonHierarchy,
   PolylineGraphics,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

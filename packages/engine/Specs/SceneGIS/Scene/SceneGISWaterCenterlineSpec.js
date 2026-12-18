@@ -1,16 +1,18 @@
 import {
   Cartesian3,
   Color,
-  ClearCommand,
-  DirectionalLight,
-  DrawCommand,
   Ellipsoid,
-  Globe,
   JulianDate,
   Matrix4,
   OrthographicFrustum,
   PolygonHierarchy,
   PrimitiveType,
+} from "@cesium/core";
+import {
+  ClearCommand,
+  DirectionalLight,
+  DrawCommand,
+  Globe,
   SceneGISWaterSurface,
   SceneGISWindWaves,
   SceneGISPlanarWorld,

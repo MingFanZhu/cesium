@@ -1,21 +1,23 @@
 import textureReadbackSource from "./textureReadbackSource.js";
 import {
-  _SceneGISGBuffer as GBuffer,
   Cartesian2,
   Cartesian3,
+  Color,
+  HeadingPitchRange,
+  Matrix4,
+  PixelDatatype,
+} from "@cesium/core";
+import {
+  _SceneGISGBuffer as GBuffer,
   Cesium3DTileColorBlendMode,
   Cesium3DTileStyle,
   Cesium3DTileset,
-  Color,
   ContextLimits,
   DirectionalLight,
   FramebufferManager,
-  HeadingPitchRange,
   ImageBasedLighting,
-  Matrix4,
   Model,
   Pass,
-  PixelDatatype,
   Resource,
   SceneGISScreenSpaceReflections,
   SceneGISScreenSpaceIndirectLighting,

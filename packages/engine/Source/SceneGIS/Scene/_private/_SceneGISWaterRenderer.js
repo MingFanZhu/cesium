@@ -1,10 +1,12 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import CoplanarPolygonGeometry from "../../../Core/CoplanarPolygonGeometry.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import VertexFormat from "../../../Core/VertexFormat.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  CoplanarPolygonGeometry,
+  DeveloperError,
+  Matrix4,
+  VertexFormat,
+} from "@cesium/core";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Pass from "../../../Renderer/Pass.js";

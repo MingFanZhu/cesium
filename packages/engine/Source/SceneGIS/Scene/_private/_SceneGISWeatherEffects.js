@@ -1,5 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
-import defined from "../../../Core/defined.js";
+import { DeveloperError, defined } from "@cesium/core";
 import SceneMode from "../../../Scene/SceneMode.js";
 import SceneGISPlanarWorld from "../SceneGISPlanarWorld.js";
 import SceneGISEnvironmentEffects from "../SceneGISEnvironmentEffects.js";

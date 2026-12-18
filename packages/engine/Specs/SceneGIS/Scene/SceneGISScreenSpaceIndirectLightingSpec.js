@@ -1,14 +1,20 @@
 import {
-  _SceneGISDeferredLayout as DeferredLayout,
-  _SceneGISLightingMrt as LightingMrt,
   Cartesian2,
   Cartesian3,
   Color,
+  Matrix4,
+  OrthographicFrustum,
+  PixelDatatype,
+  PolygonHierarchy,
+  RuntimeError,
+} from "@cesium/core";
+import {
+  _SceneGISDeferredLayout as DeferredLayout,
+  _SceneGISLightingMrt as LightingMrt,
   ContextLimits,
   CustomShader,
   DirectionalLight,
   ImageBasedLighting,
-  Matrix4,
   Model,
   SceneGISReflectionProbe,
   SceneGISReflectionProbeCollection,
@@ -17,11 +23,8 @@ import {
   SceneGISTextureUnitInspector,
   SceneTransforms,
   UniformType,
-  RuntimeError,
   FramebufferManager,
-  PixelDatatype,
   Globe,
-  OrthographicFrustum,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
@@ -31,7 +34,6 @@ import {
   SceneGISLightCollection,
   SceneGISPointLight,
   SceneGISWaterSurface,
-  PolygonHierarchy,
 } from "../../../index.js";
 import estimateShader from "../../../Source/Shaders/SceneGIS/IndirectLighting/SceneGISSILEstimate.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

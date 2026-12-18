@@ -1,8 +1,5 @@
-import {
-  defined,
-  DeveloperError,
-  SceneGISPlanarCameraController,
-} from "@cesium/engine";
+import { DeveloperError, defined } from "@cesium/core";
+import { SceneGISPlanarCameraController } from "@cesium/engine";
 import createCommand from "../createCommand.js";
 import knockout from "../ThirdParty/knockout.js";
 

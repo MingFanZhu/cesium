@@ -1,4 +1,4 @@
-import RuntimeError from "../../../../Source/Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import {
   ByteStore,
   CutStore,

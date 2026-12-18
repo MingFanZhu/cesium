@@ -1,4 +1,4 @@
-import defined from "../Core/defined.js";
+import { defined } from "@cesium/core";
 import ShaderSource from "../Renderer/ShaderSource.js";
 // SCENEGIS_PATCH_BEGIN SGP-0013: Share the native receiver with owned directional cascade filtering.
 import cascadeShadow from "../Shaders/SceneGIS/Rendering/SceneGISCascadeShadow.js";

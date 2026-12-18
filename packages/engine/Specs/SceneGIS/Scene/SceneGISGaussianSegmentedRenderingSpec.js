@@ -1,23 +1,25 @@
 import {
-  SceneGISGaussianSegmentedPrimitive,
+  BoxGeometry,
   Cartesian3,
-  Matrix4,
-  Transforms,
   Color,
+  ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  Matrix4,
+  PolygonHierarchy,
+} from "@cesium/core";
+import {
+  SceneGISGaussianSegmentedPrimitive,
+  Transforms,
   SceneGISPlanarWorld,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
-  BoxGeometry,
-  GeometryInstance,
   Primitive,
   PerInstanceColorAppearance,
-  ColorGeometryInstanceAttribute,
   SceneTransforms,
   ClippingPlane,
   ClippingPlaneCollection,
   ClippingPolygon,
   ClippingPolygonCollection,
-  PolygonHierarchy,
   SceneGISModelFlatten,
 } from "../../../index.js";
 import { createFrozenFinalA4Bytes } from "./Gaussian/SceneGISGaussianSegmentedGlobalA4Fixture.js";

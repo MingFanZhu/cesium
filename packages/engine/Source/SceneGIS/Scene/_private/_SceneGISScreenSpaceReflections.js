@@ -1,9 +1,6 @@
-import Color from "../../../Core/Color.js";
-import defined from "../../../Core/defined.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { Color, PixelDatatype, PixelFormat, defined } from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import AmbientOcclusion from "./_SceneGISAmbientOcclusion.js";
 import ReflectionMrt from "./_SceneGISLightingMrt.js";
 import ReflectionTracing from "./_SceneGISReflectionTracing.js";

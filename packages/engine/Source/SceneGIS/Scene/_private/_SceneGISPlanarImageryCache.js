@@ -1,5 +1,4 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import defined from "../../../Core/defined.js";
+import { Cartesian4, defined } from "@cesium/core";
 import Loader from "./_SceneGISPlanarImageryLoader.js";
 
 function key(level, x, y) {

@@ -1,8 +1,10 @@
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
-import Quaternion from "../../../../Source/Core/Quaternion.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  Matrix4,
+  Quaternion,
+} from "@cesium/core";
 import ClearCommand from "../../../../Source/Renderer/ClearCommand.js";
 import Pass from "../../../../Source/Renderer/Pass.js";
 import ContextLimits from "../../../../Source/Renderer/ContextLimits.js";

@@ -1,7 +1,5 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
+import { Cartesian3, DeveloperError, Event } from "@cesium/core";
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Event from "../../Core/Event.js";
 import Request from "../../Core/Request.js";
 import RequestType from "../../Core/RequestType.js";
 /* eslint-disable-next-line no-unused-vars -- Public JSDoc type requires a runtime-resolvable import. */

@@ -1,9 +1,11 @@
-import ArcType from "../../Core/ArcType.js";
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import PolylineGeometry from "../../Core/PolylineGeometry.js";
-import VertexFormat from "../../Core/VertexFormat.js";
+import {
+  ArcType,
+  BoundingSphere,
+  Cartesian3,
+  DeveloperError,
+  PolylineGeometry,
+  VertexFormat,
+} from "@cesium/core";
 
 function cloneFinitePosition(position, name) {
   if (

@@ -2267,8 +2267,8 @@
     {
       "id": "WebMapServiceImageryProvider.ConstructorOptions",
       "field": "properties/getFeatureInfoFormats/description",
-      "sourceHash": "sha256:1e3e7c90dec8a3f0c167ce546c8fbd26cd76dd83142d6d62c3b05a4dbcb9fe4c",
-      "text": "尝试 WMS GetFeatureInfo 请求时所用的格式。"
+      "sourceHash": "sha256:f2d6e026db6a43efc9f7f81217e0f6fc6ccaaa99d839b4ebd57d90e3c035dbf0",
+      "text": "尝试发送 WMS GetFeatureInfo 请求时使用的格式。各 WMS 服务返回的要素信息格式可能不同，因此可能需要提供自定义格式和解析回调。编写自定义回调的完整示例见 {@link https://sandcastle.cesium.com/?id=web-map-tile-service-picking|Sandcastle 示例}。"
     },
     {
       "id": "WebMapServiceImageryProvider.ConstructorOptions",
@@ -2495,8 +2495,8 @@
     {
       "id": "WebMapTileServiceImageryProvider.ConstructorOptions",
       "field": "properties/getFeatureInfoFormats/description",
-      "sourceHash": "sha256:e3d297cc3d66e9071abe730b5382fba696a4ee599f1ef3c4fde14986d436c78f",
-      "text": "尝试 WMTS GetFeatureInfo 请求时所用的格式。"
+      "sourceHash": "sha256:bcb94a9129a33d69bd286f63679c9340feced1ca5a35a07d424661483bdceffa",
+      "text": "尝试发送 WMTS GetFeatureInfo 请求时使用的格式。各 WMTS 服务返回的要素信息格式可能不同，因此可能需要提供自定义格式和解析回调。编写自定义回调的完整示例见 {@link https://sandcastle.cesium.com/?id=web-map-tile-service-picking|Sandcastle 示例}。"
     },
     {
       "id": "WebMapTileServiceImageryProvider.ConstructorOptions",
@@ -2695,6 +2695,18 @@
       "field": "description",
       "sourceHash": "sha256:be7fe4337da9290bff0b220cba3ace9be877e146abc7b23e14718e257be268fc",
       "text": "获取托管影像的服务 URL。"
+    },
+    {
+      "id": "WebMapServiceImageryProvider",
+      "field": "see/10",
+      "sourceHash": "sha256:d0635523303f96925eab9252ede0c31e7c29118dc46187576d68d687e278632c",
+      "text": "{@link https://sandcastle.cesium.com/?id=web-map-tile-service-picking|自定义 GetFeatureInfo 的 Sandcastle 示例}"
+    },
+    {
+      "id": "WebMapTileServiceImageryProvider",
+      "field": "see/8",
+      "sourceHash": "sha256:d0635523303f96925eab9252ede0c31e7c29118dc46187576d68d687e278632c",
+      "text": "{@link https://sandcastle.cesium.com/?id=web-map-tile-service-picking|自定义 GetFeatureInfo 的 Sandcastle 示例}"
     }
   ]
 }

@@ -1,17 +1,19 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import Intersect from "../../../Core/Intersect.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  BoundingRectangle,
+  BoundingSphere,
+  Cartesian3,
+  ComponentDatatype,
+  Intersect,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  destroyObject,
+} from "@cesium/core";
 import BlendingState from "../../../Scene/BlendingState.js";
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 import Pass from "../../../Renderer/Pass.js";

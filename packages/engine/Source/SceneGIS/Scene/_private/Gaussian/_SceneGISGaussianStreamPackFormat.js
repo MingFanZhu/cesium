@@ -2,7 +2,7 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import RuntimeError from "../../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import {
   BYTE_ORDER,
   CHECKSUM,

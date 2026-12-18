@@ -1,7 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Matrix3 from "../../../Core/Matrix3.js";
-import Quaternion from "../../../Core/Quaternion.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { Cartesian3, Matrix3, Quaternion, RuntimeError } from "@cesium/core";
 import parseS3m from "./_SceneGISS3mParser.js";
 import S3mTexture from "./_SceneGISS3mTexture.js";
 

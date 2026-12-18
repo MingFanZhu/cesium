@@ -1,6 +1,8 @@
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  ComponentDatatype,
+  GeometryAttribute,
+  RuntimeError,
+} from "@cesium/core";
 
 /** CPU pattern metadata and per-feature attributes shared by all map backends. @private */
 const VectorPattern = {};

@@ -1,12 +1,14 @@
-import BoundingRectangle from "../../../../../Core/BoundingRectangle.js";
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import destroyObject from "../../../../../Core/destroyObject.js";
-import Matrix3 from "../../../../../Core/Matrix3.js";
-import PixelFormat from "../../../../../Core/PixelFormat.js";
+import {
+  BoundingRectangle,
+  Cartesian3,
+  Matrix3,
+  PixelDatatype,
+  PixelFormat,
+  destroyObject,
+} from "@cesium/core";
 import CubeMap from "../../../../../Renderer/CubeMap.js";
 import DrawCommand from "../../../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../../../Renderer/RenderState.js";
 import Sampler from "../../../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../../../Renderer/ShaderProgram.js";

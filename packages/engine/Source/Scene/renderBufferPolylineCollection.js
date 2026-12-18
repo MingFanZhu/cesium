@@ -1,42 +1,48 @@
 // @ts-check
 
-import defined from "../Core/defined.js";
-import Cartesian3 from "../Core/Cartesian3.js";
-import Color from "../Core/Color.js";
+import {
+  AttributeCompression,
+  Cartesian3,
+  Color,
+  ComponentDatatype,
+  EncodedCartesian3,
+  IndexDatatype,
+  PrimitiveType,
+  defined,
+} from "@cesium/core";
 import BufferPolyline from "./BufferPolyline.js";
 import Buffer from "../Renderer/Buffer.js";
 import BufferUsage from "../Renderer/BufferUsage.js";
 import VertexArray from "../Renderer/VertexArray.js";
-import ComponentDatatype from "../Core/ComponentDatatype.js";
 import RenderState from "../Renderer/RenderState.js";
 import BlendingState from "./BlendingState.js";
 import ShaderSource from "../Renderer/ShaderSource.js";
 import ShaderProgram from "../Renderer/ShaderProgram.js";
 import DrawCommand from "../Renderer/DrawCommand.js";
 import Pass from "../Renderer/Pass.js";
-import PrimitiveType from "../Core/PrimitiveType.js";
 import BufferPolylineMaterialVS from "../Shaders/BufferPolylineMaterialVS.js";
 import BufferPolylineMaterialFS from "../Shaders/BufferPolylineMaterialFS.js";
-import EncodedCartesian3 from "../Core/EncodedCartesian3.js";
-import AttributeCompression from "../Core/AttributeCompression.js";
-import IndexDatatype from "../Core/IndexDatatype.js";
 import PolylineCommon from "../Shaders/PolylineCommon.js";
 import BufferPolylineMaterial from "./BufferPolylineMaterial.js";
 import BlendOption from "./BlendOption.js";
+import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
 
 /** @import FrameState from "./FrameState.js"; */
 /** @import BufferPolylineCollection from "./BufferPolylineCollection.js"; */
-/** @import {TypedArray} from "../Core/globalTypes.js"; */
+/** @import { BufferPrimitiveChangeTracker } from "./BufferPrimitiveCollection.js"; */
+/** @import {TypedArray} from "@cesium/core"; */
+
+const { DirtyFlags } = BufferPrimitiveCollection;
 
 /**
  * TODO(PR#13211): Need 'keyof' syntax to avoid duplicating attribute names.
- * @typedef {'positionHigh' | 'positionLow' | 'prevPositionHigh' | 'prevPositionLow' | 'nextPositionHigh' | 'nextPositionLow' | 'pickColor' | 'showColorWidthAndTexCoord' | 'alpha'} BufferPolylineAttribute
+ * @typedef {'position' | 'positionHigh' | 'positionLow' | 'prevPosition' | 'prevPositionHigh' | 'prevPositionLow' | 'nextPosition' | 'nextPositionHigh' | 'nextPositionLow' | 'pickColor' | 'showColorWidthAndTexCoord' | 'alpha'} BufferPolylineAttribute
  * @ignore
  */
 
 /**
  * Attribute locations when using 64-bit position precision.
- * @type {Record<BufferPolylineAttribute, number>}
+ * @type {Partial<Record<BufferPolylineAttribute, number>>}
  * @ignore
  */
 const BufferPolylineAttributeLocationsFloat64 = {
@@ -53,7 +59,7 @@ const BufferPolylineAttributeLocationsFloat64 = {
 
 /**
  * Attribute locations when using <= 32-bit position precision.
- * @type {Record<string, number>}
+ * @type {Partial<Record<BufferPolylineAttribute, number>>}
  * @ignore
  */
 const BufferPolylineAttributeLocations = {
@@ -73,6 +79,8 @@ const BufferPolylineAttributeLocations = {
  * @property {RenderState} [renderState]
  * @property {ShaderProgram} [shaderProgram]
  * @property {DrawCommand} [command]
+ * @property {BufferPolylineCollection} [collection]
+ * @property {BufferPrimitiveChangeTracker} [changeTracker]
  * @property {Function} destroy
  * @ignore
  */
@@ -110,7 +118,12 @@ const encodedN = new EncodedCartesian3();
  */
 function renderBufferPolylineCollection(collection, frameState, renderContext) {
   const context = frameState.context;
-  renderContext = renderContext || { destroy: destroyRenderContext };
+  renderContext = renderContext || {
+    destroy: destroyRenderContext,
+    collection,
+    changeTracker: collection._addChangeTracker(),
+  };
+  const tracker = renderContext.changeTracker;
   const useFloat64 = collection._positionDatatype === ComponentDatatype.DOUBLE;
   const attributeLocations = useFloat64
     ? BufferPolylineAttributeLocationsFloat64
@@ -165,17 +178,60 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
     };
   }
 
-  if (collection._dirtyCount > 0) {
-    const { _dirtyOffset, _dirtyCount } = collection;
+  if (tracker.count > 0 && tracker.flags & DirtyFlags.PROPERTIES) {
+    const { offset, count, full } = tracker;
 
-    const indexArray = renderContext.indexArray;
+    const widthInMeters = collection.widthUnits === "meters";
 
     const {
-      // Common.
       pickColor: pickColorArray,
       showColorWidthAndTexCoord: showColorWidthAndTexCoordArray,
       alpha: alphaArray,
+    } = renderContext.attributeArrays;
 
+    for (let i = offset, il = offset + count; i < il; i++) {
+      collection.get(i, polyline);
+
+      if (!full && !polyline._dirty) {
+        continue;
+      }
+
+      polyline.getMaterial(material);
+      const encodedColor = AttributeCompression.encodeRGB8(material.color);
+      const colorAlpha = material.color.alpha;
+      // A negative width marks a width in meters, which the shader converts to pixels.
+      const signedWidth = widthInMeters ? -material.width : material.width;
+      Color.fromRgba(polyline._pickId, pickColor);
+      const show = polyline.show;
+
+      let vOffset = polyline.vertexOffset * 2; // vertex offset
+
+      for (let j = 0, jl = polyline.vertexCount; j < jl; j++) {
+        // Write each vertex twice for the quad.
+        for (let k = 0; k < 2; k++) {
+          pickColorArray[vOffset * 4] = Color.floatToByte(pickColor.red);
+          pickColorArray[vOffset * 4 + 1] = Color.floatToByte(pickColor.green);
+          pickColorArray[vOffset * 4 + 2] = Color.floatToByte(pickColor.blue);
+          pickColorArray[vOffset * 4 + 3] = Color.floatToByte(pickColor.alpha);
+
+          showColorWidthAndTexCoordArray[vOffset * 4] = show ? 1 : 0;
+          showColorWidthAndTexCoordArray[vOffset * 4 + 1] = encodedColor;
+          showColorWidthAndTexCoordArray[vOffset * 4 + 2] = signedWidth;
+          showColorWidthAndTexCoordArray[vOffset * 4 + 3] = j / (jl - 1);
+
+          alphaArray[vOffset] = colorAlpha * 255.0;
+
+          vOffset++;
+        }
+      }
+    }
+  }
+
+  // Fast path for position-only updates.
+  if (tracker.count > 0 && tracker.flags & DirtyFlags.GEOMETRY) {
+    const { indexArray } = renderContext;
+
+    const {
       // 8-32 bit.
       position,
       prevPosition,
@@ -190,18 +246,14 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
       nextPositionLow,
     } = renderContext.attributeArrays;
 
-    for (let i = _dirtyOffset, il = _dirtyOffset + _dirtyCount; i < il; i++) {
+    const { offset, count, full } = tracker;
+
+    for (let i = offset, il = offset + count; i < il; i++) {
       collection.get(i, polyline);
 
-      if (!polyline._dirty) {
+      if (!full && !polyline._dirty) {
         continue;
       }
-
-      polyline.getMaterial(material);
-      const encodedColor = AttributeCompression.encodeRGB8(material.color);
-      const colorAlpha = material.color.alpha;
-      Color.fromRgba(polyline._pickId, pickColor);
-      const show = polyline.show;
 
       let vOffset = polyline.vertexOffset * 2; // vertex offset
       let iOffset = (polyline.vertexOffset - i) * 6; // index offset
@@ -265,9 +317,6 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
           EncodedCartesian3.fromCartesian(nextCartesian, encodedN);
         }
 
-        // TODO(donmccurdy): Diverging from PolylineCollection.js, which writes
-        // internal vertices to buffer 4x, not 2x. Not sure that's needed?
-
         // Write each vertex twice for the quad.
         for (let k = 0; k < 2; k++) {
           if (!useFloat64) {
@@ -299,23 +348,9 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
             Cartesian3.pack(encodedN.low, nextPositionLow, vOffset * 3);
           }
 
-          pickColorArray[vOffset * 4] = Color.floatToByte(pickColor.red);
-          pickColorArray[vOffset * 4 + 1] = Color.floatToByte(pickColor.green);
-          pickColorArray[vOffset * 4 + 2] = Color.floatToByte(pickColor.blue);
-          pickColorArray[vOffset * 4 + 3] = Color.floatToByte(pickColor.alpha);
-
-          showColorWidthAndTexCoordArray[vOffset * 4] = show ? 1 : 0;
-          showColorWidthAndTexCoordArray[vOffset * 4 + 1] = encodedColor;
-          showColorWidthAndTexCoordArray[vOffset * 4 + 2] = material.width;
-          showColorWidthAndTexCoordArray[vOffset * 4 + 3] = j / (jl - 1);
-
-          alphaArray[vOffset] = colorAlpha * 255.0;
-
           vOffset++;
         }
       }
-
-      polyline._dirty = false;
     }
   }
 
@@ -464,9 +499,9 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
         },
       ],
     });
-  } else if (collection._dirtyCount > 0) {
+  } else if (tracker.count > 0) {
     const { indexOffset, indexCount, vertexOffset, vertexCount } =
-      getPolylineDirtyRanges(collection);
+      getPolylineDirtyRanges(collection, tracker);
 
     renderContext.vertexArray.copyIndexFromRange(
       renderContext.indexArray,
@@ -474,9 +509,35 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
       indexCount,
     );
 
-    for (const key in attributeLocations) {
-      if (Object.hasOwn(attributeLocations, key)) {
-        const attribute = /** @type {BufferPolylineAttribute} */ (key);
+    if (tracker.flags & DirtyFlags.PROPERTIES) {
+      // Update all vertex attributes.
+      for (const key in attributeLocations) {
+        if (Object.hasOwn(attributeLocations, key)) {
+          const attribute = /** @type {BufferPolylineAttribute} */ (key);
+          renderContext.vertexArray.copyAttributeFromRange(
+            attributeLocations[attribute],
+            renderContext.attributeArrays[attribute],
+            vertexOffset,
+            vertexCount,
+          );
+        }
+      }
+    } else if (tracker.flags & DirtyFlags.GEOMETRY) {
+      // Fast path for geometry-only updates.
+
+      /** @type {BufferPolylineAttribute[]} */
+      const positionAttributeLocations = useFloat64
+        ? [
+            "positionHigh",
+            "positionLow",
+            "prevPositionHigh",
+            "prevPositionLow",
+            "nextPositionHigh",
+            "nextPositionLow",
+          ]
+        : ["position", "prevPosition", "nextPosition"];
+
+      for (const attribute of positionAttributeLocations) {
         renderContext.vertexArray.copyAttributeFromRange(
           attributeLocations[attribute],
           renderContext.attributeArrays[attribute],
@@ -487,10 +548,21 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
     }
   }
 
+  const pass =
+    collection._blendOption === BlendOption.OPAQUE
+      ? Pass.OPAQUE
+      : Pass.TRANSLUCENT;
+
+  if (defined(renderContext.command) && renderContext.command.pass !== pass) {
+    RenderState.removeFromCache(renderContext.renderState);
+    renderContext.renderState = undefined;
+    renderContext.command = undefined;
+  }
+
   if (!defined(renderContext.renderState)) {
     renderContext.renderState = RenderState.fromCache({
       blending:
-        collection._blendOption === BlendOption.OPAQUE
+        pass === Pass.OPAQUE
           ? BlendingState.DISABLED
           : BlendingState.ALPHA_BLEND,
       depthTest: { enabled: true },
@@ -519,10 +591,7 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
       renderState: renderContext.renderState,
       shaderProgram: renderContext.shaderProgram,
       primitiveType: PrimitiveType.TRIANGLES,
-      pass:
-        collection._blendOption === BlendOption.OPAQUE
-          ? Pass.OPAQUE
-          : Pass.TRANSLUCENT,
+      pass,
       pickId: collection._allowPicking ? "v_pickColor" : undefined,
       owner: collection,
       count: drawCount,
@@ -544,7 +613,7 @@ function renderBufferPolylineCollection(collection, frameState, renderContext) {
 
   frameState.commandList.push(command);
 
-  collection._makeClean();
+  collection._makeClean(tracker);
 
   return renderContext;
 }
@@ -561,20 +630,21 @@ function getDrawIndexCount(collection) {
 /**
  * Computes dirty ranges for attribute and index buffers in a collection.
  * @param {BufferPolylineCollection} collection
+ * @param {BufferPrimitiveChangeTracker} tracker
  * @ignore
  */
-function getPolylineDirtyRanges(collection) {
-  const { _dirtyOffset, _dirtyCount } = collection;
+function getPolylineDirtyRanges(collection, tracker) {
+  const { offset, count } = tracker;
 
-  collection.get(_dirtyOffset, polyline);
+  collection.get(offset, polyline);
   const vertexOffset = polyline.vertexOffset * 2;
-  const segmentOffset = polyline.vertexOffset - _dirtyOffset;
+  const segmentOffset = polyline.vertexOffset - offset;
   const indexOffset = segmentOffset * 6;
 
-  collection.get(_dirtyOffset + _dirtyCount - 1, polyline);
+  collection.get(offset + count - 1, polyline);
   const vertexCount =
     (polyline.vertexOffset + polyline.vertexCount) * 2 - vertexOffset;
-  const segmentCount = vertexCount / 2 - _dirtyCount;
+  const segmentCount = vertexCount / 2 - count;
   const indexCount = segmentCount * 6;
 
   return { indexOffset, indexCount, vertexOffset, vertexCount };
@@ -587,6 +657,8 @@ function getPolylineDirtyRanges(collection) {
  */
 function destroyRenderContext() {
   const context = /** @type {BufferPolylineRenderContext} */ (this);
+
+  context.collection._removeChangeTracker(context.changeTracker);
 
   if (defined(context.vertexArray)) {
     context.vertexArray.destroy();

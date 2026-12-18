@@ -1,12 +1,14 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import GeometryAttributes from "../../../Core/GeometryAttributes.js";
-import GeometryPipeline from "../../../Core/GeometryPipeline.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  GeometryAttributes,
+  GeometryPipeline,
+  IndexDatatype,
+  PrimitiveType,
+} from "@cesium/core";
 
 /**
  * Adds face-projected material inputs to an owned, local-DOUBLE triangle mesh.

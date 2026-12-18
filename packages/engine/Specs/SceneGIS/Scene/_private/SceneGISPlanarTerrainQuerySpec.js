@@ -1,6 +1,5 @@
+import { Cartesian3, IntersectionTests, Ray } from "@cesium/core";
 import {
-  Cartesian3,
-  Ray,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarHeightmapTerrainData,
@@ -11,7 +10,6 @@ import {
   finalizeSceneGISPlanarTerrainMesh,
 } from "../../../../Source/SceneGIS/Renderer/_private/_SceneGISPlanarTerrainMesh.js";
 import DirectSceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
-import IntersectionTests from "../../../../Source/Core/IntersectionTests.js";
 import SceneGISPlanarQuantizedMeshTerrainData from "../../../../Source/SceneGIS/Core/SceneGISPlanarQuantizedMeshTerrainData.js";
 import processSceneGISPlanarTerrainTask from "../../../../Source/SceneGIS/Core/_private/_SceneGISPlanarTerrainWorkerTasks.js";
 import SceneGISPlanarTerrainQuery from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarTerrainQuery.js";

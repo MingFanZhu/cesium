@@ -1,6 +1,5 @@
 import Credit from "../../../Core/Credit.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError, defined } from "@cesium/core";
 import SceneGISPlanarExtent from "../../Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarTilingScheme from "../../Core/SceneGISPlanarTilingScheme.js";
 import SceneGISPlanarTileImagery from "./_SceneGISPlanarTileImagery.js";

@@ -9,8 +9,8 @@
 官方基线的机器可读来源是 [upstream-base.json](../../.scenegis/upstream-base.json)：
 
 - 上游仓库：`CesiumGS/cesium`
-- 上游版本：`1.144`
-- 上游提交：`6d5d8b1f0725b6f831b336463f4b11c98023427b`
+- 上游版本：`1.148.1`
+- 上游提交：`04544f78de646f72e4c1420523e7d79d7a8888fa`
 - 产品开发分支：`scenegis/develop`
 
 远程与分支模型：
@@ -185,7 +185,11 @@ Jasmine 测试保留在各 workspace 的 `Specs/SceneGIS/`。既有 `packages/sa
 
 ## 公共 API 与私有语义
 
-Cesium 当前由 [scripts/build.js](../../scripts/build.js) 递归发现普通 engine JS，并按文件 basename 生成根导出。这是扁平 API，不会根据目录生成命名空间。
+各工作区由自己的 `scripts/build.js` 指定源码范围，[共享构建工具](../../scripts/build-utilities.js)按文件 basename 生成工作区入口。
+[根构建器](../../scripts/build.js)合成扁平 API，目录不会形成命名空间。根入口使用 core 的真实定义，排除 engine 的弃用代理。
+原生组合包和 SceneGIS 品牌包按 core、gltf、engine、widgets 的依赖顺序构建。
+`@cesium/gltf` 承载上游 glTF 处理工具，组合包的公开文档和声明继续过滤 `@internal`。
+SceneGIS 扩展仍由 engine 和 widgets 承载。使用迁入 core 的原生模块时从 `@cesium/core` 具名导入，避免经由 engine 的兼容代理取得第二个对象。
 
 SceneGIS 当前采用以下策略：
 
@@ -526,17 +530,18 @@ pyramid；provider只拥有Resource/config/Event和global Credit reference，glo
 
 ### 球面地形裁剪
 
-球面 Globe 保留原生 ClippingPolygonCollection 的球面、凹环与多区域语义。
-按 [ADR-0191](Decisions/ADR-0191-globe-clipping-precision.md) / SGP-0070，距离场顶点在
-CPU double 中先减区域原点再转 Float32；地形插值 RTC 位置，fragment 保留中心高低位后
-计算球面坐标。不得用提高纹理分辨率、全局关闭 skirts 或扩大坑壁替代坐标精度修复。
-几何、terrain provider 和 collection 资源所有权仍由原生管线持有。
+从 Cesium `1.145` 起，Globe 的正向和延迟材质路径共用原生瓦片 UV 裁剪。
+瓦片持有边、图元索引与网格索引纹理，集合几何变化或卸载时由瓦片管线释放。
+保留凹环、孔洞、多区域、inverse 和裙边，近景精度契约见
+[ADR-0191](Decisions/ADR-0191-globe-clipping-precision.md)。原距离场补丁 SGP-0070 已退役。
 
 ### 平面地形裁剪
 
 `SceneGISPlanarWorld.clippingPlanes` / `clippingPolygons` 复用 Cesium 原生集合和 polygon 类型，
 保持增删、启停、交并、inverse、modelMatrix 与平面 edge style API。坐标为米制平面坐标；polygon
-使用简单直线 XY 外环，不进入球面投影或 distance texture compute。集合为 World 独占。
+使用简单直线 XY 外环和互不相交的内孔。每个 polygon 先扣孔，再对所有区域取并集。
+顶点由原生对象复制并冻结，更新时先构造新 polygon，再在同一帧移除旧对象并添加新对象。
+集合为 World 独占，平面裁剪跳过球面投影。
 Surface 私有 RGBA Float32 纹理与 CPU 快照在 normal render 校验后发布，pick/depth replay 不消费未发布修改。
 裁剪只影响地表颜色、深度和可见 terrain ray query；源高程、provider、LOD 和原网格保持。
 默认无裁剪资源，启用后增加一个 sampler，数值和数量变化不增加 shader variants；销毁释放缓存纹理。
@@ -907,7 +912,7 @@ Corridor的批准CLAMP组合使用该backend。完整决定见ADR-0023。
 
 ### 平面内容兼容性与交付
 
-`planar-content`的稳定交付面绑定Cesium `1.144` upstream baseline，并由
+`planar-content` 在 Cesium `1.144` 建立的交付范围由
 [PlanarContentCompatibility](PlanarContentCompatibility.md)维护24个engine SceneGIS入口、2个widget入口、
 16类automatic Entity Graphics以及ordinary/Ground Primitive边界。该矩阵不把underscore soft-private JS barrel
 artifact提升为public API；declarations和API HTML必须隐藏private runtime。
@@ -1003,9 +1008,9 @@ budgeted placement 与 current-camera drawing；静态 UV/paint/pick 和动态 g
 
 原生 Model / Cesium3DTileset 的平面多区域裁剪按
 [ADR-0189](Decisions/ADR-0189-planar-model-clipping.md) 复用 `clippingPolygons` 集合和地形 XY 边算法。
-SGP-0068 只在原生集合生命周期、范围判断及 Model polygon stage 分派到自有适配器；
-集合拥有一张数据纹理，瓦片模型借用。坐标是 World 绝对米制 XY，模型移动不带动区域。
-颜色、拾取、深度和阴影共用 discard，不生成切面，不执行球面距离纹理计算。
+SGP-0068 延后球面范围计算与打包，在模型更新或瓦片集正常渲染遍历前发布平面数据。
+阶段选择和 inverse 剔除区分平面边表与球面矩形。平面集合持有一张数据纹理，瓦片模型借用。
+坐标是 World 绝对米制 XY，模型移动不带动区域。颜色、拾取、深度和阴影共用片元判断，不生成切面。
 
 ## 模型实例化包围体
 

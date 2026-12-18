@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../../Core/Cartesian3.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import PerspectiveFrustum from "../../../../Core/PerspectiveFrustum.js";
+import { Cartesian3, DeveloperError, PerspectiveFrustum } from "@cesium/core";
 import ObserverCamera from "../Observer/_SceneGISObserverCamera.js";
 
 function flightDuration(options) {

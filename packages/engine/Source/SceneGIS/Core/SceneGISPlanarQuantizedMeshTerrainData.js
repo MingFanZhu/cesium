@@ -1,7 +1,5 @@
-import Check from "../../Core/Check.js";
+import { Check, DeveloperError, Frozen } from "@cesium/core";
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
 import SceneGISPlanarExtent from "./SceneGISPlanarExtent.js";
 
 const MAX_SHORT = 32767;
@@ -10,6 +8,11 @@ function validateIndexArray(name, value) {
   if (!(value instanceof Uint16Array) && !(value instanceof Uint32Array)) {
     throw new DeveloperError(`${name} must be a Uint16Array or Uint32Array.`);
   }
+}
+
+function cloneIndexArray(indices) {
+  const IndexArray = indices.constructor;
+  return new IndexArray(indices);
 }
 
 function validateMetadata(options) {
@@ -271,11 +274,11 @@ Object.defineProperties(SceneGISPlanarQuantizedMeshTerrainData.prototype, {
 /** @private */
 SceneGISPlanarQuantizedMeshTerrainData.prototype._clonePayload = function () {
   const quantizedVertices = new Uint16Array(this._quantizedVertices);
-  const indices = new this._indices.constructor(this._indices);
-  const westIndices = new this._westIndices.constructor(this._westIndices);
-  const southIndices = new this._southIndices.constructor(this._southIndices);
-  const eastIndices = new this._eastIndices.constructor(this._eastIndices);
-  const northIndices = new this._northIndices.constructor(this._northIndices);
+  const indices = cloneIndexArray(this._indices);
+  const westIndices = cloneIndexArray(this._westIndices);
+  const southIndices = cloneIndexArray(this._southIndices);
+  const eastIndices = cloneIndexArray(this._eastIndices);
+  const northIndices = cloneIndexArray(this._northIndices);
   return {
     quantizedVertices,
     indices,

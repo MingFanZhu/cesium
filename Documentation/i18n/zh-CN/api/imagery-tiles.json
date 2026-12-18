@@ -311,8 +311,8 @@
     {
       "id": "Cesium3DTileset.ConstructorOptions",
       "field": "properties/edgeDisplayMode/description",
-      "sourceHash": "sha256:c9093d7f33483dcbf7b87440363e35415cc027737f8dd5271f8eedf34b088ffb",
-      "text": "控制来自 glTF {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} 扩展的边缘相对于表面几何体的渲染方式。"
+      "sourceHash": "sha256:a1fef7cd0d6a7e0ce9c60b31fe0959f54d99b66a3def7118bb0c912e01aae704",
+      "text": "控制 glTF 扩展 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 定义的边线与表面几何体的相对渲染方式。"
     },
     {
       "id": "Cesium3DTileset.ConstructorOptions",
@@ -623,8 +623,8 @@
     {
       "id": "Cesium3DTileset.fromUrl",
       "field": "params/url/description",
-      "sourceHash": "sha256:61512562a23a156fe899d0cca78328c4a5b890e0ff3274b4a31cc4c54cf4ac52",
-      "text": "瓦片集 JSON 文件的 URL。"
+      "sourceHash": "sha256:ea73dc9abaf8b09284c02e8e98921dfbbd27293f16e89d0ce005f88e15497ba3",
+      "text": "瓦片集 JSON 文件的 URL，也可以是包含 <code>3DTILES_tileset</code> 扩展的 glTF JSON 文件的 URL。"
     },
     {
       "id": "Cesium3DTileset.loadJson",
@@ -845,14 +845,8 @@
     {
       "id": "Cesium3DTileset#edgeDisplayMode",
       "field": "description",
-      "sourceHash": "sha256:829f90c618107289999e2dff1238817cbde62a3f27034190e433459bb2e13985",
-      "text": "控制 glTF {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} 扩展的边缘相对于表面几何体的渲染方式。未声明该扩展的瓦片内容图元不受影响。"
-    },
-    {
-      "id": "Cesium3DTileset#edgeDisplayMode",
-      "field": "experimental/0",
-      "sourceHash": "sha256:460e31793a0efaefeb54f7cc7c444baaa9285a7f864a724e6670fa3b1fe7bd5e",
-      "text": "此功能使用尚未定稿的 glTF 规范内容，可能不遵循 Cesium 标准弃用政策而发生变化。"
+      "sourceHash": "sha256:0cbd0e45e18001701a2afe36904794241906cd388b76e09ffd99cb12c9afbcb5",
+      "text": "控制 glTF 扩展 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 定义的边线与表面几何体的相对渲染方式。未声明该扩展的瓦片内容图元不受影响。"
     },
     {
       "id": "Cesium3DTileset#ellipsoid",
@@ -2113,6 +2107,108 @@
       "field": "params/destroy/description",
       "sourceHash": "sha256:ac022702ed6678cd7a5c15a8b6d6f4d1a2e9cd490153dda05338af048eb13c04",
       "text": "是否在移除图层的同时销毁它们。"
+    },
+    {
+      "id": "Cesium3DTileFeature#featureLayer",
+      "field": "description",
+      "sourceHash": "sha256:c7958d6872a42fc41aaae8cd706b406caf5d4ac240cd56dd101d95114772f7c2",
+      "text": "获取此要素所属的要素图层（如有）。"
+    },
+    {
+      "id": "Cesium3DTileFeature#featureLayer",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "Cesium3DTileset.ConstructorOptions",
+      "field": "properties/vectorBlendOption/description",
+      "sourceHash": "sha256:0bc760a1daaac91f3edbafed0791b881a1db3a8b7591b09ef5a8946f188a6dfc",
+      "text": "决定瓦片集中的矢量图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。"
+    },
+    {
+      "id": "Cesium3DTileset.ConstructorOptions",
+      "field": "properties/vectorGeoJson/description",
+      "sourceHash": "sha256:776dd8235788c645ce1136abc5485ef2803cc053536c31318de39cca4c3c536b",
+      "text": "是否将 GeoJSON 内容作为矢量图元加载。矢量图元会填充多边形，使用模型加载时则只绘制轮廓。"
+    },
+    {
+      "id": "Cesium3DTileset.fromGltf",
+      "field": "deprecated",
+      "sourceHash": "sha256:51039aa29bb4cd9c8ce73e9f201cae87191ea29ecccadcf3e07c774d10bdbd7e",
+      "text": "Cesium3DTileset.fromGltf 已在 CesiumJS 1.148.1 中弃用，将在 1.152 中移除。请改用 {@link Cesium3DTileset.fromUrl}。"
+    },
+    {
+      "id": "Cesium3DTileset.fromGltf",
+      "field": "description",
+      "sourceHash": "sha256:a9163e9b90254cbc58edee1671f79f79e72c166610276b52e18d6f3daf2c1a78",
+      "text": "创建 {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification|3D Tiles 瓦片集}，用于流式加载海量异构三维地理空间数据。"
+    },
+    {
+      "id": "Cesium3DTileset.fromGltf",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:f6ac8ac9cbb7ba6b77f769f836e2bae1f3ebb2a05d0726048d3753ad63360523",
+      "text": "瓦片集资源版本不是 0.0、1.0 或 1.1，或瓦片集包含不受支持的必需扩展。"
+    },
+    {
+      "id": "Cesium3DTileset.fromGltf",
+      "field": "params/options/description",
+      "sourceHash": "sha256:d0483a7c3a8735543f6eebd70e90e8263c4bde517221919ac9f8b3d19480f178",
+      "text": "描述初始化选项的对象。"
+    },
+    {
+      "id": "Cesium3DTileset.fromGltf",
+      "field": "params/url/description",
+      "sourceHash": "sha256:61512562a23a156fe899d0cca78328c4a5b890e0ff3274b4a31cc4c54cf4ac52",
+      "text": "瓦片集 JSON 文件的 URL。"
+    },
+    {
+      "id": "Cesium3DTileset.fromUrl",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:200053153a6df86acc3622bb34eb129051d2c291bc9c30be906e906e511f15c3",
+      "text": "glTF 瓦片集的资源版本不是 2.1，或包含不受支持的必需扩展。"
+    },
+    {
+      "id": "Cesium3DTileset",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:6607954d33f6c4b80f7cd5c52034bbc533ed7a971fb8bb74b8d0df4114708cc3",
+      "text": "未提供场景时不支持高度参考。"
+    },
+    {
+      "id": "Cesium3DTileset#featureLayers",
+      "field": "description",
+      "sourceHash": "sha256:2c52574728cc64c81ab80a59c16ad38629f7257600e3575bd5d9b283f8e19017",
+      "text": "瓦片集的要素图层，每个图层都是数据中定义的具名要素集合。隐藏图层可跳过其瓦片的加载和渲染。当前根据根瓦片集 JSON 中的 3D Tiles 1.1 分组创建图层，每组对应一个图层。瓦片继承父瓦片的图层，外部瓦片集中的瓦片也遵循此规则。若父瓦片没有图层，则使用根据当前瓦片内容所属分组创建的图层。"
+    },
+    {
+      "id": "Cesium3DTileset#featureLayers",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "Cesium3DTileset#vectorBlendOption",
+      "field": "description",
+      "sourceHash": "sha256:6ae0dd694b5c4bd804542bed73653cb8957bf12c11aba6f3febc36f5fc994417",
+      "text": "决定瓦片集中的矢量图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。"
+    },
+    {
+      "id": "Cesium3DTileset#vectorBlendOption",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "Cesium3DTileset#vectorGeoJson",
+      "field": "description",
+      "sourceHash": "sha256:511c3f8ae66b5567df50120437d8ecb733d4952e8fddaed28e6cfbb7babe6563",
+      "text": "是否将 GeoJSON 内容作为矢量图元而非模型加载。"
+    },
+    {
+      "id": "Cesium3DTileset#vectorGeoJson",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
     }
   ]
 }

@@ -1,11 +1,13 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Plane from "../../../Core/Plane.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  Plane,
+} from "@cesium/core";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFilter.js";
@@ -162,36 +164,38 @@ SceneGISPlanarClipping.prototype.update = function (context, planes, polygons) {
   }
   let edgeOffset = planeCount + polygonCount;
   for (let i = 0; i < polygonCount; ++i) {
-    const positions = polygons.get(i).positions;
-    if (!Array.isArray(positions) || positions.length < 3) {
-      throw new DeveloperError(
-        "Clipping polygons require at least three positions.",
-      );
-    }
-    for (const position of positions) {
-      if (
-        !(position instanceof Cartesian3) ||
-        !Number.isFinite(position.x) ||
-        !Number.isFinite(position.y) ||
-        !Number.isFinite(position.z)
-      ) {
+    const polygon = polygons.get(i);
+    candidate[offset++] = edgeOffset;
+    candidate[offset++] = polygon.length;
+    candidate[offset++] = 0;
+    candidate[offset++] = 0;
+    // Close each ring independently. One parity test per polygon subtracts
+    // its disjoint holes before the CPU and fragment shader union polygons.
+    for (let r = -1; r < polygon.holes.length; ++r) {
+      const positions = r < 0 ? polygon.positions : polygon.holes[r];
+      if (positions.length < 3) {
         throw new DeveloperError(
-          "Clipping polygons require finite Cartesian3 positions.",
+          "Clipping polygons require at least three positions.",
         );
       }
-    }
-    candidate[offset++] = edgeOffset;
-    candidate[offset++] = positions.length;
-    candidate[offset++] = 0;
-    candidate[offset++] = 0;
-    for (let j = 0; j < positions.length; ++j) {
-      const a = positions[j];
-      const b = positions[(j + 1) % positions.length];
-      const edge = edgeOffset++ * 4;
-      candidate[edge] = a.x - origin.x;
-      candidate[edge + 1] = a.y - origin.y;
-      candidate[edge + 2] = b.x - origin.x;
-      candidate[edge + 3] = b.y - origin.y;
+      for (let j = 0; j < positions.length; ++j) {
+        const a = positions[j];
+        const b = positions[(j + 1) % positions.length];
+        if (
+          !Number.isFinite(a.x) ||
+          !Number.isFinite(a.y) ||
+          !Number.isFinite(a.z)
+        ) {
+          throw new DeveloperError(
+            "Clipping polygons require finite Cartesian3 positions.",
+          );
+        }
+        const edge = edgeOffset++ * 4;
+        candidate[edge] = a.x - origin.x;
+        candidate[edge + 1] = a.y - origin.y;
+        candidate[edge + 2] = b.x - origin.x;
+        candidate[edge + 3] = b.y - origin.y;
+      }
     }
   }
   let changed = capacity < texels;
@@ -207,22 +211,25 @@ SceneGISPlanarClipping.prototype.update = function (context, planes, polygons) {
     for (let i = 0; i < polygonCount; ++i) {
       const header = (planeCount + i) * 4;
       const start = candidate[header] * 4;
-      const length = candidate[header + 1];
-      const positions = [];
-      for (let j = 0; j < length; ++j) {
-        const edge = start + j * 4;
-        positions.push(
-          new Cartesian3(
+      const polygon = polygons.get(i);
+      let edge = start;
+      function localRing(ring) {
+        return ring.map(() => {
+          const position = new Cartesian3(
             candidate[edge] - candidate[start],
             candidate[edge + 1] - candidate[start + 1],
             0.0,
-          ),
-        );
+          );
+          edge += 4;
+          return position;
+        });
       }
-      // Share the existing planar simple-ring validator in a local frame.
-      // Only constructor validation is needed; no geometry buffers are created.
+      // Validate the exact Float32 rings before replacing the published data.
       // eslint-disable-next-line no-new
-      new SceneGISPlanarPolygonGeometry({ positions });
+      new SceneGISPlanarPolygonGeometry({
+        positions: localRing(polygon.positions),
+        holes: polygon.holes.map(localRing),
+      });
     }
   }
   if (capacity < texels) {

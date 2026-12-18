@@ -1,9 +1,11 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Event from "../../../Core/Event.js";
-import HeadingPitchRange from "../../../Core/HeadingPitchRange.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import {
+  BoundingSphere,
+  DeveloperError,
+  Event,
+  HeadingPitchRange,
+  Matrix4,
+  defined,
+} from "@cesium/core";
 import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import Entity from "../../../DataSources/Entity.js";
 import EntityCollection from "../../../DataSources/EntityCollection.js";

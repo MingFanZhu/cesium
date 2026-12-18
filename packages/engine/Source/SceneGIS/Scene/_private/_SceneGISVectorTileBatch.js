@@ -1,17 +1,19 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  EncodedCartesian3,
+  Matrix4,
+  PrimitiveType,
+} from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Pass from "../../../Renderer/Pass.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import BlendingState from "../../../Scene/BlendingState.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
 import BatchResources from "../../Renderer/_private/_SceneGISVectorTileBatchResources.js";
 import prepareBatch from "../../Core/_private/_SceneGISVectorBatchGeometry.js";
 import CullFace from "../../../Scene/CullFace.js";
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
 import EllipsoidTerrainProvider from "../../../Core/EllipsoidTerrainProvider.js";
 import GlobeCoordinates from "../../Core/_private/_SceneGISVectorGlobeCoordinates.js";
 import GlobeCover from "./_SceneGISVectorGlobeCover.js";

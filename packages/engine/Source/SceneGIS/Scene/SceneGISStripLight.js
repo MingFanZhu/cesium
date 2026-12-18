@@ -1,8 +1,10 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Color from "../../Core/Color.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
-import Matrix4 from "../../Core/Matrix4.js";
+import {
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Frozen,
+  Matrix4,
+} from "@cesium/core";
 import Validation from "./_private/_SceneGISLightValidation.js";
 
 const V = Cartesian3;

@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { Cartesian3, EncodedCartesian3, RuntimeError } from "@cesium/core";
 import Line from "./_SceneGISVectorSymbolLine.js";
 import State from "./_SceneGISVectorState.js";
 function content(layout) {

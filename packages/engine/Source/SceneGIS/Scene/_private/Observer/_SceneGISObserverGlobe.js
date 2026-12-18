@@ -1,5 +1,4 @@
-import Visibility from "../../../../Core/Visibility.js";
-import RuntimeError from "../../../../Core/RuntimeError.js";
+import { RuntimeError, Visibility } from "@cesium/core";
 import QuadtreeOccluders from "../../../../Scene/QuadtreeOccluders.js";
 
 function available(provider, tile) {

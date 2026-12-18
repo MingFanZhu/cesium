@@ -1,4 +1,4 @@
-import BoundingRectangle from "../../../../Core/BoundingRectangle.js";
+import { BoundingRectangle } from "@cesium/core";
 import Globe from "../../../../Scene/Globe.js";
 
 /** Installs one observer for selection and drawing. @private */

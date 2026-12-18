@@ -1,18 +1,20 @@
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  DistanceDisplayCondition,
+  JulianDate,
+  Quaternion,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
 import BoxGraphics from "../../../../Source/DataSources/BoxGraphics.js";
 import CallbackProperty from "../../../../Source/DataSources/CallbackProperty.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
 import ColorMaterialProperty from "../../../../Source/DataSources/ColorMaterialProperty.js";
 import CylinderGraphics from "../../../../Source/DataSources/CylinderGraphics.js";
-import DistanceDisplayCondition from "../../../../Source/Core/DistanceDisplayCondition.js";
 import EllipsoidGraphics from "../../../../Source/DataSources/EllipsoidGraphics.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
 import HeightReference from "../../../../Source/Scene/HeightReference.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";
-import Quaternion from "../../../../Source/Core/Quaternion.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarSolidVisualizer from "../../../../Source/SceneGIS/DataSources/_private/_SceneGISPlanarSolidVisualizer.js";

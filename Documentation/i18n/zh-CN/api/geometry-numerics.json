@@ -4,7 +4,7 @@
   "entries": [
     {
       "id": "CatmullRomSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:a2c8c509abc622502e756617a639585533108f342cc2914439c0582117f0eaf6",
       "text": "Catmull-Rom 样条是一种三次样条，除首尾点外，各控制点的切向量由其前后控制点计算。Catmull-Rom 样条具有 C<sup>1</sup> 连续性。"
     },
@@ -131,12 +131,12 @@
     {
       "id": "CatmullRomSpline#wrapTime",
       "field": "returns/0/description",
-      "sourceHash": "sha256:69daed3923cf65f32aaabd83b9875516b2943162cf4fa113195d2989942d4b71",
+      "sourceHash": "sha256:3b2cf0bc2c92a7d91f676e1df7827281863b0d38aae61879a6e45fcd7a9595fe",
       "text": "循环映射到动画区间内的时间。"
     },
     {
       "id": "ConstantSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:a5c95ea11b4f17825da1772e989ad07f7107442cbaf082c3cc6b0e29151365d5",
       "text": "始终计算为常量值的样条。遵循 {@link Spline} 接口，但由于值不变，不维护内部时间数组。"
     },
@@ -790,7 +790,7 @@
     },
     {
       "id": "HermiteSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:27785828ef6b57b68cd636038c1d0fa17ae2309a81fd64a07274cdc8359f8628",
       "text": "Hermite 样条是三次插值样条。每个控制点需要定义位置、入切向量、出切向量和时间。出切向量对应点 [0, n - 2]，入切向量对应点 [1, n - 1]。例如插值 <code>points[i]</code> 与 <code>points[i + 1]</code> 之间的曲线段时，两端切向量分别为 <code>outTangents[i]</code> 和 <code>inTangents[i]</code>。"
     },
@@ -929,7 +929,7 @@
     {
       "id": "HermiteSpline#wrapTime",
       "field": "returns/0/description",
-      "sourceHash": "sha256:69daed3923cf65f32aaabd83b9875516b2943162cf4fa113195d2989942d4b71",
+      "sourceHash": "sha256:3b2cf0bc2c92a7d91f676e1df7827281863b0d38aae61879a6e45fcd7a9595fe",
       "text": "循环映射到动画区间内的时间。"
     },
     {
@@ -1204,7 +1204,7 @@
     },
     {
       "id": "LinearSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:a72b44d945c2371e07503068fad54445aff69b8e7bb639bbef60758ec30bafc0",
       "text": "通过分段线性插值生成曲线的样条。"
     },
@@ -1307,12 +1307,12 @@
     {
       "id": "LinearSpline#wrapTime",
       "field": "returns/0/description",
-      "sourceHash": "sha256:69daed3923cf65f32aaabd83b9875516b2943162cf4fa113195d2989942d4b71",
+      "sourceHash": "sha256:3b2cf0bc2c92a7d91f676e1df7827281863b0d38aae61879a6e45fcd7a9595fe",
       "text": "循环映射到动画区间内的时间。"
     },
     {
       "id": "MorphWeightSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:3638ee70b84e8221dd5760433928bb2852773c3a3787d9585840c0f315df14e1",
       "text": "对变形目标权重数组进行线性插值的样条。"
     },
@@ -1403,7 +1403,7 @@
     {
       "id": "MorphWeightSpline#wrapTime",
       "field": "returns/0/description",
-      "sourceHash": "sha256:69daed3923cf65f32aaabd83b9875516b2943162cf4fa113195d2989942d4b71",
+      "sourceHash": "sha256:3b2cf0bc2c92a7d91f676e1df7827281863b0d38aae61879a6e45fcd7a9595fe",
       "text": "循环映射到动画区间内的时间。"
     },
     {
@@ -1630,7 +1630,7 @@
     },
     {
       "id": "QuaternionSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:b757b00ae65544cb375daaec685a57ac086889c510460cea7c1974c51d65f9c3",
       "text": "使用球面线性插值（slerp）生成四元数曲线的样条。逐段插值通常不保证连接处的 C<sup>1</sup> 连续性。"
     },
@@ -1739,12 +1739,12 @@
     {
       "id": "QuaternionSpline#wrapTime",
       "field": "returns/0/description",
-      "sourceHash": "sha256:69daed3923cf65f32aaabd83b9875516b2943162cf4fa113195d2989942d4b71",
+      "sourceHash": "sha256:3b2cf0bc2c92a7d91f676e1df7827281863b0d38aae61879a6e45fcd7a9595fe",
       "text": "循环映射到动画区间内的时间。"
     },
     {
       "id": "Spline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:eab4da6852c1c7c347c3c1421a0877575a1d076a3f7967e7f873baf3a208d671",
       "text": "创建以时间为参数并按时间求值的曲线。此类型为接口，不应直接实例化。"
     },
@@ -1834,7 +1834,7 @@
     },
     {
       "id": "SteppedSpline",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:62a456aba936ddfe96f6f6ced7b351c9ea43481226a9bdcc96bbc73b70b703e1",
       "text": "由分段常量组成、表示阶梯函数的样条。"
     },
@@ -1943,7 +1943,7 @@
     {
       "id": "SteppedSpline#wrapTime",
       "field": "returns/0/description",
-      "sourceHash": "sha256:69daed3923cf65f32aaabd83b9875516b2943162cf4fa113195d2989942d4b71",
+      "sourceHash": "sha256:3b2cf0bc2c92a7d91f676e1df7827281863b0d38aae61879a6e45fcd7a9595fe",
       "text": "循环映射到动画区间内的时间。"
     },
     {
@@ -2011,6 +2011,72 @@
       "field": "description",
       "sourceHash": "sha256:c473d690e003d6be8b314e6421d38a770f8737d6f2b04c81b8b9eba6997118bb",
       "text": "使用三对角矩阵算法（Thomas 算法）求解系数矩阵为三对角矩阵的线性方程组。"
+    },
+    {
+      "id": "CatmullRomSpline#findTimeInterval",
+      "field": "params/startIndex/description",
+      "sourceHash": "sha256:96bc852710215f23bf084c50cca28b06ae772ed3f764aeb5520a9fea6d58bb6c",
+      "text": "开始搜索的索引。"
+    },
+    {
+      "id": "ConstantSpline#findTimeInterval",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:25441858bb13e9bda2e0f7cfe833f6156b8c6677669876fbd12e970f2b102b1c",
+      "text": "常量样条没有可供查找的时间节点，因此此方法在调试构建中不会返回值。"
+    },
+    {
+      "id": "ConstantSpline#points",
+      "field": "description",
+      "sourceHash": "sha256:90096a9721f98b5a062ade786411b2ecbb62e47f685c920197d12ec2ecdf91e0",
+      "text": "始终为 <code>undefined</code>，因为常量样条没有控制点。请改用 {@link ConstantSpline#value}。"
+    },
+    {
+      "id": "ConstantSpline#times",
+      "field": "description",
+      "sourceHash": "sha256:b313ad79219b5db2dde98aaecba112a0d124755ceec543c39d865545edb4b9bc",
+      "text": "始终为 <code>undefined</code>，因为常量样条没有控制点时间。"
+    },
+    {
+      "id": "HermiteSpline#findTimeInterval",
+      "field": "params/startIndex/description",
+      "sourceHash": "sha256:96bc852710215f23bf084c50cca28b06ae772ed3f764aeb5520a9fea6d58bb6c",
+      "text": "开始搜索的索引。"
+    },
+    {
+      "id": "LinearSpline#findTimeInterval",
+      "field": "params/startIndex/description",
+      "sourceHash": "sha256:96bc852710215f23bf084c50cca28b06ae772ed3f764aeb5520a9fea6d58bb6c",
+      "text": "开始搜索的索引。"
+    },
+    {
+      "id": "MorphWeightSpline#findTimeInterval",
+      "field": "params/startIndex/description",
+      "sourceHash": "sha256:96bc852710215f23bf084c50cca28b06ae772ed3f764aeb5520a9fea6d58bb6c",
+      "text": "开始搜索的索引。"
+    },
+    {
+      "id": "MorphWeightSpline#points",
+      "field": "description",
+      "sourceHash": "sha256:c7ff0a91a8e0bf34aea5bb61f44e03d30f164d8cb2df022ca427a89d3ae04faf",
+      "text": "始终为 <code>undefined</code>，因为变形权重样条以权重存储控制值。请改用 {@link MorphWeightSpline#weights}。"
+    },
+    {
+      "id": "MorphWeightSpline#times",
+      "field": "description",
+      "sourceHash": "sha256:47ee223dcf18312d70bf84764ddb622816c87159ae1da45f89ac08bd63f5d613",
+      "text": "与控制权重对应的时间数组。"
+    },
+    {
+      "id": "MorphWeightSpline#weights",
+      "field": "description",
+      "sourceHash": "sha256:b10ad07b9d86ecfeeb943507ec905aa4306fb50e6292c951d14e1a62d8ef99bf",
+      "text": "控制权重数组，每个元素均为浮点数数组。"
+    },
+    {
+      "id": "QuaternionSpline#findTimeInterval",
+      "field": "params/startIndex/description",
+      "sourceHash": "sha256:96bc852710215f23bf084c50cca28b06ae772ed3f764aeb5520a9fea6d58bb6c",
+      "text": "开始搜索的索引。"
     }
   ]
 }

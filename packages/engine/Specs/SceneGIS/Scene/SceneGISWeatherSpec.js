@@ -3,9 +3,11 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
-  Framebuffer,
   JulianDate,
   Matrix4,
+} from "@cesium/core";
+import {
+  Framebuffer,
   SceneGISGpuParticleSystem,
   SceneGISWeather,
   SceneGISPlanarCoordinateSystem,

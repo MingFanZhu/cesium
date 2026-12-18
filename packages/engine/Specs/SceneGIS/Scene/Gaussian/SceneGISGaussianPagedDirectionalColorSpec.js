@@ -1,8 +1,5 @@
+import { Cartesian3, Color, Matrix3, Matrix4 } from "@cesium/core";
 import {
-  Cartesian3,
-  Color,
-  Matrix3,
-  Matrix4,
   SceneGISGaussianPagedPrimitive,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

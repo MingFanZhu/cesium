@@ -1,17 +1,19 @@
 import BillboardGraphics from "../../../../Source/DataSources/BillboardGraphics.js";
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  Color,
+  JulianDate,
+  NearFarScalar,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
-import Cartesian2 from "../../../../Source/Core/Cartesian2.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
 import ConstantPositionProperty from "../../../../Source/DataSources/ConstantPositionProperty.js";
 import ConstantProperty from "../../../../Source/DataSources/ConstantProperty.js";
 import EntityCluster from "../../../../Source/DataSources/EntityCluster.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
 import HeightReference from "../../../../Source/Scene/HeightReference.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
 import LabelGraphics from "../../../../Source/DataSources/LabelGraphics.js";
-import NearFarScalar from "../../../../Source/Core/NearFarScalar.js";
 import PointGraphics from "../../../../Source/DataSources/PointGraphics.js";
 import SceneGISPlanarAnchorVisualizer from "../../../../Source/SceneGIS/DataSources/_private/_SceneGISPlanarAnchorVisualizer.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";

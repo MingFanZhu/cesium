@@ -1,11 +1,13 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Cartesian4 from "../../Core/Cartesian4.js";
-import CullingVolume from "../../Core/CullingVolume.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import destroyObject from "../../Core/destroyObject.js";
-import Intersect from "../../Core/Intersect.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  Cartesian3,
+  Cartesian4,
+  CullingVolume,
+  DeveloperError,
+  Intersect,
+  Matrix4,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import Cesium3DTileRefine from "../../Scene/Cesium3DTileRefine.js";
 import Cesium3DTileset from "../../Scene/Cesium3DTileset.js";
 import Cesium3DTilesetTraversal from "../../Scene/Cesium3DTilesetTraversal.js";

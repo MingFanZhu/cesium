@@ -1,9 +1,11 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  DeveloperError,
+  Matrix4,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import Transforms from "../../../Core/Transforms.js";
 import SceneMode from "../../../Scene/SceneMode.js";
 import ParticleResources from "./_SceneGISParticleResources.js";

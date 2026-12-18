@@ -2,15 +2,17 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import defined from "../../../../Core/defined.js";
-import destroyObject from "../../../../Core/destroyObject.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
+import {
+  DeveloperError,
+  RuntimeError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import Request from "../../../../Core/Request.js";
 import RequestScheduler from "../../../../Core/RequestScheduler.js";
 import RequestState from "../../../../Core/RequestState.js";
 import RequestType from "../../../../Core/RequestType.js";
 import Resource from "../../../../Core/Resource.js";
-import RuntimeError from "../../../../Core/RuntimeError.js";
 import {
   GSP_HEADER_BYTES,
   parsePackHeader,

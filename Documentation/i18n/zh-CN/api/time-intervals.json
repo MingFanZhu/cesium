@@ -298,7 +298,7 @@
     },
     {
       "id": "GregorianDate",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:cd9bea46fbced78e4b1d55725038fed3531a5df2a82c8e287787393951fbde9b",
       "text": "以比 JavaScript Date 更高精度的格式表示公历日期。除亚毫秒精度外，也能表示闰秒。"
     },
@@ -994,7 +994,7 @@
     },
     {
       "id": "LeapSecond",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:dc681617845cfa5f12ec736606eb63d2b8fe2e22acc8e570f2e089b68e8d2ec4",
       "text": "描述单个闰秒，由 {@link JulianDate} 和表示 TAI 相对于 UTC 超前秒数的数值偏移构成。"
     },
@@ -1276,7 +1276,7 @@
     },
     {
       "id": "TimeInterval",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:4c2ad03c6ee9010fe0341b07465b059402851a203a7875fe8802c88821df69c9",
       "text": "由开始和结束时间定义的区间，可选择是否包含两个端点。每个实例可关联任意数据，供 {@link TimeIntervalCollection} 使用。"
     },
@@ -1618,7 +1618,7 @@
     },
     {
       "id": "TimeIntervalCollection",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:7c78792250e1617b768aee2c47fdcfb9dde6f14b4a61e4ee23b6faff92b72b00",
       "text": "按开始时间排序、互不重叠的 {@link TimeInterval} 实例集合。"
     },
@@ -1915,6 +1915,72 @@
       "field": "properties/UTC/description",
       "sourceHash": "sha256:8a313d9a0649690535602ea47220a994249c9f4950882ac4559fdd061767039b",
       "text": "表示协调世界时（UTC）标准。UTC 与 TAI 的关系为 <code>UTC = TAI - deltaT</code>，其中 <code>deltaT</code> 为截至该 TAI 时刻已引入的闰秒数。"
+    },
+    {
+      "id": "TimeConstants.DAYS_PER_JULIAN_CENTURY",
+      "field": "description",
+      "sourceHash": "sha256:af3c8ab0e9f351d13e9fcbab04a0a3d04714f55f21b42cf7deff6acd08c4e7c1",
+      "text": "一个儒略世纪的天数，为 <code>36525</code>。"
+    },
+    {
+      "id": "TimeConstants.HOURS_PER_DAY",
+      "field": "description",
+      "sourceHash": "sha256:1b27c6095c4b96deb89f7ed26f7f2c5566b9350b7d988ad5a54dccc535046bc8",
+      "text": "一天的小时数，为 <code>24</code>。"
+    },
+    {
+      "id": "TimeConstants.MINUTES_PER_DAY",
+      "field": "description",
+      "sourceHash": "sha256:60e5239382eb0f8cf794887146d139c46f634ae66cb7a6174840401081673761",
+      "text": "一天的分钟数，为 <code>1440</code>。"
+    },
+    {
+      "id": "TimeConstants.MINUTES_PER_HOUR",
+      "field": "description",
+      "sourceHash": "sha256:05ec9d7a0541d58a4ef428f30bb209e7f5163c564b9a828209934926e2231a4b",
+      "text": "一小时的分钟数，为 <code>60</code>。"
+    },
+    {
+      "id": "TimeConstants.MODIFIED_JULIAN_DATE_DIFFERENCE",
+      "field": "description",
+      "sourceHash": "sha256:067f8041967d75122746aca9aa1812c1f8746ff92984bc6d286b95544c789729",
+      "text": "从儒略日减去此天数即可得到简化儒略日，即自 1858 年 11 月 17 日零时起经过的天数。"
+    },
+    {
+      "id": "TimeConstants.PICOSECOND",
+      "field": "description",
+      "sourceHash": "sha256:b46ba083dee29c51851bcd3040257ed4984ce3ba7d35c11c53f2f5c822783df2",
+      "text": "一万亿分之一秒。"
+    },
+    {
+      "id": "TimeConstants.SECONDS_PER_DAY",
+      "field": "description",
+      "sourceHash": "sha256:30420819e8f302fc9f7dfb18eea8dda95542a2e51f40129c2511eda7543a8471",
+      "text": "一天的秒数，忽略闰秒时为 <code>86400</code>。"
+    },
+    {
+      "id": "TimeConstants.SECONDS_PER_HOUR",
+      "field": "description",
+      "sourceHash": "sha256:53bdafe2b6d6348b51fb7610fae699e597fd1c0a140614bc5196f625441614a1",
+      "text": "一小时的秒数，为 <code>3600</code>。"
+    },
+    {
+      "id": "TimeConstants.SECONDS_PER_MILLISECOND",
+      "field": "description",
+      "sourceHash": "sha256:f9d8cd9991d3b7f6bb7fa7135e7f1e4152c65f2695f9aae11a4f2001bc8517bb",
+      "text": "一毫秒的秒数，为 <code>0.001</code>。"
+    },
+    {
+      "id": "TimeConstants.SECONDS_PER_MINUTE",
+      "field": "description",
+      "sourceHash": "sha256:01dfefedf3dbc0478ac131ec65c9cef9738031d4f966b3f4a9835204f638a1e6",
+      "text": "一分钟的秒数，为 <code>60</code>。"
+    },
+    {
+      "id": "TimeConstants",
+      "field": "description",
+      "sourceHash": "sha256:fa1d7d524d54558e82928364f00c32c590e06453bca3b0352ef9be0e0357bedf",
+      "text": "用于时间转换的常量，例如 {@link JulianDate} 使用的常量。"
     }
   ]
 }

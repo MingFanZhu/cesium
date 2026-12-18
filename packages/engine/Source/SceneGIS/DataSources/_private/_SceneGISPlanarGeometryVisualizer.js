@@ -1,8 +1,10 @@
 import SceneGISPlanarStaticBatches from "./_SceneGISPlanarStaticBatches.js";
-import AssociativeArray from "../../../Core/AssociativeArray.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import destroyObject from "../../../Core/destroyObject.js";
+import {
+  AssociativeArray,
+  BoundingSphere,
+  DeveloperError,
+  destroyObject,
+} from "@cesium/core";
 import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import EntityCollection from "../../../DataSources/EntityCollection.js";
 import Property from "../../../DataSources/Property.js";

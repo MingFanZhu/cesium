@@ -7,7 +7,7 @@
 - Owner：当前 Architecture/Execution Agent，依项目负责人已批准的独立扩展路线
 - Parent：[ADR-0057](ADR-0057-independent-vector-tiles-runtime.md)、[ADR-0058](ADR-0058-vector-tile-frontend-contract.md)
 - Plan：[V2](../../../AgentDocs/vector-tiles/plans/2026-09-13-v2-planar-batch-and-ground.md)
-- SGP：None；本决定不改变 upstream-owned file
+- SGP-0011（Cesium 1.147 在 `packages/engine/package.json` 中保留了三角剖分依赖）
 
 V1 checkpoint 为 `80089a0a91`。当前 Cesium 普通 synchronous Primitive 可以把多个 GeometryInstance
 合并为 GPU commands，保留 per-instance color 与 pick。它不同于被本扩展排除的实验性 Buffer/MVT 链路。
@@ -110,6 +110,13 @@ V4 必须以这些风险为入口再冻结具体算法与公共 surface mode。
 现有 single-instance GroundPrimitive 和 ADR-0023 保持原契约，不引入 CPU terrain draper。
 
 ## 构建、验证与升级
+
+Cesium 1.147 将 `earcut` 依赖迁到 core。engine 的自有
+[`_SceneGISVectorTileGeometry.js`](../../../packages/engine/Source/SceneGIS/Core/_private/_SceneGISVectorTileGeometry.js)
+和 [`_SceneGISVectorExtrusionGeometry.js`](../../../packages/engine/Source/SceneGIS/Core/_private/_SceneGISVectorExtrusionGeometry.js)
+仍直接使用它完成填充与拉伸的三角剖分。SGP-0011 在 engine 声明与 core 一致的 `earcut@3.0.2`，
+复用官方第三方清单。合入新版时检查两处导入、含孔几何、Worker 和包依赖。若不再直接使用或上游
+在 engine 恢复兼容的直接依赖，移除本项声明，保留同一清单里的样式前端。
 
 新固定 Shader 进入 ADR-0030 的 SceneGIS GLSL root，生成 JS 不提交。
 核心前端、几何/coverage/cache Specs 与真实 Context 互补；Test/vector-tiles 提供根服务器直达入口，

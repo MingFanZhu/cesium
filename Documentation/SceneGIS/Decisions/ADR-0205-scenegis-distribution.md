@@ -4,7 +4,7 @@
 - Date: 2026-10-29
 - Owner: Architecture Agent
 - Related extension: [engine-distribution](../../../AgentDocs/engine-distribution/README.md)
-- Upstream patches: SGP-0073, SGP-0074
+- Upstream patches: SGP-0073, SGP-0074, SGP-0082
 
 ## Context
 
@@ -43,10 +43,35 @@ custom tags. SDK consumers use the package ESM and metadata only.
 
 ## Verification and upgrade boundary
 
+As of Cesium 1.147 the branded build runs core, gltf, engine and widgets in
+dependency order. Type and documentation discovery follow the same four workspaces.
+Use original core symbols, skip deprecated engine compatibility modules and
+keep internal glTF helpers out of the public documentation. Installed checks
+use all four workspace tarballs alongside the root package. SGP-0073 stays
+in the root bundler and SGP-0074 follows `copyFiles` in `scripts/build-utilities.js`.
+
+Cesium 1.146 parsed the core compatibility list with LF-only section separators.
+SGP-0081 backported the separator fix for CRLF checkouts. Retired in 1.147 after
+upstream #13936 introduced the shared `readNeedsShimList` reader. On Windows all
+149 declaration aliases matched the shipped compatibility modules. Keep the
+equivalence test independent of the number of modules in future releases.
+
+Cesium 1.148 owns the gltf entry and generates its declarations with tsc.
+The branded documentation build reads that entry without regenerating it.
+Keep API Extractor's combined ES module declarations, including named and
+type-only exports. Add the SceneGIS global namespace, both base URL globals
+and the runtime barrel's VERSION. Test the actual exported values against ESM.
+
+SGP-0082 limits the name collision check in `gulpfile.js` to TypeScript
+identifiers. The original line filter treats multiline Animation documentation
+and the namespace-local SceneGISShaderPreparation.Request alias as DOM references.
+Preserve the error on a genuine unqualified reference. Remove the hook when
+upstream handles both cases or stops restoring the names.
+
 Retain native build, release and type checks. Verify exported public declaration values,
 both globals/module imports, actual Worker/WASM/images at root and nested mounts, both
 World lifecycles, static search, type/anchor links and extension coverage. Audit all
-upstream hunks against SGP-0073 and SGP-0074. Recheck bundler option forwarding, inline Worker injection,
+upstream hunks against SGP-0073, SGP-0074 and SGP-0082. Recheck bundler option forwarding, inline Worker injection,
 JSDoc helper pruning/link allocation and declaration postprocessing on upstream upgrades.
 
 This adds packaging/documentation cost only; it does not change simulation/render algorithms,

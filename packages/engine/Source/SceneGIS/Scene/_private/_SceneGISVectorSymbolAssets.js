@@ -1,7 +1,6 @@
 import Resource from "../../../Core/Resource.js";
 import Request from "../../../Core/Request.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { PixelFormat, RuntimeError } from "@cesium/core";
 import Texture from "../../../Renderer/Texture.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";

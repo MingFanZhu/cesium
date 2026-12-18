@@ -2,11 +2,13 @@ import {
   Cartesian3,
   Color,
   Ellipsoid,
-  Globe,
   HeadingPitchRange,
   JulianDate,
   Matrix4,
   PolygonHierarchy,
+} from "@cesium/core";
+import {
+  Globe,
   SceneGISWaterSurface,
   SceneGISWindWaves,
   SceneTransforms,

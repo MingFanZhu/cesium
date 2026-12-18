@@ -1,4 +1,5 @@
-import { FramebufferManager, PixelDatatype } from "../../../index.js";
+import { PixelDatatype } from "@cesium/core";
+import { FramebufferManager } from "../../../index.js";
 import TextureArray from "../../../Source/SceneGIS/Renderer/_SceneGISGaussianTextureArray.js";
 import createContext from "../../../../../Specs/createContext.js";
 

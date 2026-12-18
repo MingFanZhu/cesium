@@ -7,9 +7,11 @@ import {
   GeometryInstance,
   Matrix4,
   OrthographicFrustum,
+  RuntimeError,
+} from "@cesium/core";
+import {
   PerInstanceColorAppearance,
   Primitive,
-  RuntimeError,
   SceneMode,
   SkyAtmosphere,
   SkyBox,

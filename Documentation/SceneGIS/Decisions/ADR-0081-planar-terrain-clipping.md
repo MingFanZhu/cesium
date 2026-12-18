@@ -24,9 +24,10 @@ Cesium 1.144 的 Globe 分别公开 ClippingPlaneCollection 与 ClippingPolygonC
   `8 * 2^-23 * (|nx*x| + |ny*y| + |nz*z| + |d|)`，坐标为已重基的局部坐标。
   该相对舍入边界同时用于 GPU 和 CPU ray，不使用固定米数偏移；避免与裙边共面时插值误差造成碎片残留。
 - World.clippingPolygons 直接使用 Cesium ClippingPolygonCollection / ClippingPolygon。
-  positions 是 finite Cartesian3 的简单 XY 外环，Z 与 ellipsoid 不参与裁剪；
-  顺逆时针和凹环均支持，边界属于内部。多个 polygon 取并集，inverse 裁剪并集之外。
-  沿用原生 positions 数组的原地更新、add/get/remove/removeAll/contains、enabled 与 inverse；
+  positions 是 finite Cartesian3 的简单 XY 外环，Z 与 ellipsoid 不参与裁剪。
+  从 Cesium 1.145 起，外环和 holes 分别闭合。孔严格位于外环内，孔之间不得相交或嵌套。
+  CPU 和 GPU 都按单个 polygon 的边交点奇偶性扣孔，边界属于内部。多个 polygon 取并集，inverse 裁剪并集之外。
+  顶点与环由构造函数复制冻结，更新时准备新对象后在同一帧 remove 和 add。保留 get/removeAll/contains、enabled 与 inverse，
   不新增平面专用公共类型。复用已有平面 polygon validation，在局部坐标下验证以避免大 CRS 偏移消减。
   使用精确边测试而非距离场纹理，quality 和 debugShowDistanceTexture 不参与平面渲染。
 - 两个集合均为 World 独占；不可同时挂到另一个 owner，替换或 World.destroy 销毁集合。

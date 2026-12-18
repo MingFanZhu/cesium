@@ -271,7 +271,13 @@ Sandcastle.addToolbarButton(
   function () {
     const terrainSamplePositions = createGrid(0.005);
     Promise.resolve(
-      Cesium.sampleTerrain(viewer.terrainProvider, 9, terrainSamplePositions),
+      // SCENEGIS_PATCH_BEGIN SGP-0002: This example samples the active Globe provider.
+      Cesium.sampleTerrain(
+        viewer.scene.globe.terrainProvider,
+        9,
+        terrainSamplePositions,
+      ),
+      // SCENEGIS_PATCH_END SGP-0002
     ).then(sampleTerrainSuccess);
     lookAtMtEverest();
   },
@@ -281,18 +287,20 @@ Sandcastle.addToolbarButton(
 Sandcastle.addToolbarButton(
   "Sample Most Detailed Everest Terrain",
   function () {
-    if (!Cesium.defined(viewer.terrainProvider.availability)) {
+    // SCENEGIS_PATCH_BEGIN SGP-0002: Check availability on the same Globe provider used for sampling.
+    const terrainProvider = viewer.scene.globe.terrainProvider;
+    if (!Cesium.defined(terrainProvider.availability)) {
       window.alert(
         "sampleTerrainMostDetailed is not supported for the selected terrain provider",
       );
       return;
     }
+    // SCENEGIS_PATCH_END SGP-0002
     const terrainSamplePositions = createGrid(0.0005);
     Promise.resolve(
-      Cesium.sampleTerrainMostDetailed(
-        viewer.terrainProvider,
-        terrainSamplePositions,
-      ),
+      // SCENEGIS_PATCH_BEGIN SGP-0002: Use the checked provider.
+      Cesium.sampleTerrainMostDetailed(terrainProvider, terrainSamplePositions),
+      // SCENEGIS_PATCH_END SGP-0002
     ).then(sampleTerrainSuccess);
     lookAtMtEverest();
   },

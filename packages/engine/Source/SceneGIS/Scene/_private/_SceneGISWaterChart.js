@@ -1,7 +1,9 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PolygonHierarchy from "../../../Core/PolygonHierarchy.js";
-import PolygonPipeline from "../../../Core/PolygonPipeline.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  PolygonHierarchy,
+  PolygonPipeline,
+} from "@cesium/core";
 
 const normalScratch = new Cartesian3();
 

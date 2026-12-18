@@ -1,10 +1,12 @@
 import {
   BoundingSphere,
   Cartesian3,
-  CustomShader,
   Matrix4,
   PolygonHierarchy,
   PrimitiveType,
+} from "@cesium/core";
+import {
+  CustomShader,
   SceneGISModelFlatten,
   TileBoundingSphere,
   Transforms,

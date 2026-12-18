@@ -1,12 +1,16 @@
 import {
-  CallbackPositionProperty,
   Cartesian2,
   Cartesian3,
   Color,
-  EntityCluster,
-  EntityCollection,
   JulianDate,
   OrthographicFrustum,
+  TimeInterval,
+  TimeIntervalCollection,
+} from "@cesium/core";
+import {
+  CallbackPositionProperty,
+  EntityCluster,
+  EntityCollection,
   SceneGISPlanarWorld,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
@@ -14,8 +18,6 @@ import {
   Scene,
   PrimitiveCollection,
   HeightReference,
-  TimeInterval,
-  TimeIntervalCollection,
   _SceneGISPlanarAnchorVisualizer as AnchorVisualizer,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

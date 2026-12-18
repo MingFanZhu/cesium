@@ -1,10 +1,5 @@
-import {
-  Cartesian3,
-  Framebuffer,
-  PixelDatatype,
-  PixelFormat,
-  Texture,
-} from "../../../index.js";
+import { Cartesian3, PixelDatatype, PixelFormat } from "@cesium/core";
+import { Framebuffer, Texture } from "../../../index.js";
 import optics from "../../../Source/Shaders/SceneGIS/Water/SceneGISWaterOptics.js";
 import effects from "../../../Source/Shaders/SceneGIS/Water/SceneGISWaterEffects.js";
 import waves from "../../../Source/Shaders/SceneGIS/Water/SceneGISWaterWaves.js";

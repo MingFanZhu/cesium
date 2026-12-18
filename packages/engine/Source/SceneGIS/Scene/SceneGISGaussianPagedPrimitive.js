@@ -1,14 +1,16 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Matrix4,
+  PerspectiveFrustum,
+  RuntimeError,
+  defined,
+} from "@cesium/core";
 import buildModuleUrl from "../../Core/buildModuleUrl.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Color from "../../Core/Color.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import PerspectiveFrustum from "../../Core/PerspectiveFrustum.js";
-import RuntimeError from "../../Core/RuntimeError.js";
 import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
-import ClippingPolygonCollection from "../../Scene/ClippingPolygonCollection.js";
+import GaussianClipping from "./_private/Gaussian/_SceneGISGaussianClipping.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import { validateMacroChunkRigidTransform } from "../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
 import GaussianVideo from "./_private/Gaussian/_SceneGISGaussianVideo.js";
@@ -624,11 +626,7 @@ function SceneGISGaussianPagedPrimitive(options = {}) {
     "_clippingPlanes",
   );
   try {
-    ClippingPolygonCollection.setOwner(
-      options.clippingPolygons,
-      this,
-      "_clippingPolygons",
-    );
+    GaussianClipping.setPolygons(this, options.clippingPolygons);
   } catch (error) {
     ClippingPlaneCollection.setOwner(undefined, this, "_clippingPlanes");
     throw error;
@@ -760,7 +758,7 @@ Object.defineProperties(SceneGISGaussianPagedPrimitive.prototype, {
     },
     set(value) {
       if (value !== this._clippingPolygons) {
-        ClippingPolygonCollection.setOwner(value, this, "_clippingPolygons");
+        GaussianClipping.setPolygons(this, value);
         wake(this);
       }
     },
@@ -1034,7 +1032,7 @@ SceneGISGaussianPagedPrimitive.prototype.destroy = function () {
     this._state = "destroyed";
     close(this);
     ClippingPlaneCollection.setOwner(undefined, this, "_clippingPlanes");
-    ClippingPolygonCollection.setOwner(undefined, this, "_clippingPolygons");
+    GaussianClipping.setPolygons(this, undefined);
     this._clippingState = undefined;
     this._customShader =
       this._flattenShader =

@@ -1,4 +1,4 @@
-import RuntimeError from "../../../Source/Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import parseS3m from "../../../Source/SceneGIS/Core/_private/_SceneGISS3mParser.js";
 import texture from "../../../Source/SceneGIS/Core/_private/_SceneGISS3mTexture.js";
 

@@ -1,13 +1,10 @@
+import { Cartesian3, Color, Event, Matrix4 } from "@cesium/core";
 import {
-  Cartesian3,
   Cesium3DTileset,
   ClippingPlane,
   ClippingPlaneCollection,
-  Color,
   CustomShader,
-  Event,
   Globe,
-  Matrix4,
   Model,
   Resource,
   SceneGISPlanarCoordinateSystem,

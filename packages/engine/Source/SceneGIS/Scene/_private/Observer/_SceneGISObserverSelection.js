@@ -1,6 +1,4 @@
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import Intersect from "../../../../Core/Intersect.js";
-import RuntimeError from "../../../../Core/RuntimeError.js";
+import { DeveloperError, Intersect, RuntimeError } from "@cesium/core";
 import Pass from "../../../../Renderer/Pass.js";
 import Cesium3DTileContentState from "../../../../Scene/Cesium3DTileContentState.js";
 import Cesium3DTilePass from "../../../../Scene/Cesium3DTilePass.js";

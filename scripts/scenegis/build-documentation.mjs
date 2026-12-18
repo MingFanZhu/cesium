@@ -3,13 +3,17 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { createIndexJs } from "../build.js";
+import { sourceGlobs as coreSources } from "../../packages/core/scripts/build.js";
+import { sourceGlobs as engineSources } from "../../packages/engine/scripts/build.js";
+import { sourceGlobs as widgetSources } from "../../packages/widgets/scripts/build.js";
+import { createIndexJs } from "../build-utilities.js";
 import { getDistributionSymbols } from "./distribution-symbols.mjs";
 
 /** Reuse native JSDoc rendering with a generated presentation-only template. */
 export async function buildDocumentation() {
-  await createIndexJs("engine");
-  await createIndexJs("widgets");
+  await createIndexJs("core", coreSources);
+  await createIndexJs("engine", engineSources);
+  await createIndexJs("widgets", widgetSources);
   const symbols = await getDistributionSymbols();
   const { version } = JSON.parse(await readFile("package.json", "utf8"));
   const output = path.resolve("Build/SceneGIS/Documentation");
@@ -117,6 +121,7 @@ async function buildChineseEdition({ symbols, version, output, template }) {
         ...process.env,
         CESIUM_VERSION: version,
         CESIUM_PACKAGES: "",
+        CESIUM_HIDE_INTERNAL: "true",
       },
     },
   );

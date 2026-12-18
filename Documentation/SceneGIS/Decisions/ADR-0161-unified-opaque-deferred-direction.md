@@ -230,14 +230,26 @@ come from `Scene/InvertClassification.js` at upstream base
 changes. Keep cached lit color in RGBA16F instead of the native RGBA8 intermediate
 to preserve the approved HDR precision, rather than reproducing its clamping.
 
-Native Globe vector polygons and polylines share this overlay target. Evaluate
-their existing coverage and premultiplied composition in the first terrain material
-batch, then apply it after Globe lighting, atmosphere and underground color. Native
-terrain classification composites over that value in its existing order. Later
-imagery batches modify only albedo, so vectors are not repeatedly composited or lit.
-Reserve VectorCommon's eight samplers alongside Fabric before imagery batching;
-additional imagery batches may be required without additional lighting passes or
-a terrain replay. The previously approved seven-target maximum remains unchanged.
+Native Globe vector polygons and polylines share this overlay target. Since
+Cesium 1.148 the last imagery batch supplies vector coverage. Direct writes
+premultiply the native straight color. For multiple batches, attach the existing
+classification texture to the imagery blend framebuffer and let its source-alpha
+blend premultiply once. Earlier blended batches contribute zero. Apply the result
+after Globe lighting, atmosphere and underground color, then composite native
+terrain classification in its existing order. This adds no texture or draw and
+preserves the seven-target maximum.
+
+Cesium reserves vector and polygon clipping samplers. SGP-0051 counts Fabric
+and companion transparency separately. With draped vectors and SGP-0009
+physical lighting on opaque terrain, reserve the cloud atlas and the two
+lighting LUTs retained by the native pick program.
+
+For opaque models with `HAS_VECTOR_LOOKUP`, SGP-0045 defers the native
+`modelVectorLookupStage` call during material capture. Run it once on the cleared
+classification attachment, premultiply the returned straight color once, then
+composite the result after lighting.
+Forward color and pick shaders keep the original lookup. The regression fixture
+uses a hidden Globe and a tileset associated with the scene.
 This native vector path does not qualify the separate SceneGISVectorTileLayer.
 
 Native Globe translucency keeps its dedicated front/back-face shaders and depth
@@ -352,6 +364,9 @@ gap. PixelFormat already validates RG, counts its two components and maps it to
 RG8/RG16F/RG32F, but isColorFormat omits RG. SGP-0052 corrects that classification
 and qualifies real mixed RG32F/RGBA16F rendering. This allocates no scene resource
 and does not approve a multi-frustum attachment layout or a larger device budget.
+
+In Cesium 1.146, SGP-0052 follows PixelFormat to `packages/core/Source/PixelFormat.js`.
+The installed core package must supply the same RG validation as the combined build.
 
 The proposed transitional mixed-Globe scheduler is superseded before implementation.
 The previously reproduced forward imagery/local-light sampler overflow remains a
@@ -581,6 +596,8 @@ the owned shader is released with the deferred renderer.
 ## Shared Gaussian renderer lifetime
 
 GaussianSplat3DTileContent creates a shared GaussianSplatPrimitive on its tileset; single-tile unload must not destroy that shared renderer. SGP-0054 makes tileset destruction invoke the existing primitive destroy before clearing its ownership reference, including collection removal and Scene teardown. Already destroyed private primitives remain removable without a second destroy. This repairs the existing deterministic resource-release contract; it adds no rendering pass, resource budget, API or alternate opaque pipeline.
+
+SGP-0083 isolates the native load spec from the next request scheduler reset. Tile readiness can precede shared worker initialization. The spec renders until the splat primitive reports stable before teardown. This test-only change leaves runtime loading, cancellation and destruction unchanged.
 
 ## Native CustomShader material contract
 

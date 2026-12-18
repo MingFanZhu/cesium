@@ -1,4 +1,4 @@
-import RuntimeError from "../../../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 
 export const maximumWholeAssetBytes = 64 * 1024 * 1024;
 export const rangeRequired =

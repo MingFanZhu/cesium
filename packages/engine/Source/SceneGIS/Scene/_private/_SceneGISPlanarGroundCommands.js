@@ -1,5 +1,5 @@
 import BlendingState from "../../../Scene/BlendingState.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
+import { ComponentDatatype } from "@cesium/core";
 import DepthFunction from "../../../Scene/DepthFunction.js";
 import Primitive from "../../../Scene/Primitive.js";
 import StencilConstants from "../../../Scene/StencilConstants.js";

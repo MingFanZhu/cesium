@@ -1,9 +1,11 @@
-import BoundingSphere from "../../../../../Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Matrix4,
+  RuntimeError,
+} from "@cesium/core";
 import buildModuleUrl from "../../../../../Core/buildModuleUrl.js";
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import Matrix4 from "../../../../../Core/Matrix4.js";
 import Resource from "../../../../../Core/Resource.js";
-import RuntimeError from "../../../../../Core/RuntimeError.js";
 
 function restoreError({ name, message }) {
   switch (name) {

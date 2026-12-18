@@ -352,7 +352,7 @@
     },
     {
       "id": "CompressedTextureBuffer",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:5bd271ddfdeeddaa09989db7ef982a227486b5a8c0979731b380adc73d7a6a85",
       "text": "描述压缩纹理，并包含压缩纹理缓冲。"
     },
@@ -1207,6 +1207,12 @@
       "field": "description",
       "sourceHash": "sha256:8e094b8bf89cead9cae2bc77200de906feadc2ef36ab61b35f2c376f2a691441",
       "text": "传给 HTMLCanvasElement.getContext() 的 WebGL 选项。参见 {@link https://registry.khronos.org/webgl/specs/latest/1.0/#5.2|WebGLContextAttributes}，注意 alpha、stencil 和 powerPreference 的默认值有所调整。\n<p>\n<code>alpha</code> 默认为 false，相比 WebGL 标准默认值 true 可提高性能。应用需要通过 alpha 混合将 Cesium 叠加在其他 HTML 元素上时，应将 <code>alpha</code> 设为 true。\n</p>"
+    },
+    {
+      "id": "InterpolationType",
+      "field": "description",
+      "sourceHash": "sha256:16bff038fb95341f6267f60b94f8ac65972b0b5d00d0a4d3c707e270d4b99092",
+      "text": "描述 glTF 动画所用插值类型的枚举。"
     }
   ]
 }

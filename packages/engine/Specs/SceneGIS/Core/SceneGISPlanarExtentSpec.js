@@ -1,8 +1,5 @@
-import {
-  Cartesian2,
-  Cartesian3,
-  SceneGISPlanarExtent,
-} from "../../../index.js";
+import { Cartesian2, Cartesian3 } from "@cesium/core";
+import { SceneGISPlanarExtent } from "../../../index.js";
 
 describe("SceneGIS/Core/SceneGISPlanarExtent", function () {
   it("constructs a rectangular extent with negative coordinates", function () {

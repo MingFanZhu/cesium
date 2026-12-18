@@ -1,13 +1,15 @@
 import {
-  CallbackProperty,
   Cartesian2,
   Cartesian3,
   Color,
   DistanceDisplayCondition,
-  EntityCollection,
-  HeightReference,
   JulianDate,
   PolygonHierarchy,
+} from "@cesium/core";
+import {
+  CallbackProperty,
+  EntityCollection,
+  HeightReference,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

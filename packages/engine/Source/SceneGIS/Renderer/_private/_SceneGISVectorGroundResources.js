@@ -1,15 +1,17 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Color from "../../../Core/Color.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
-import destroyObject from "../../../Core/destroyObject.js";
+import {
+  Cartesian2,
+  Cartesian4,
+  Color,
+  ComponentDatatype,
+  IndexDatatype,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
@@ -35,7 +37,8 @@ function table(resources, context, data, name) {
   }
   const width = Math.min(limit, Math.ceil(Math.sqrt(count)));
   const height = Math.ceil(count / width);
-  const values = new data.constructor(width * height * 4);
+  const ArrayType = data.constructor;
+  const values = new ArrayType(width * height * 4);
   values.set(data);
   const texture = new Texture({
     context,

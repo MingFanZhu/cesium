@@ -1,8 +1,10 @@
-import Color from "../../Core/Color.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import {
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Frozen,
+  destroyObject,
+} from "@cesium/core";
 import Material from "../../Scene/Material.js";
 import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
 import ClippingPolygonCollection from "../../Scene/ClippingPolygonCollection.js";

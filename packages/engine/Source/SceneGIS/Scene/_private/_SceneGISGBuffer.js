@@ -1,5 +1,4 @@
-import destroyObject from "../../../Core/destroyObject.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError, destroyObject } from "@cesium/core";
 import PostProcessStage from "../../../Scene/PostProcessStage.js";
 import Texture2DArray from "../../Renderer/_SceneGISTexture2DArray.js";
 import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";

@@ -124,11 +124,15 @@ const environment = new Cesium.SceneGISPlanarEnvironment({
 });
 viewer.addController(environment);
 
-const sunAzimuth = document.querySelector("#sunAzimuth");
-const sunElevation = document.querySelector("#sunElevation");
-const sunIntensity = document.querySelector("#sunIntensity");
-const lightingToggle = document.querySelector("#lightingToggle");
-const environmentToggle = document.querySelector("#environmentToggle");
+function getInput(id) {
+  return /** @type {HTMLInputElement} */ (document.getElementById(id));
+}
+
+const sunAzimuth = getInput("sunAzimuth");
+const sunElevation = getInput("sunElevation");
+const sunIntensity = getInput("sunIntensity");
+const lightingToggle = getInput("lightingToggle");
+const environmentToggle = getInput("environmentToggle");
 const directionStatus = document.querySelector("#directionStatus");
 
 function updateDirection() {

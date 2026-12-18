@@ -1,7 +1,5 @@
+import { Cartesian3, JulianDate, Matrix4 } from "@cesium/core";
 import {
-  Cartesian3,
-  Matrix4,
-  JulianDate,
   SceneGISWeather,
   SceneGISEnvironmentEffects,
   SceneGISSurfaceWeather,

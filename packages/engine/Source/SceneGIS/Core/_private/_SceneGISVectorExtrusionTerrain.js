@@ -1,5 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
+import { Cartesian3, EncodedCartesian3 } from "@cesium/core";
 import Coordinates from "./_SceneGISVectorGlobeCoordinates.js";
 import TerrainIndex from "./_SceneGISVectorGlobeTerrainIndex.js";
 

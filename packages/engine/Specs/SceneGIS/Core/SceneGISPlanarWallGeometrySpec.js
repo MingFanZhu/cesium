@@ -1,4 +1,4 @@
-import Cartesian3 from "../../../Source/Core/Cartesian3.js";
+import { Cartesian3 } from "@cesium/core";
 import SceneGISPlanarWallGeometry from "../../../Source/SceneGIS/Core/SceneGISPlanarWallGeometry.js";
 
 describe("SceneGIS/Core/SceneGISPlanarWallGeometry", function () {

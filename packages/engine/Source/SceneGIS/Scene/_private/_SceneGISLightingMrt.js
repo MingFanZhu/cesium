@@ -1,12 +1,9 @@
 import resolveMrt from "../../Renderer/_SceneGISResolveMrt.js";
-import combine from "../../../Core/combine.js";
+import { PixelDatatype, PixelFormat, combine, defined } from "@cesium/core";
 import LightingPointColor from "./_SceneGISLightingPointColor.js";
-import defined from "../../../Core/defined.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import LightingTargets from "./_SceneGISLightingTargets.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import BlendFunction from "../../../Scene/BlendFunction.js";

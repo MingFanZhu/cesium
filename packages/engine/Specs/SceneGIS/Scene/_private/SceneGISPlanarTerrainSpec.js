@@ -1,4 +1,5 @@
-import { Event, RequestType } from "../../../../index.js";
+import { Event } from "@cesium/core";
+import { RequestType } from "../../../../index.js";
 import Buffer from "../../../../Source/Renderer/Buffer.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";

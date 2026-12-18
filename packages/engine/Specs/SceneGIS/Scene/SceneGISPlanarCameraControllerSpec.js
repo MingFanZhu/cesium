@@ -1,14 +1,16 @@
 import {
   Cartesian2,
   Cartesian3,
-  CesiumWidget,
-  Math as CesiumMath,
   JulianDate,
+  Math as CesiumMath,
   Matrix4,
   OrthographicFrustum,
   OrthographicOffCenterFrustum,
   PerspectiveFrustum,
   PerspectiveOffCenterFrustum,
+} from "@cesium/core";
+import {
+  CesiumWidget,
   SceneGISPlanarCameraController,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

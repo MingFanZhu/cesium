@@ -1,4 +1,5 @@
-import { RuntimeError, ShaderProgram } from "../../../index.js";
+import { RuntimeError } from "@cesium/core";
+import { ShaderProgram } from "../../../index.js";
 import shaderTextureUnitError from "../../../Source/SceneGIS/Renderer/_private/_SceneGISShaderTextureUnitError.js";
 import createContext from "../../../../../Specs/createContext.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";

@@ -1,8 +1,10 @@
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import GeometryInstance from "../../../Core/GeometryInstance.js";
-import GeometryPipeline from "../../../Core/GeometryPipeline.js";
+import {
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  GeometryInstance,
+  GeometryPipeline,
+} from "@cesium/core";
 import packGround from "./_SceneGISVectorGroundGeometry.js";
 
 function repeated(bytes, count) {

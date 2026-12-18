@@ -1,4 +1,4 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
+import { BoundingSphere } from "@cesium/core";
 import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import SceneGISPlanarGroundPrimitive from "../../Scene/SceneGISPlanarGroundPrimitive.js";
 

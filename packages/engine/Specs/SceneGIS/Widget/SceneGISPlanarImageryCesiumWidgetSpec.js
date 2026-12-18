@@ -1,11 +1,8 @@
+import { Cartesian2, Cartesian3, Color, Event } from "@cesium/core";
 import {
-  Cartesian2,
-  Cartesian3,
   CesiumWidget,
-  Color,
   ContextLimits,
   Credit,
-  Event,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarImageryLayer,

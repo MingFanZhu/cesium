@@ -1,5 +1,4 @@
 import {
-  BillboardCollection,
   BoxGeometry,
   Cartesian2,
   Cartesian3,
@@ -9,9 +8,12 @@ import {
   GeometryInstance,
   Matrix4,
   OrthographicFrustum,
+  PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  BillboardCollection,
   Pass,
   PerInstanceColorAppearance,
-  PerspectiveFrustum,
   PointPrimitiveCollection,
   Primitive,
   SceneGISPlanarCoordinateSystem,

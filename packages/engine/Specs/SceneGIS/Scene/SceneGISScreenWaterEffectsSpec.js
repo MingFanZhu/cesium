@@ -3,13 +3,15 @@ import {
   Color,
   ColorGeometryInstanceAttribute,
   CoplanarPolygonGeometry,
-  DirectionalLight,
   GeometryInstance,
-  Globe,
   JulianDate,
   Matrix4,
-  PerInstanceColorAppearance,
   PolygonHierarchy,
+} from "@cesium/core";
+import {
+  DirectionalLight,
+  Globe,
+  PerInstanceColorAppearance,
   Primitive,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

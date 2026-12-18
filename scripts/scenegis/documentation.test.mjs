@@ -42,6 +42,7 @@ test(`source-derived metadata retains native, Widgets and every public SceneGIS 
     "Cesium3DTileset",
     "Cartesian3",
     "VoxelPrimitive",
+    "IonAssetElementService",
   ]) {
     assert.ok(lookup.has(name), name);
   }
@@ -60,11 +61,22 @@ test(`source-derived metadata retains native, Widgets and every public SceneGIS 
   assert.ok(metadata.doclets.some((doclet) => doclet.experimental?.length));
   assert.ok(metadata.doclets.some((doclet) => doclet.demo?.length));
   assert.ok(metadata.doclets.some((doclet) => doclet.optional));
-  const alias = lookup.get("I3sBslExplorerViewModel");
+  const viewModel = lookup.get("I3SBuildingSceneLayerExplorerViewModel");
+  for (const property of ["customShader", "clippingPlanes", "clippingPolygons"]) {
+    const member = lookup.get(`SceneGISGaussianSegmentedPrimitive#${property}`);
+    assert.equal(member?.memberof, "SceneGISGaussianSegmentedPrimitive", property);
+    assert.equal(lookup.has(property), false, property);
+  }
+  assert.equal(lookup.get("Cartesian3").meta.filename, "packages/core/Source/Cartesian3.js");
+  assert.equal(lookup.has("addAllToArray"), false);
+  for (const name of ["parseGlb", "getNodeTransform"]) {
+    assert.ok(exports.names.has(name), name);
+    assert.equal(lookup.has(name), false, name);
+  }
   assert.equal(lookup.get("binarySearchComparator").exportName, undefined);
-  assert.equal(alias.exportName, "I3SBuildingSceneLayerExplorerViewModel");
+  assert.equal(viewModel.exportName, "I3SBuildingSceneLayerExplorerViewModel");
   assert.equal(
-    alias.displayName,
+    viewModel.displayName,
     "SceneGIS.I3SBuildingSceneLayerExplorerViewModel",
   );
   assert.ok(
@@ -75,8 +87,12 @@ test(`source-derived metadata retains native, Widgets and every public SceneGIS 
 });
 
 test(`doclets contain semantic fields without AST, private entries or machine paths`, () => {
+  const ids = new Set(metadata.doclets.map((doclet) => doclet.id));
   for (const doclet of metadata.doclets) {
     assert.equal(doclet.id, doclet.longname);
+    if (doclet.memberof) {
+      assert.ok(ids.has(doclet.memberof), doclet.id);
+    }
     assert.notEqual(doclet.access, "private", doclet.id);
     assert.equal(doclet.undocumented, undefined, doclet.id);
     assert.equal(doclet.comment, undefined);
@@ -86,7 +102,7 @@ test(`doclets contain semantic fields without AST, private entries or machine pa
     assert.ok(doclet.displayName.startsWith("SceneGIS."));
     if (doclet.meta) {
       assert.ok(
-        /^packages\/(engine|widgets)\/Source\//.test(doclet.meta.filename),
+        /^packages\/(core|engine|widgets)\/Source\//.test(doclet.meta.filename),
         doclet.meta.filename,
       );
     }

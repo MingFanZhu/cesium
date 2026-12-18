@@ -1,10 +1,12 @@
 import SceneGISPlanarGeometryVisualizer from "./_SceneGISPlanarGeometryVisualizer.js";
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Color from "../../../Core/Color.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import CesiumMath from "../../../Core/Math.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import {
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Math as CesiumMath,
+  Matrix4,
+} from "@cesium/core";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
 import Property from "../../../DataSources/Property.js";
 import HeightReference from "../../../Scene/HeightReference.js";

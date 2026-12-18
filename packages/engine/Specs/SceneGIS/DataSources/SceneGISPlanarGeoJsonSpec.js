@@ -3,14 +3,16 @@ import {
   Cartesian3,
   Cartographic,
   Color,
+  JulianDate,
+  WebMercatorProjection,
+} from "@cesium/core";
+import {
   GeoJsonDataSource,
   HeightReference,
-  JulianDate,
   PrimitiveCollection,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
-  WebMercatorProjection,
   _SceneGISPlanarVisualizersCallback as createVisualizers,
 } from "../../../index.js";
 

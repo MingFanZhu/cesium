@@ -2,6 +2,59 @@
   "schemaVersion": 1,
   "patches": [
     {
+      "id": "SGP-0083",
+      "title": "Complete the shared Gaussian worker initialization in the load spec",
+      "status": "active",
+      "reason": "The load test reaches tile readiness before the shared splat processors have finished loading WASM. The next test clears pending requests and leaves both native and deferred Gaussian tests with a cached cancellation. Let the first primitive finish sorting before teardown.",
+      "risk": "low",
+      "files": [
+        {
+          "path": "packages/engine/Specs/Scene/GaussianSplatPrimitiveSpec.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "packages/engine/Specs/Scene/GaussianSplatPrimitiveSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGaussianSpec.js"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md",
+      "removalCondition": "Remove when native Gaussian tests finish shared processor initialization or isolate request cleanup so a later test cannot cancel the shared WASM request."
+    },
+    {
+      "id": "SGP-0082",
+      "title": "Check TypeScript references before restoring API Extractor names",
+      "status": "active",
+      "reason": "The Cesium 1.148 line filter counts unprefixed multiline documentation and the nested SceneGISShaderPreparation.Request declaration as references to DOM globals. Inspect identifiers and preserve errors for real unqualified references.",
+      "risk": "medium",
+      "files": [
+        {
+          "path": "gulpfile.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": ["scripts/scenegis/distribution.test.mjs"],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0205-scenegis-distribution.md",
+      "removalCondition": "Retire when upstream restores the combined declaration names without mistaking comments and namespace-local type aliases for global references, or no longer performs the rename."
+    },
+    {
+      "id": "SGP-0081",
+      "title": "Honor Windows section breaks when generating deprecated core declarations",
+      "status": "retired",
+      "reason": "Cesium 1.146 reads past NEEDS SHIM on CRLF checkouts and emits invalid TypeScript declarations for the EXCLUDED sections. Match the section separator in upstream PR #13936.",
+      "risk": "low",
+      "files": [
+        {
+          "path": "gulpfile.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "scripts/scenegis/distribution.test.mjs"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0205-scenegis-distribution.md",
+      "removalCondition": "Retired in 1.147. Upstream #13936 supplies a CRLF-aware shared reader. All 149 compatibility aliases matched the shipped modules on Windows."
+    },
+    {
       "id": "SGP-0080",
       "title": "Identify proven texture unit limits in shader link errors",
       "status": "active",
@@ -121,7 +174,7 @@
       "risk": "low",
       "files": [
         {
-          "path": "scripts/build.js",
+          "path": "scripts/build-utilities.js",
           "markerMode": "paired"
         }
       ],
@@ -253,7 +306,7 @@
     {
       "id": "SGP-0070",
       "title": "Preserve near-field precision in globe polygon clipping",
-      "status": "active",
+      "status": "retired",
       "reason": "Rebase distance-field inputs before Float32 packing and evaluate spherical clipping from interpolated RTC positions instead of rounded world positions and interpolated angles.",
       "risk": "medium",
       "files": [
@@ -263,10 +316,6 @@
         },
         {
           "path": "packages/engine/Source/Scene/ClippingPolygonCollection.js",
-          "markerMode": "paired"
-        },
-        {
-          "path": "packages/engine/Source/Shaders/PolygonSignedDistanceFS.glsl",
           "markerMode": "paired"
         },
         {
@@ -290,7 +339,7 @@
         "packages/engine/Specs/SceneGIS/Scene/SceneGISGlobeClippingSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0191-globe-clipping-precision.md",
-      "removalCondition": "Native globe polygon clipping preserves sub-meter coordinates through packing, distance-field generation and per-fragment terrain evaluation."
+      "removalCondition": "Retired in 1.145. Native UV vector clipping replaces the signed distance field and satisfies the near-field terrain edge checks in ADR-0191."
     },
     {
       "id": "SGP-0069",
@@ -317,7 +366,7 @@
       "id": "SGP-0068",
       "title": "Route native model polygon clipping through planar XY regions",
       "status": "active",
-      "reason": "Native clipping polygon packing, tile intersection and model shaders assume spherical coordinates. An owned adapter reuses planar terrain edge evaluation while retaining native Model and tileset collection ownership.",
+      "reason": "Defer geodetic packing for planar XY coordinates. Publish collection-owned planar edge textures before rendering and bypass spherical rectangle baking, inverse early culling and shader selection for planar models and borrowed tile content.",
       "risk": "medium",
       "files": [
         {
@@ -331,13 +380,31 @@
         {
           "path": "packages/engine/Source/Scene/Model/Model3DTileContent.js",
           "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/ClippingPolygon.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/Cesium3DTileset.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/Model/Model.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/Model/ModelSceneGraph.js",
+          "markerMode": "paired"
         }
       ],
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISPlanarModelClippingSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISPlanarClippingSpec.js",
         "packages/engine/Specs/Scene/ClippingPolygonCollectionSpec.js",
-        "packages/engine/Specs/Scene/Model/ModelClippingPolygonsPipelineStageSpec.js"
+        "packages/engine/Specs/Scene/Model/ModelClippingPolygonsPipelineStageSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/Gaussian/SceneGISGaussianPagedClippingSpec.js",
+        "Specs/e2e/SceneGIS/scenegis-planar-terrain-clipping.spec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0189-planar-model-clipping.md",
       "removalCondition": "Native clipping polygons support equivalent planar Cartesian coordinates, tile bounds and model fragment evaluation."
@@ -384,7 +451,7 @@
       ],
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISViewshedSpec.js",
-        "packages/engine/Specs/SceneGIS/Scene/SceneGISViewshedDepthSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISObserverDepthSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISGaussianVideoProjectionSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0176-observer-viewshed.md",
@@ -873,15 +940,20 @@
       "id": "SGP-0002",
       "title": "Add planar Viewer integration",
       "status": "active",
-      "reason": "Viewer currently constructs Globe-oriented widgets, navigation, and entity camera behavior without a planar-world construction and ownership path. The ADR-0008 default terrain amendment documents the existing Viewer terrainProvider property for both supported worlds.",
+      "reason": "Viewer currently constructs Globe-oriented widgets, navigation, and entity camera behavior without a planar-world construction and ownership path. The ADR-0008 default terrain amendment documents the existing Viewer terrainProvider property for both supported worlds. The Globe-only terrain example must sample its Globe provider when type checked against that union.",
       "risk": "high",
       "files": [
         {
           "path": "packages/widgets/Source/Viewer/Viewer.js",
           "markerMode": "paired"
+        },
+        {
+          "path": "packages/sandcastle/gallery/terrain/main.js",
+          "markerMode": "paired"
         }
       ],
       "tests": [
+        "packages/sandcastle/gallery/tsconfig.json",
         "packages/widgets/Specs/SceneGIS/SceneGISPlanarHomeButtonSpec.js",
         "packages/widgets/Specs/SceneGIS/SceneGISPlanarHomeButtonViewModelSpec.js",
         "packages/widgets/Specs/SceneGIS/SceneGISPlanarViewerSpec.js"
@@ -1008,7 +1080,7 @@
       "id": "SGP-0009",
       "title": "Add optional SceneGIS Globe surface lighting seam",
       "status": "active",
-      "reason": "Cesium Globe surface shaders have no explicit frame-local extension seam for physical Sun/sky irradiance and volumetric Beer cloud transmittance. ADR-0167 binds the owned ambient floor and the ADR-0053 dawn correction binds the independently evaluated Sun weight.",
+      "reason": "Cesium Globe surface shaders have no explicit frame-local extension seam for physical Sun/sky irradiance and volumetric Beer cloud transmittance. ADR-0167 binds the owned ambient floor and the ADR-0053 dawn correction binds the independently evaluated Sun weight. ADR-0047 reserves a separate lighting bit above the native vector flags.",
       "risk": "high",
       "files": [
         {
@@ -1026,22 +1098,23 @@
       ],
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISEnvironmentEffectsSpec.js",
-        "packages/engine/Specs/Scene/GlobeSurfaceTileProviderSpec.js"
+        "packages/engine/Specs/Scene/GlobeSurfaceTileProviderSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0053-globe-moonlight-shadow-surface.md",
       "removalCondition": "Retire when upstream Globe surface rendering exposes an equivalent optional frame-local material-lighting extension with shader-source and uniform ownership hooks."
     },
     {
       "id": "SGP-0011",
-      "title": "Declare the independent vector-tile style frontend dependency",
+      "title": "Declare direct SceneGIS vector tile dependencies in the engine",
       "status": "active",
-      "reason": "SceneGIS vector tiles require an independently versioned style validator and expression frontend, separate from Cesium experimental MVT support.",
+      "reason": "SceneGIS vector tiles use an independent style frontend and directly import earcut for fill and extrusion triangulation (ADR-0059). Cesium 1.147 moved its earcut dependency to core.",
       "risk": "medium",
       "files": [
         {
           "path": "packages/engine/package.json",
           "markerMode": "manifest-only",
-          "reason": "JSON dependency declarations and license-generator input cannot contain paired comments."
+          "reason": "The JSON list cannot contain paired comments. Keep the style frontend and earcut together in this manifest-only entry. The native license inventory already includes earcut 3.0.2."
         },
         {
           "path": "ThirdParty.extra.json",
@@ -1050,10 +1123,12 @@
         }
       ],
       "tests": [
-        "packages/engine/Specs/SceneGIS/Core/SceneGISVectorTileStyleSpec.js"
+        "packages/engine/Specs/SceneGIS/Core/SceneGISVectorTileStyleSpec.js",
+        "packages/engine/Specs/SceneGIS/Core/_private/_SceneGISVectorTileGeometrySpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISVectorExtrusionSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0058-vector-tile-frontend-contract.md",
-      "removalCondition": "Retire if the independent style frontend dependency is removed or upstream declares the exact required dependency and delivery metadata."
+      "removalCondition": "Review each dependency separately. Remove the local earcut declaration if the engine stops importing it or upstream declares it directly again. Remove the style dependency and license entry when unused or supplied upstream. Retire after both differences disappear."
     },
     {
       "id": "SGP-0012",
@@ -1233,7 +1308,7 @@
       "id": "SGP-0045",
       "title": "Qualify native WebGL material buffers",
       "status": "active",
-      "reason": "Deferred capture records native material values and point-center eye coordinates before lighting overwrites diffuse. The inspector borrows the main material targets instead of replaying geometry. Narrow native hooks retain clipping-edge and silhouette unlit colors, primitive outline coverage, discard, transparency and picking while owned code stores and restores optional material extensions. Initialize native planar-fill fragment depth before both the feature-ID pre-pass and color pass when LOG_DEPTH is absent; preserve post-material model stages and capture their final biased depth. Preserve final native edge-visibility color as an unlit deferred overlay without replaying the surface. Decode native packed edge depth with the active orthographic or perspective projection. The unified native-channel contract is recorded in ADR-0161. Resolve native planar-fill depth ties against the existing feature-ID pre-pass depth within measured raster subpixel and depth24 precision before native ordering, preventing TAA jitter from changing coplanar visibility without new textures or geometry draws.",
+      "reason": "Deferred capture records native material values and point-center eye coordinates before lighting overwrites diffuse. The inspector borrows the main material targets instead of replaying geometry. Narrow native hooks retain clipping-edge and silhouette unlit colors, primitive outline coverage, discard, transparency and picking while owned code stores and restores optional material extensions. Initialize native planar-fill fragment depth before both the feature-ID pre-pass and color pass when LOG_DEPTH is absent; preserve post-material model stages and capture their final biased depth. Preserve final native edge-visibility color as an unlit deferred overlay without replaying the surface. Decode native packed edge depth with the active orthographic or perspective projection. The unified native-channel contract is recorded in ADR-0161. Resolve native planar-fill depth ties against the existing feature-ID pre-pass depth within measured raster subpixel and depth24 precision before native ordering, preventing TAA jitter from changing coplanar visibility without new textures or geometry draws. Capture native model vector lookup as a post-lighting overlay (ADR-0161), preserving the forward pick stage.",
       "risk": "high",
       "files": [
         {
@@ -1274,7 +1349,8 @@
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredPointCloudSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredClassificationSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredNativeModelStagesSpec.js",
-        "Specs/e2e/SceneGIS/scenegis-deferred-native-channels.spec.js"
+        "Specs/e2e/SceneGIS/scenegis-deferred-native-channels.spec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0155-webgl-gbuffer-prototype.md",
       "removalCondition": "Native rendering exposes equivalent material outputs and inspector lifecycle, or deferred material inspection is retired."
@@ -1441,7 +1517,7 @@
       "id": "SGP-0051",
       "title": "Submit native Globe imagery as deferred surface material",
       "status": "active",
-      "reason": "Capture imagery, Fabric, terrain and ocean material before lighting, preserving clipping and unlit overlays; reserve surface and companion-transparency lighting samplers, and submit native wave normals and water masks without evaluating illumination in the material pass.",
+      "reason": "Capture imagery, Fabric, terrain and ocean material before lighting, preserving clipping and unlit overlays; reserve surface and companion-transparency lighting samplers, and submit native wave normals and water masks without evaluating illumination in the material pass. Account for shared color and pick textures, active line and fill textures, and the native three-sampler polygon clipping reservation in Cesium 1.145.",
       "risk": "high",
       "files": [
         {
@@ -1454,7 +1530,10 @@
         }
       ],
       "tests": [
-        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js"
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISEnvironmentEffectsSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISGlobeClippingSpec.js",
+        "packages/engine/Specs/Scene/GeoJsonPrimitiveSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md",
       "removalCondition": "Native rendering exposes equivalent Globe material submission, or the deferred pipeline is retired."
@@ -1467,7 +1546,7 @@
       "risk": "low",
       "files": [
         {
-          "path": "packages/engine/Source/Core/PixelFormat.js",
+          "path": "packages/core/Source/PixelFormat.js",
           "markerMode": "paired"
         }
       ],
@@ -1650,12 +1729,12 @@
     {
       "id": "SGP-0061",
       "title": "Keep Draco Node filesystem imports external in browser workers",
-      "status": "active",
+      "status": "retired",
       "reason": "Draco 1.5.9 uses require('node:fs') in its guarded Node branch. The native browser worker bundler only excludes bare fs and path, so fresh installs allowed by the existing dependency range fail during buildEngine. Extend only the confirmed external name without changing the browser platform or decoder.",
       "risk": "low",
       "files": [
         {
-          "path": "scripts/build.js",
+          "path": "scripts/build-utilities.js",
           "markerMode": "paired"
         }
       ],
@@ -1663,7 +1742,7 @@
         "scripts/scenegis/draco-worker-build.test.mjs"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0171-draco-worker-node-fs-build.md",
-      "removalCondition": "The upstream worker bundler accepts Draco's guarded node:fs import, or the dependency no longer includes that Node branch."
+      "removalCondition": "Retired in 1.147. Upstream PR #13937 pins draco3d to 1.5.7. Its decoder requires only fs and path and passed both native worker builds and real WASM decoding without the node:fs exception."
     },
     {
       "id": "SGP-0062",

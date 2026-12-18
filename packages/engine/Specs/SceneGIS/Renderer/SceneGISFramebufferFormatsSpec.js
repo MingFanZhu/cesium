@@ -1,9 +1,5 @@
-import {
-  Framebuffer,
-  PixelDatatype,
-  PixelFormat,
-  Texture,
-} from "../../../index.js";
+import { PixelDatatype, PixelFormat } from "@cesium/core";
+import { Framebuffer, Texture } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";
 
 describe("SceneGIS/Renderer/SceneGISFramebufferFormats", function () {

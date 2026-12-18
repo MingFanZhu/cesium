@@ -1,9 +1,8 @@
+import { Color, PixelDatatype } from "@cesium/core";
 import {
-  Color,
   ClearCommand,
   Framebuffer,
   FramebufferManager,
-  PixelDatatype,
   _SceneGISMaterialArray as MaterialArray,
 } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";

@@ -1,7 +1,4 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import Quaternion from "../../../Core/Quaternion.js";
+import { BoundingSphere, Cartesian3, Matrix4, Quaternion } from "@cesium/core";
 import SceneMode from "../../../Scene/SceneMode.js";
 import ModelUtility from "../../../Scene/Model/ModelUtility.js";
 

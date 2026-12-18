@@ -303,12 +303,6 @@
       "text": "表示几何轮廓部分的几何实例。"
     },
     {
-      "id": "EllipseGeometryUpdater#onTerrain",
-      "field": "description",
-      "sourceHash": "sha256:0d6b7c34b135939af2aafced5b3dbdc9380e6979d5bef32f1380cbecab110a61",
-      "text": "获取指示几何体是否应绘制在地形上的值。"
-    },
-    {
       "id": "EllipsoidGeometryUpdater",
       "field": "description",
       "sourceHash": "sha256:148f9cf71caf3442b500955bb6440e9dae60ce05610e713ea7e36aad289579c4",
@@ -1411,6 +1405,12 @@
       "field": "returns/0/description",
       "sourceHash": "sha256:951b4f7a72d5af541a8af3a87c17762a1210c723539e72e3c8e151a74401434d",
       "text": "表示几何轮廓部分的几何实例。"
+    },
+    {
+      "id": "GeometryUpdater#onTerrain",
+      "field": "description",
+      "sourceHash": "sha256:0d6b7c34b135939af2aafced5b3dbdc9380e6979d5bef32f1380cbecab110a61",
+      "text": "获取指示几何体是否应绘制在地形上的值。"
     }
   ]
 }

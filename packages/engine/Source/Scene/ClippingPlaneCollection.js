@@ -1,20 +1,22 @@
-import AttributeCompression from "../Core/AttributeCompression.js";
-import Cartesian2 from "../Core/Cartesian2.js";
-import Cartesian3 from "../Core/Cartesian3.js";
-import Cartesian4 from "../Core/Cartesian4.js";
-import Check from "../Core/Check.js";
-import Color from "../Core/Color.js";
-import Frozen from "../Core/Frozen.js";
-import defined from "../Core/defined.js";
-import destroyObject from "../Core/destroyObject.js";
-import DeveloperError from "../Core/DeveloperError.js";
-import Event from "../Core/Event.js";
-import Intersect from "../Core/Intersect.js";
-import Matrix4 from "../Core/Matrix4.js";
-import PixelFormat from "../Core/PixelFormat.js";
-import Plane from "../Core/Plane.js";
+import {
+  AttributeCompression,
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  Check,
+  Color,
+  DeveloperError,
+  Event,
+  Frozen,
+  Intersect,
+  Matrix4,
+  PixelDatatype,
+  PixelFormat,
+  Plane,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import ContextLimits from "../Renderer/ContextLimits.js";
-import PixelDatatype from "../Renderer/PixelDatatype.js";
 import Sampler from "../Renderer/Sampler.js";
 import Texture from "../Renderer/Texture.js";
 import ClippingPlane from "./ClippingPlane.js";
@@ -604,15 +606,15 @@ ClippingPlaneCollection.prototype.update = function (frameState) {
 const scratchMatrix = new Matrix4();
 const scratchPlane = new Plane(Cartesian3.UNIT_X, 0.0);
 /**
- * Determines the type intersection with the planes of this ClippingPlaneCollection instance and the specified {@link TileBoundingVolume}.
+ * Determines the type intersection with the planes of this ClippingPlaneCollection instance and the specified {@link TileBoundingVolume}:
+ * {@link Intersect.INSIDE} if the entire volume is on the side of the planes the normal is pointing and should be entirely rendered,
+ * {@link Intersect.OUTSIDE} if the entire volume is on the opposite side and should be clipped, or
+ * {@link Intersect.INTERSECTING} if the volume intersects the planes.
  * @ignore
  *
  * @param {object} tileBoundingVolume The volume to determine the intersection with the planes.
  * @param {Matrix4} [transform] An optional, additional matrix to transform the plane to world coordinates.
- * @returns {Intersect} {@link Intersect.INSIDE} if the entire volume is on the side of the planes
- *                      the normal is pointing and should be entirely rendered, {@link Intersect.OUTSIDE}
- *                      if the entire volume is on the opposite side and should be clipped, and
- *                      {@link Intersect.INTERSECTING} if the volume intersects the planes.
+ * @returns {Intersect} The type of intersection.
  */
 ClippingPlaneCollection.prototype.computeIntersectionWithBoundingVolume =
   function (tileBoundingVolume, transform) {

@@ -1,5 +1,4 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { Cartesian4, DeveloperError } from "@cesium/core";
 import ShadowMode from "../../../Scene/ShadowMode.js";
 import planar from "./_SceneGISPlanarEnvironmentLighting.js";
 

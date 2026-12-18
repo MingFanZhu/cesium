@@ -5,8 +5,10 @@ import {
   Event,
   Intersect,
   Matrix4,
-  Model,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  Model,
   Resource,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

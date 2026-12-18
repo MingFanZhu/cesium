@@ -250,7 +250,7 @@ packages/engine/Source/SceneGIS/DataSources
 - 公共文件、default export 和 JSDoc 类型名统一使用 `SceneGIS` 前缀。
 - 文件名使用 PascalCase 类名或与导出函数一致的 camelCase；basename 在 engine 全局唯一。
 - 不创建局部 `index.js`。
-- engine 内使用相对源码路径，不从生成 barrel 或包自身导入。
+- engine 包内使用相对源码路径，不从生成 barrel 或包自身导入。迁到 core 的模块从 `@cesium/core` 具名导入，Specs 同样使用原定义。
 - 遵守 `packages/engine/AGENTS.md` 中的层次依赖。
 - 源码、JSDoc、标识符和注释使用英文，并跟随 Cesium 的 ESLint、Prettier 和编码风格。
 
@@ -448,7 +448,7 @@ canonical scheme 校验与稀疏 availability。以下检查约束原 URL-templa
   不新增同义公共类型；polygon 使用 XY 米制直线环，不调用原生球面 compute。
 - 修改仅在 normal render 发布；颜色、linear/log depth 与 terrain ray 使用同一快照，
   被裁掉的最近 ray 交点不能阻止继续查找后方可见交点。resident height 和独立 sampler 保持源数据。
-- 覆盖 plane 交/并、modelMatrix、edge style、凹 polygon、多区域、inverse、增删与原地修改，
+- 覆盖 plane 交/并、modelMatrix、edge style、凹 polygon、孔洞、多区域、inverse、增删与不可变对象替换，
   并验证大 CRS 偏移、非法环、独占集合所有权、sampler 预算和 GPU 资源销毁。
 - 默认无纹理；稳定帧无上传或 shader/command 重建，动态数量使用同一 shader。
   新增 GLSL 走既有生成与 package 链，不手工维护生成模块。详见 ADR-0081。
@@ -732,7 +732,7 @@ npm run start -- --port 8092 --no-embeddings
 
 根开发服务器启动engine、widgets和root Cesium bundle的incremental build contexts，并监听对应JS与Shader源码。
 `/Build/CesiumUnminified/index.js`是development route：源码变化会清理相关bundle cache，页面刷新后的新请求会从增量构建
-context取得最新代码。因而不需要另跑`npm run build-watch`或Sandcastle Vite；HTML/CSS/JS及Cesium源码修改后刷新页面即可。
+context取得最新代码。Cesium 1.148 已移除 `build-watch` 和 `build-docs-watch`，调试这些页面无需另跑 Sandcastle Vite；HTML/CSS/JS及Cesium源码修改后刷新页面即可。
 这里的“热更新”指开发服务器按请求重建并返回最新bundle，不承诺浏览器自动HMR或保留页面状态。
 
 ## 完成任务前检查

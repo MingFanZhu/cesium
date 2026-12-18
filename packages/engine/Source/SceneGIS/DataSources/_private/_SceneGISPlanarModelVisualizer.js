@@ -1,21 +1,23 @@
 import validatePlanarShadowMode from "../../Scene/_private/_SceneGISPlanarShadowMode.js";
-import AssociativeArray from "../../../Core/AssociativeArray.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
+import {
+  AssociativeArray,
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Matrix4,
+  destroyObject,
+} from "@cesium/core";
 import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Color from "../../../Core/Color.js";
 import ColorBlendMode from "../../../Scene/ColorBlendMode.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
 import EntityCollection from "../../../DataSources/EntityCollection.js";
 import HeightReference from "../../../Scene/HeightReference.js";
-import Matrix4 from "../../../Core/Matrix4.js";
 import Model from "../../../Scene/Model/Model.js";
 import ModelAnimationLoop from "../../../Scene/ModelAnimationLoop.js";
 import Property from "../../../DataSources/Property.js";
 import Resource from "../../../Core/Resource.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
-import destroyObject from "../../../Core/destroyObject.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
 import SceneGISPlanarEntityTransform from "./_SceneGISPlanarEntityTransform.js";
 import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";

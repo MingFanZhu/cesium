@@ -75,7 +75,9 @@ Renderer在Globe surface command构建之前的pipeline update中，于当前`Fr
 record；只有candidate resources ready后才可标记active，inactive frame必须不存在或明确inactive。Atlas commands随后在advanced background slot执行，
 Globe uniform callbacks在surface draw时读取同一帧已完成的atlas。禁止
 prototype patch、implicit global与load-order dispatch。`GlobeSurfaceShaderSet`只在该record active时选择一个新的SceneGIS surface shader variant，
-使用现有最高位之后的`0x400000000` flag并注入SceneGIS-owned Bruneton/surface helper source；`GlobeSurfaceTileProvider`只增加读取该record的uniform
+从 Cesium `1.145` 起使用 `0x8000000000` flag，避开原生折线占用的 `0x400000000` 和混合宽度单位占用的
+`0x4000000000`。每次同步核对原生最高位。注入 SceneGIS-owned Bruneton/surface helper source，
+`GlobeSurfaceTileProvider`只增加读取该record的uniform
 callbacks；`GlobeFS.glsl`只在native final
 lighting selection处增加一个互斥SceneGIS branch。这个最小上游接缝登记为`SGP-0009`。
 

@@ -1,10 +1,12 @@
-import Cartesian2 from "../../Core/Cartesian2.js";
-import Cartographic from "../../Core/Cartographic.js";
-import Color from "../../Core/Color.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import JulianDate from "../../Core/JulianDate.js";
-import Matrix4 from "../../Core/Matrix4.js";
+import {
+  Cartesian2,
+  Cartographic,
+  Color,
+  DeveloperError,
+  JulianDate,
+  Matrix4,
+  destroyObject,
+} from "@cesium/core";
 import SceneGISWeatherEffects from "./_private/_SceneGISWeatherEffects.js";
 import WeatherParticles from "./_private/_SceneGISWeatherParticles.js";
 

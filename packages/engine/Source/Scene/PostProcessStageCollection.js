@@ -1,9 +1,11 @@
-import Check from "../Core/Check.js";
-import defined from "../Core/defined.js";
-import destroyObject from "../Core/destroyObject.js";
-import DeveloperError from "../Core/DeveloperError.js";
-import PixelFormat from "../Core/PixelFormat.js";
-import PixelDatatype from "../Renderer/PixelDatatype.js";
+import {
+  Check,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 // SCENEGIS_PATCH_BEGIN SGP-0020: Match native bloom intermediates to scene HDR precision.
 import SceneGISBloom from "../SceneGIS/Scene/_private/_SceneGISBloom.js";
 // SCENEGIS_PATCH_END SGP-0020

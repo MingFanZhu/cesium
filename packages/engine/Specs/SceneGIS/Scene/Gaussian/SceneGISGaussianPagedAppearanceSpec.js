@@ -7,6 +7,8 @@ import {
   ColorGeometryInstanceAttribute,
   GeometryInstance,
   Matrix4,
+} from "@cesium/core";
+import {
   PerInstanceColorAppearance,
   Primitive,
   SceneGISGaussianPagedPrimitive,

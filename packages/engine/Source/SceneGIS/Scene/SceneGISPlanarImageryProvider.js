@@ -2,8 +2,7 @@
 
 /* eslint-disable no-unused-vars -- Public JSDoc types require runtime-resolvable imports. */
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Event from "../../Core/Event.js";
+import { DeveloperError, Event } from "@cesium/core";
 import Request from "../../Core/Request.js";
 import SceneGISPlanarExtent from "../Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarTilingScheme from "../Core/SceneGISPlanarTilingScheme.js";
@@ -22,9 +21,11 @@ function throwPropertyInstantiationError() {
  * 定义 {@link SceneGISPlanarWorld} 使用的影像提供者结构契约。实现须在西北原点的标准格网中声明连续层级区间，并按提供者声明的瓦片尺寸返回图像。此类型不应直接实例化。
  *
  * @interface
- * @exception {DeveloperError} 此接口不能直接实例化。
  */
 class SceneGISPlanarImageryProvider {
+  /**
+   * @exception {DeveloperError} 此接口不能直接实例化。
+   */
   constructor() {
     DeveloperError.throwInstantiationError();
   }

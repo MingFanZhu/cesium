@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 
 /** A batch-local, linearly packed table of periodic dash intervals. @private */
 function SceneGISVectorTileDashes() {

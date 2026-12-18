@@ -1,5 +1,4 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
+import { Cartesian2, Cartesian4 } from "@cesium/core";
 import Pass from "../../../Renderer/Pass.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import BlendingState from "../../../Scene/BlendingState.js";

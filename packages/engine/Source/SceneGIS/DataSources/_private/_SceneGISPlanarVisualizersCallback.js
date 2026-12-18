@@ -1,6 +1,4 @@
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import destroyObject from "../../../Core/destroyObject.js";
+import { DeveloperError, defined, destroyObject } from "@cesium/core";
 import CustomDataSource from "../../../DataSources/CustomDataSource.js";
 import CzmlDataSource from "../../../DataSources/CzmlDataSource.js";
 import Entity from "../../../DataSources/Entity.js";

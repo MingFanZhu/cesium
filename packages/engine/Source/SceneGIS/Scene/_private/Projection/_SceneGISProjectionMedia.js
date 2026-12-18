@@ -1,5 +1,4 @@
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import destroyObject from "../../../../Core/destroyObject.js";
+import { DeveloperError, destroyObject } from "@cesium/core";
 import ProjectionTexture from "./_SceneGISProjectionTexture.js";
 
 function validateVideo(video) {

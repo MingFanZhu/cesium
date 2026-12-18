@@ -1,7 +1,5 @@
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
+import { Cartesian3, ComponentDatatype, EncodedCartesian3 } from "@cesium/core";
 import GlobeCoordinates from "./_SceneGISVectorGlobeCoordinates.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
 
 /** Subdivides long source triangles and packs stable local ellipsoid frames in the Worker. @private */
 function prepareGlobeGeometry(batch, bounds) {

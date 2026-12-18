@@ -126,12 +126,18 @@ exports.publish = function (data, opts, tutorials) {
       )
       .map((doclet) => canonical(doclet.longname)),
   );
+  // A type cast on a private property can produce a nested JSDoc member
+  // whose parent was pruned, leaving no page for the generated link.
+  const documented = new Set(raw.map((doclet) => doclet.longname));
   const publicDoclets = raw.filter((doclet) => {
     if (!doclet.longname || ["file", "package"].includes(doclet.kind)) {
       return false;
     }
     const root = canonical(doclet.longname).split(/[.#~]/, 1)[0];
-    return publicRoots.has(root);
+    return (
+      publicRoots.has(root) &&
+      (!doclet.memberof || documented.has(doclet.memberof))
+    );
   });
   publicDoclets.push({
     name: "VERSION",

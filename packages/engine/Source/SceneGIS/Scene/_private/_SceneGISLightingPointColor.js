@@ -1,4 +1,4 @@
-import combine from "../../../Core/combine.js";
+import { combine } from "@cesium/core";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import pointColor from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredPointColor.js";

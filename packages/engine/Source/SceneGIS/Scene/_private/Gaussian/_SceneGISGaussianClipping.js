@@ -1,11 +1,65 @@
-import Cartesian4 from "../../../../Core/Cartesian4.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
+import {
+  Cartesian2,
+  Cartesian4,
+  Math as CesiumMath,
+  Matrix4,
+  Rectangle,
+} from "@cesium/core";
 import ShaderDestination from "../../../../Renderer/ShaderDestination.js";
+import ClippingPolygonCollection from "../../../../Scene/ClippingPolygonCollection.js";
+import vectorCommon from "../../../../Shaders/VectorCommon.js";
 import clippingShader from "../../../../Shaders/SceneGIS/Gaussian/SceneGISGaussianClipping.js";
 import planarShader from "../../../../Shaders/SceneGIS/PlanarSurface/SceneGISPlanarClippingFS.js";
 
+function releaseRectangle(state) {
+  if (state.data) {
+    ClippingPolygonCollection.releaseRectangleData(state.data);
+    state.data = undefined;
+    state.packed = undefined;
+  }
+}
+
+function updateRectangle(state, frameState) {
+  const { polygons } = state;
+  // The native owner update replaces the packed data only after a geometry edit.
+  if (state.data && state.packed === polygons._vectorCollectionData) {
+    return;
+  }
+  releaseRectangle(state);
+  // All pages and segments use one stable geodetic domain, independent of LOD.
+  const rectangle = Rectangle.clone(polygons.get(0).rectangle);
+  for (let i = 1; i < polygons.length; ++i) {
+    Rectangle.union(rectangle, polygons.get(i).rectangle, rectangle);
+  }
+  state.data = polygons.requestRectangleData(rectangle, frameState.context);
+  state.packed = polygons._vectorCollectionData;
+}
+
+const cameraUv = new Cartesian2();
+const inverseSize = new Cartesian2();
+
 /** @private */
 const GaussianClipping = {
+  setPolygons(primitive, polygons) {
+    const previous = primitive.clippingPolygons;
+    if (previous === polygons) {
+      return;
+    }
+    ClippingPolygonCollection.setOwner(
+      polygons,
+      primitive,
+      "_clippingPolygons",
+    );
+    const state = primitive._clippingState;
+    releaseRectangle(state);
+    state.polygons = undefined;
+    state.polygonMode = "";
+    // Gaussian primitives also own empty and spherical collections.
+    if (previous && !previous.isDestroyed()) {
+      previous.destroy();
+    }
+  },
+
   update(primitive, frameState, depthReplay = false) {
     if (!frameState.passes.render && !depthReplay) {
       return;
@@ -19,19 +73,15 @@ const GaussianClipping = {
     state.planes?.update(frameState);
     state.polygons?.update(frameState);
     const planar = state.polygons?._sceneGISPlanarClipping;
-    if (planar && depthReplay) {
-      // Native planar queuing only uploads the edge table in a render pass.
-      planar.update(frameState.context, undefined, state.polygons);
-    } else {
-      state.polygons?.queueCommands(frameState);
+    if (planar || !state.polygons) {
+      releaseRectangle(state);
+      planar?.update(frameState.context, undefined, state.polygons);
+      state.polygonMode = planar ? "planar" : "";
+      return;
     }
-    state.polygonMode = planar
-      ? "planar"
-      : state.polygons?.extentsCount > 0
-        ? state.polygons.inverse
-          ? "globe-inverse"
-          : "globe"
-        : "";
+    updateRectangle(state, frameState);
+    state.camera = frameState.camera;
+    state.polygonMode = state.polygons.inverse ? "globe-inverse" : "globe";
   },
 
   configure(builder, planes, polygonMode) {
@@ -70,17 +120,9 @@ const GaussianClipping = {
       if (polygonMode === "globe-inverse") {
         builder.addDefine("CLIPPING_INVERSE", undefined, fragment);
       }
-      builder.addUniform(
-        "highp sampler2D",
-        "u_gaussianPolygonDistance",
-        fragment,
-      );
-      builder.addUniform(
-        "highp sampler2D",
-        "u_gaussianPolygonExtents",
-        fragment,
-      );
-      builder.addUniform("int", "u_gaussianPolygonCount", fragment);
+      builder.addUniform("vec2", "u_clippingCameraUv", fragment);
+      builder.addUniform("vec2", "u_clippingRectangleInverseSize", fragment);
+      builder.addFragmentLines(vectorCommon);
     }
     builder.addFragmentLines(clippingShader);
   },
@@ -134,9 +176,32 @@ const GaussianClipping = {
       u_clippingCounts: () => state.polygons._sceneGISPlanarClipping.counts,
       u_clippingUnion: () => false,
       u_clippingInverse: () => state.polygons._sceneGISPlanarClipping.inverse,
-      u_gaussianPolygonDistance: () => state.polygons.clippingTexture,
-      u_gaussianPolygonExtents: () => state.polygons.extentsTexture,
-      u_gaussianPolygonCount: () => state.polygons.extentsCount,
+      u_clippingCameraUv: () => {
+        const rectangle = state.data.rectangle;
+        const halfWidth = rectangle.width * 0.5;
+        const camera = state.camera.positionCartographic;
+        const delta = CesiumMath.negativePiToPi(
+          camera.longitude - (rectangle.west + halfWidth),
+        );
+        return Cartesian2.fromElements(
+          (delta + halfWidth) / rectangle.width,
+          (camera.latitude - rectangle.south) / rectangle.height,
+          cameraUv,
+        );
+      },
+      u_clippingRectangleInverseSize: () => {
+        const rectangle = state.data.rectangle;
+        return Cartesian2.fromElements(
+          1 / rectangle.width,
+          1 / rectangle.height,
+          inverseSize,
+        );
+      },
+      u_clippingEdgeTexture: () => state.data.polygonEdgeTexture,
+      u_clippingEdgePrimitiveIndicesTexture: () =>
+        state.data.polygonEdgePrimitiveIndicesTexture,
+      u_clippingGridCellIndicesTexture: () =>
+        state.data.polygonGridCellIndicesTexture,
     };
   },
 };

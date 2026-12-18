@@ -1,10 +1,12 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import ReferenceFrame from "../../../Core/ReferenceFrame.js";
-import TrackingReferenceFrame from "../../../Core/TrackingReferenceFrame.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  DeveloperError,
+  Matrix4,
+  ReferenceFrame,
+  TrackingReferenceFrame,
+  defined,
+} from "@cesium/core";
 import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
 import Entity from "../../../DataSources/Entity.js";
 import Property from "../../../DataSources/Property.js";

@@ -1,11 +1,13 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  BoundingRectangle,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import WindModel from "../../Core/_private/_SceneGISWindModel.js";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

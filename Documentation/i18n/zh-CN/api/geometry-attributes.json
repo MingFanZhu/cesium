@@ -64,7 +64,7 @@
     },
     {
       "id": "ColorGeometryInstanceAttribute",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:9a0db6e9992c6c6d64ff7d96c7d9859fdcb4d7dcaa6d68697d2d243221561535",
       "text": "逐实例几何颜色的值及类型信息。"
     },
@@ -448,7 +448,7 @@
     },
     {
       "id": "DistanceDisplayConditionGeometryInstanceAttribute",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:657245a6eda9391b5d24586a498057a77e2bfc7b8596a3fff56577a8d264d771",
       "text": "逐实例几何距离显示条件属性的值及类型信息。"
     },
@@ -514,7 +514,7 @@
     },
     {
       "id": "Geometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:415ffe1900aa5e0b6e86beb9f21a5f05634127cdccbaa8a8b33421e76b3ca4e2",
       "text": "由属性组成顶点、并可通过可选索引数据定义图元的几何表示。几何体与描述着色方式的 {@link Appearance} 可共同赋给 {@link Primitive} 显示。一个 <code>Primitive</code> 通常可包含多个不同类型的几何体，以提升性能。\n<p>\n可通过 {@link GeometryPipeline} 中的函数变换和优化几何体。\n</p>"
     },
@@ -568,7 +568,7 @@
     },
     {
       "id": "GeometryAttribute",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:25d2c9aa1a18cf3c1c98d5acab1623f80ea96c2408b658c8c53219f69ab7c0e3",
       "text": "几何属性的值及类型信息。一个 {@link Geometry} 通常包含一个或多个属性，这些属性共同组成几何顶点。"
     },
@@ -628,7 +628,7 @@
     },
     {
       "id": "GeometryAttributes",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:1ab7c0d504d8269da71f02cbf6b3000056517239780135d6808f759e6cfc6220",
       "text": "组成几何顶点的属性。对象的每个属性对应包含具体属性数据的 {@link GeometryAttribute}。\n<p>\nGeometry 中各顶点属性始终采用非交错存储。\n</p>"
     },
@@ -682,15 +682,9 @@
     },
     {
       "id": "GeometryFactory",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:678e3e35ac1cee9ee86ad3d31f9aa87a3185974881668be4feab46ed6a3da5bd",
       "text": "全部几何创建辅助类的基类，可传给 {@link GeometryInstance} 以异步创建几何。"
-    },
-    {
-      "id": "GeometryInstance",
-      "field": "description",
-      "sourceHash": "sha256:6bcc2001014a53ea2a63892d2b58e2e377305758f32f83ae92431f2884497daf",
-      "text": "几何实例化允许将同一个 {@link Geometry} 放在多个位置，并分别设置颜色。例如，一个 {@link BoxGeometry} 可被实例化多次，每个实例使用不同的 <code>modelMatrix</code>，从而改变位置、旋转和缩放。"
     },
     {
       "id": "GeometryInstance",
@@ -742,7 +736,7 @@
     },
     {
       "id": "GeometryInstanceAttribute",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:cdb29e7748ee81eaaeddec3b35d42aa0c05af7ff2e830236593295674f9b3008",
       "text": "逐实例几何属性的值及类型信息。"
     },
@@ -1090,7 +1084,7 @@
     },
     {
       "id": "ShowGeometryInstanceAttribute",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:ef0e7a1213a9153c18e01c1151eec1cc2bc959870e55565f63818f3d00bb4f15",
       "text": "逐实例几何显示属性的值及类型信息，决定是否显示几何实例。"
     },
@@ -1204,7 +1198,7 @@
     },
     {
       "id": "VertexFormat",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:39a5a637187a0e59aa44a104f00916c35ec694ac1e49eb577f5e0a9fe5a95368",
       "text": "顶点格式定义一个顶点由哪些属性组成。可向 {@link Geometry} 提供 VertexFormat，要求计算特定属性，例如仅 position，或 position 与 normal 等。"
     },
@@ -1279,6 +1273,582 @@
       "field": "properties/COUNTER_CLOCKWISE/description",
       "sourceHash": "sha256:19348d0d08be2e14e5f856c8469c30da38ce9ad125ad41df8e5e0052adcd3d7d",
       "text": "顶点按逆时针顺序排列。"
+    },
+    {
+      "id": "AttributeCompression.compressTextureCoordinates",
+      "field": "description",
+      "sourceHash": "sha256:c16790983cf778a9dd82f8c8aa48bd31a52ed5755fbbcb8bcecefddffd265d54",
+      "text": "将纹理坐标打包到一个浮点数中，每个坐标仅保留 12 位精度。"
+    },
+    {
+      "id": "AttributeCompression.compressTextureCoordinates",
+      "field": "params/textureCoordinates/description",
+      "sourceHash": "sha256:50d16ab2cf1c82340a7255930395d91302fb3cb62b7ed0cbce504d7def53b702",
+      "text": "待压缩的纹理坐标。两个分量都必须在 0.0 至 1.0 之间。"
+    },
+    {
+      "id": "AttributeCompression.compressTextureCoordinates",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:8cbf11d04309db388d6342ab81ef674185f18a2ead405db4d1cd20b21cb62153",
+      "text": "打包后的纹理坐标。"
+    },
+    {
+      "id": "AttributeCompression.decodeRGB565",
+      "field": "description",
+      "sourceHash": "sha256:26ae149f5b90f800d3ff89ca616cf7b018544c53a2ea93a8e58c28da84b2fd53",
+      "text": "将 RGB565 编码的颜色解码为浮点型数组，数组中存放归一化的 RGB 值。"
+    },
+    {
+      "id": "AttributeCompression.decodeRGB565",
+      "field": "params/result/description",
+      "sourceHash": "sha256:3abd41bbd6301d825e6301ba35b79ab4229073e6ad3df9cf19ccf41846d95d76",
+      "text": "用于存储归一化 VEC3 结果的数组。"
+    },
+    {
+      "id": "AttributeCompression.decodeRGB565",
+      "field": "params/typedArray/description",
+      "sourceHash": "sha256:36702c2af9d3a86d481cbb66100716eede733c687861d903e785aa328adb9a45",
+      "text": "RGB565 值的数组。"
+    },
+    {
+      "id": "AttributeCompression.decodeRGB8",
+      "field": "description",
+      "sourceHash": "sha256:f165f322ee43c0edd713f66ffb0ac6e25f3de8e3f2afd5a996d45f6c6ce53528",
+      "text": "从单个浮点数中解码各通道精度为 8 位的 RGB 值，等同于 JavaScript 中的 0xFFFFFF 表示法。在 \"srgb\" 色彩空间中，视觉上几乎无损。在 \"srgb-linear\" 及广色域色彩空间中，使用 10 位或更高的精度效果更好。"
+    },
+    {
+      "id": "AttributeCompression.decompressTextureCoordinates",
+      "field": "description",
+      "sourceHash": "sha256:b8fafc82483b9d77f6f51aae0e67913ea99cd3864a852bb2f461c0a4b718a9f5",
+      "text": "解压打包在单个浮点数中的纹理坐标。"
+    },
+    {
+      "id": "AttributeCompression.decompressTextureCoordinates",
+      "field": "params/compressed/description",
+      "sourceHash": "sha256:237ad8e7f3b3df7253fca753910cfc9b716aeb3d12fccb4a190aa3611d408c49",
+      "text": "压缩后的纹理坐标。"
+    },
+    {
+      "id": "AttributeCompression.decompressTextureCoordinates",
+      "field": "params/result/description",
+      "sourceHash": "sha256:ff614da23476fb475a65a3733cec78b6069589e1978ca5c664ba5e87739d9d7e",
+      "text": "解压后的纹理坐标。"
+    },
+    {
+      "id": "AttributeCompression.decompressTextureCoordinates",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:9ce6a9a3bb1e566ffce40532208c2419a67cf38510a16dc35212b563df920b9d",
+      "text": "已写入结果的 result 参数。"
+    },
+    {
+      "id": "AttributeCompression.dequantize",
+      "field": "description",
+      "sourceHash": "sha256:fb53a558d6d082d5866f0fc5e9804197fde1cfcda652cba360e002426a8c427d",
+      "text": "将量化后的类型化数组反量化为浮点型数组。"
+    },
+    {
+      "id": "AttributeCompression.dequantize",
+      "field": "params/componentDatatype/description",
+      "sourceHash": "sha256:1f7ec80382de3351ee48b78d6f0c482767bc6ee30310a6ba7a66371bc09ebcb2",
+      "text": "量化数据的分量数据类型。"
+    },
+    {
+      "id": "AttributeCompression.dequantize",
+      "field": "params/count/description",
+      "sourceHash": "sha256:54e0220c6561f5955dc1a242b94020bcf41a391a102759dd3996c087886cb3de",
+      "text": "反量化数组所包含的属性数量。"
+    },
+    {
+      "id": "AttributeCompression.dequantize",
+      "field": "params/type/description",
+      "sourceHash": "sha256:4c5732dae5126c5a5b15a2360dfbabfb7d20eef8483a691009606383efd8de0f",
+      "text": "量化数据的属性类型。"
+    },
+    {
+      "id": "AttributeCompression.dequantize",
+      "field": "params/typedArray/description",
+      "sourceHash": "sha256:38a63cd440ce7eaa55c4ddf66c4c3173d6424392c959870bdc6f0521b49890d6",
+      "text": "存放量化数据的类型化数组。"
+    },
+    {
+      "id": "AttributeCompression.dequantize",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:b1f94026c194c45a4bdf8dd11e8e72e86575904f5a5d3b53826beccca634fd4a",
+      "text": "反量化后的数组。"
+    },
+    {
+      "id": "AttributeCompression.encodeRGB8",
+      "field": "description",
+      "sourceHash": "sha256:0297461e2f86c3b66abf3202770631dfc22bb57cddd405b2b7b46d0c9545ceb7",
+      "text": "将各通道精度为 8 位的 RGB 值编码为单个浮点数，等同于 JavaScript 中的 0xFFFFFF 表示法。在 \"srgb\" 色彩空间中，视觉上几乎无损。在 \"srgb-linear\" 及广色域色彩空间中，使用 10 位或更高的精度效果更好。"
+    },
+    {
+      "id": "AttributeCompression.octDecode",
+      "field": "description",
+      "sourceHash": "sha256:f85b9cbecf2ee03b60b65e57644269906870b74d4985e2cdb9812899e6d4ac11",
+      "text": "将采用 2 字节八面体编码（oct）的单位向量解码为归一化的三分量向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecode",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:f089f7499e233eb2883b8e3d585edbdc5c959fa085a7d1e5fc8d55cb2ac3456c",
+      "text": "x 和 y 都必须是 0 到 255 之间的无符号归一化整数。"
+    },
+    {
+      "id": "AttributeCompression.octDecode",
+      "field": "params/result/description",
+      "sourceHash": "sha256:ef47e580552bd01cbd12fc5faaa3bde10e5b38f65ac27512643e6fba2a734375",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecode",
+      "field": "params/x/description",
+      "sourceHash": "sha256:29a1d964b908e15fc36318f202a00a069680ba40db1585681bd69560952571aa",
+      "text": "采用八面体编码的单位向量的 x 分量。"
+    },
+    {
+      "id": "AttributeCompression.octDecode",
+      "field": "params/y/description",
+      "sourceHash": "sha256:75252dcf35f6412baf542a5f72424f645ff770999a799293354b6abe4eeae060",
+      "text": "采用八面体编码的单位向量的 y 分量。"
+    },
+    {
+      "id": "AttributeCompression.octDecode",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:ef47e580552bd01cbd12fc5faaa3bde10e5b38f65ac27512643e6fba2a734375",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFloat",
+      "field": "description",
+      "sourceHash": "sha256:73d78f52ba52e7bbb9f7c5b0b0060e6e1ce5e4be2018a9ee207716d6aa33e98d",
+      "text": "将打包在一个浮点数中的八面体编码单位向量解码为归一化的三分量向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFloat",
+      "field": "params/result/description",
+      "sourceHash": "sha256:d4e872bf16274bcef1f04a1db4ac3fbf761b8d8b31de5a4004345cce0de2a5b9",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFloat",
+      "field": "params/value/description",
+      "sourceHash": "sha256:13ae63c16ee86a4ce1345d643a8a3e7e9061f8b201b54cb227423b33f07d9ed9",
+      "text": "以单个浮点数存储的八面体编码单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFloat",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:ef47e580552bd01cbd12fc5faaa3bde10e5b38f65ac27512643e6fba2a734375",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFromCartesian4",
+      "field": "description",
+      "sourceHash": "sha256:798bdf8893a25da176b60a7550ade6bcc88eca080e9a41a1e2f94c90e6ef2b45",
+      "text": "将采用 4 字节八面体编码（oct）的单位向量解码为归一化的三分量向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFromCartesian4",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:574ff0d85dccdac2f8e10c750380c521a9d3c38b99724f5c038a5bf6d9726e66",
+      "text": "x、y、z 和 w 都必须是 0 到 255 之间的无符号归一化整数。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFromCartesian4",
+      "field": "params/encoded/description",
+      "sourceHash": "sha256:2c1ac47f2cf0d3d19f68c92c1e92a5fce45e0c3c649a052fb1e5b1ec9f704106",
+      "text": "采用八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFromCartesian4",
+      "field": "params/result/description",
+      "sourceHash": "sha256:ef47e580552bd01cbd12fc5faaa3bde10e5b38f65ac27512643e6fba2a734375",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeFromCartesian4",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:ef47e580552bd01cbd12fc5faaa3bde10e5b38f65ac27512643e6fba2a734375",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "description",
+      "sourceHash": "sha256:7834a84c4c45c27e5ac6b979f666da74b107211aa96c1fc15d770ad4047f5dec",
+      "text": "将采用八面体编码（oct）的单位向量解码为归一化的三分量向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:90471e7217a2bb4a71af48a131525ab3463af2eea2f2a1dba5b6d312efadc2f4",
+      "text": "x 和 y 都必须是 0 到 rangeMax 之间的无符号归一化整数。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "params/rangeMax/description",
+      "sourceHash": "sha256:d584b809484b719ba58ac0d1e7e358d4b74b99e448b284d6c835a12c0dfa8a17",
+      "text": "SNORM 范围的最大值。编码后的向量以 log2(rangeMax+1) 位存储。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "params/result/description",
+      "sourceHash": "sha256:d4e872bf16274bcef1f04a1db4ac3fbf761b8d8b31de5a4004345cce0de2a5b9",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "params/x/description",
+      "sourceHash": "sha256:29a1d964b908e15fc36318f202a00a069680ba40db1585681bd69560952571aa",
+      "text": "采用八面体编码的单位向量的 x 分量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "params/y/description",
+      "sourceHash": "sha256:75252dcf35f6412baf542a5f72424f645ff770999a799293354b6abe4eeae060",
+      "text": "采用八面体编码的单位向量的 y 分量。"
+    },
+    {
+      "id": "AttributeCompression.octDecodeInRange",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:ef47e580552bd01cbd12fc5faaa3bde10e5b38f65ac27512643e6fba2a734375",
+      "text": "解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncode",
+      "field": "description",
+      "sourceHash": "sha256:d6dc82ced95a1c5f1a631bc1b37d4474baffe34ed60b355a3e35b15e16b182fb",
+      "text": "采用八面体编码（oct）将归一化向量编码为两个取值范围为 [0, 255] 的 SNORM 值。"
+    },
+    {
+      "id": "AttributeCompression.octEncode",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:1334e02d6ca4ece8de204c9c98a83d0f686e8dfddd51588a8597758ac96c2315",
+      "text": "vector 必须已归一化。"
+    },
+    {
+      "id": "AttributeCompression.octEncode",
+      "field": "params/result/description",
+      "sourceHash": "sha256:775965e9a188268e538fc4819d8234c7bd968f18ded69f0835b8c0c84a834b4e",
+      "text": "采用 2 字节八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncode",
+      "field": "params/vector/description",
+      "sourceHash": "sha256:88acc45b15180829ce97154c221ea28189b5916d9d667b073a8aac8dfa16d71d",
+      "text": "待压缩为 2 字节八面体编码的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncode",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:775965e9a188268e538fc4819d8234c7bd968f18ded69f0835b8c0c84a834b4e",
+      "text": "采用 2 字节八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeFloat",
+      "field": "description",
+      "sourceHash": "sha256:c36f9c58943c4b7ee5cfef1d640cc15d3eccdffb38ca084d0c3716373dbc0664",
+      "text": "采用八面体编码（oct）将归一化向量编码为两个取值范围为 [0, 255] 的 SNORM 值，并存入单个浮点数。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeFloat",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:1334e02d6ca4ece8de204c9c98a83d0f686e8dfddd51588a8597758ac96c2315",
+      "text": "vector 必须已归一化。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeFloat",
+      "field": "params/vector/description",
+      "sourceHash": "sha256:88acc45b15180829ce97154c221ea28189b5916d9d667b073a8aac8dfa16d71d",
+      "text": "待压缩为 2 字节八面体编码的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeFloat",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:775965e9a188268e538fc4819d8234c7bd968f18ded69f0835b8c0c84a834b4e",
+      "text": "采用 2 字节八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeInRange",
+      "field": "description",
+      "sourceHash": "sha256:dc53d589e1b9277b3a248b6aa0f0740a0da7bc3975ad5e01b281e58333655794",
+      "text": "采用八面体编码（oct）将归一化向量编码为两个取值范围为 [0, rangeMax] 的 SNORM 值。八面体编码以紧凑形式表示单位向量。详见 Cigolle 等人于 2014 年发表的论文《A Survey of Efficient Representations of Independent Unit Vectors》{@link http://jcgt.org/published/0003/02/01/}。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeInRange",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:1334e02d6ca4ece8de204c9c98a83d0f686e8dfddd51588a8597758ac96c2315",
+      "text": "vector 必须已归一化。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeInRange",
+      "field": "params/rangeMax/description",
+      "sourceHash": "sha256:d584b809484b719ba58ac0d1e7e358d4b74b99e448b284d6c835a12c0dfa8a17",
+      "text": "SNORM 范围的最大值。编码后的向量以 log2(rangeMax+1) 位存储。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeInRange",
+      "field": "params/result/description",
+      "sourceHash": "sha256:01af90cb7c4387272e582ccf9cfcb54acf921b15a2b0d44e0b2f43672c20c6cc",
+      "text": "采用双分量八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeInRange",
+      "field": "params/vector/description",
+      "sourceHash": "sha256:f34ad7d265eac9df59ce76e6043e85ad61c1d6e178fbbae3309bcd44213bfce7",
+      "text": "待压缩为双分量八面体编码的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeInRange",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:01af90cb7c4387272e582ccf9cfcb54acf921b15a2b0d44e0b2f43672c20c6cc",
+      "text": "采用双分量八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeToCartesian4",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:1334e02d6ca4ece8de204c9c98a83d0f686e8dfddd51588a8597758ac96c2315",
+      "text": "vector 必须已归一化。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeToCartesian4",
+      "field": "params/result/description",
+      "sourceHash": "sha256:84b503f7abcec71e26af5837e82199f4801fd4563b2c40d28ee282eb279b2d63",
+      "text": "采用 4 字节八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeToCartesian4",
+      "field": "params/vector/description",
+      "sourceHash": "sha256:cf7ff48c8c33c04564eaf0cb10413dedf5214c9a0bc171de287fb93527c4280e",
+      "text": "待压缩为 4 字节八面体编码的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octEncodeToCartesian4",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:84b503f7abcec71e26af5837e82199f4801fd4563b2c40d28ee282eb279b2d63",
+      "text": "采用 4 字节八面体编码的单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octPack",
+      "field": "description",
+      "sourceHash": "sha256:7086c5ddb8fcea6d2d5b4c3a2cf749cbd5ca80ef4495075b133418ed99a3f375",
+      "text": "采用八面体编码（oct）将三个归一化向量编码为六个取值范围为 [0, 255] 的 SNORM 值，再打包到两个浮点数中。"
+    },
+    {
+      "id": "AttributeCompression.octPack",
+      "field": "params/result/description",
+      "sourceHash": "sha256:abc6661d2e7b5e01b7bb86b02218a5e29468f7e256822425cea785c51bb03fa9",
+      "text": "打包在两个浮点数中的八面体编码向量。"
+    },
+    {
+      "id": "AttributeCompression.octPack",
+      "field": "params/v1/description",
+      "sourceHash": "sha256:adfbdec149b223add3d2e66fef75be2fd60a9a01eba8a39b4d604a3b070900b7",
+      "text": "待压缩的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octPack",
+      "field": "params/v2/description",
+      "sourceHash": "sha256:adfbdec149b223add3d2e66fef75be2fd60a9a01eba8a39b4d604a3b070900b7",
+      "text": "待压缩的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octPack",
+      "field": "params/v3/description",
+      "sourceHash": "sha256:adfbdec149b223add3d2e66fef75be2fd60a9a01eba8a39b4d604a3b070900b7",
+      "text": "待压缩的归一化向量。"
+    },
+    {
+      "id": "AttributeCompression.octPack",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:abc6661d2e7b5e01b7bb86b02218a5e29468f7e256822425cea785c51bb03fa9",
+      "text": "打包在两个浮点数中的八面体编码向量。"
+    },
+    {
+      "id": "AttributeCompression.octPackFloat",
+      "field": "description",
+      "sourceHash": "sha256:67745036b0d6d28efe60bd6653ae4c65f9510ca577e2bfc4ceb99a8262ff1b7e",
+      "text": "将采用八面体编码的向量打包到单个浮点数中。"
+    },
+    {
+      "id": "AttributeCompression.octPackFloat",
+      "field": "params/encoded/description",
+      "sourceHash": "sha256:68d85c18610781586725ecf3c551a1d250d46f78de5a09a12fb879e7917a4222",
+      "text": "采用八面体编码的向量。"
+    },
+    {
+      "id": "AttributeCompression.octPackFloat",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:e7fe31e660a9e5c9b425fae44a2f7e7c3e38fcca30fdc66b12821110f009965a",
+      "text": "打包到单个浮点数中的八面体编码向量。"
+    },
+    {
+      "id": "AttributeCompression.octUnpack",
+      "field": "description",
+      "sourceHash": "sha256:b7252b50e7d1f90361efa9678f651492403b372363f5a2e3ef4637e32cf1278d",
+      "text": "将以浮点数打包的三个八面体编码单位向量分别解码为归一化的三分量向量。"
+    },
+    {
+      "id": "AttributeCompression.octUnpack",
+      "field": "params/packed/description",
+      "sourceHash": "sha256:39076d3b6a258adced93884b20d327196d8ec9bc764c8e14dd6120e5a4b70707",
+      "text": "存储在两个浮点数中的三个八面体编码单位向量。"
+    },
+    {
+      "id": "AttributeCompression.octUnpack",
+      "field": "params/v1/description",
+      "sourceHash": "sha256:289f14618677139dd2920b474468f1d08ed6d8de4d1f4c583ae20a022b2ddb13",
+      "text": "其中一个解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octUnpack",
+      "field": "params/v2/description",
+      "sourceHash": "sha256:289f14618677139dd2920b474468f1d08ed6d8de4d1f4c583ae20a022b2ddb13",
+      "text": "其中一个解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.octUnpack",
+      "field": "params/v3/description",
+      "sourceHash": "sha256:289f14618677139dd2920b474468f1d08ed6d8de4d1f4c583ae20a022b2ddb13",
+      "text": "其中一个解码并归一化后的向量。"
+    },
+    {
+      "id": "AttributeCompression.zigZagDeltaDecode",
+      "field": "description",
+      "sourceHash": "sha256:207b3c88a64b8f4c4536617e0935a2040cac461330e4ae660e5472ee1b6fe18e",
+      "text": "解码采用差分和 ZigZag 编码的顶点。此操作会原地修改缓冲区。"
+    },
+    {
+      "id": "AttributeCompression.zigZagDeltaDecode",
+      "field": "params/heightBuffer/description",
+      "sourceHash": "sha256:825a002b6314f92a2406eabf14c7096b72258b1be72dcb7a080fb05db1d4421f",
+      "text": "高度值的缓冲区视图。"
+    },
+    {
+      "id": "AttributeCompression.zigZagDeltaDecode",
+      "field": "params/uBuffer/description",
+      "sourceHash": "sha256:7bdfc824cb86f3ab94b75e0db676061bb66af11f85c05a9593305df2e68cee1e",
+      "text": "u 值的缓冲区视图。"
+    },
+    {
+      "id": "AttributeCompression.zigZagDeltaDecode",
+      "field": "params/vBuffer/description",
+      "sourceHash": "sha256:1dac6af2fbb7427140570009ba5e4b667a032b861c8ccfebb38c4017283bfdbd",
+      "text": "v 值的缓冲区视图。"
+    },
+    {
+      "id": "AttributeCompression.zigZagDeltaDecode",
+      "field": "see/0",
+      "sourceHash": "sha256:bbd5c3ef87e596c457d43aed6bcf7892d094ce568426d9dd0ed59c5c9a7bbf67",
+      "text": "{@link https://github.com/CesiumGS/quantized-mesh|quantized-mesh-1.0 地形格式}"
+    },
+    {
+      "id": "AttributeCompression",
+      "field": "description",
+      "sourceHash": "sha256:62912eb9870b4b6723ef21bd97c13dac1b112a8f4113f298c739f228892cdce1",
+      "text": "属性压缩和解压函数。"
+    },
+    {
+      "id": "AttributeType.MAT2",
+      "field": "description",
+      "sourceHash": "sha256:de30970b27db16431d29471e13b7f9af33ae451df8d1c550b228011457683463",
+      "text": "属性为 2 × 2 矩阵。"
+    },
+    {
+      "id": "AttributeType.MAT3",
+      "field": "description",
+      "sourceHash": "sha256:57cf3e4e3a17a3dd66f10a5c669e254800c4a87fd8bfd148c993a225a8c195a7",
+      "text": "属性为 3 × 3 矩阵。"
+    },
+    {
+      "id": "AttributeType.MAT4",
+      "field": "description",
+      "sourceHash": "sha256:7ae4bd7a57e21e0bdcb58668f21b7ab3a29384f4d855a0a02020773eeffb35c7",
+      "text": "属性为 4 × 4 矩阵。"
+    },
+    {
+      "id": "AttributeType.SCALAR",
+      "field": "description",
+      "sourceHash": "sha256:3dfbfab85ee6d5f9b65c2fc16009e71ca9c7966c08274d52c5eb205f871485a4",
+      "text": "属性仅包含一个分量。"
+    },
+    {
+      "id": "AttributeType.VEC2",
+      "field": "description",
+      "sourceHash": "sha256:b3b61fc5cefcdc3ef6e5f7897784cc49931049331e23b46cdfc4bc4d7d785dea",
+      "text": "属性为二分量向量。"
+    },
+    {
+      "id": "AttributeType.VEC3",
+      "field": "description",
+      "sourceHash": "sha256:344b048d12ffe423b68437d8870f098a232b2414209581a64bd101bafe49ab35",
+      "text": "属性为三分量向量。"
+    },
+    {
+      "id": "AttributeType.VEC4",
+      "field": "description",
+      "sourceHash": "sha256:7978534fc3432fd5e1f73d9a4efde572e6bbfa620d3e3520f82610cf5119cebd",
+      "text": "属性为四分量向量。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "description",
+      "sourceHash": "sha256:61e64e6d1337537170e01b57b6fb766a069ed41867c8b80fe6cb2f70f0086079",
+      "text": "描述 glTF 和 3D Tiles 属性类型的枚举。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/MAT2/description",
+      "sourceHash": "sha256:de30970b27db16431d29471e13b7f9af33ae451df8d1c550b228011457683463",
+      "text": "属性为 2 × 2 矩阵。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/MAT3/description",
+      "sourceHash": "sha256:57cf3e4e3a17a3dd66f10a5c669e254800c4a87fd8bfd148c993a225a8c195a7",
+      "text": "属性为 3 × 3 矩阵。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/MAT4/description",
+      "sourceHash": "sha256:7ae4bd7a57e21e0bdcb58668f21b7ab3a29384f4d855a0a02020773eeffb35c7",
+      "text": "属性为 4 × 4 矩阵。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/SCALAR/description",
+      "sourceHash": "sha256:3dfbfab85ee6d5f9b65c2fc16009e71ca9c7966c08274d52c5eb205f871485a4",
+      "text": "属性仅包含一个分量。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/VEC2/description",
+      "sourceHash": "sha256:b3b61fc5cefcdc3ef6e5f7897784cc49931049331e23b46cdfc4bc4d7d785dea",
+      "text": "属性为二分量向量。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/VEC3/description",
+      "sourceHash": "sha256:344b048d12ffe423b68437d8870f098a232b2414209581a64bd101bafe49ab35",
+      "text": "属性为三分量向量。"
+    },
+    {
+      "id": "AttributeType",
+      "field": "properties/VEC4/description",
+      "sourceHash": "sha256:7978534fc3432fd5e1f73d9a4efde572e6bbfa620d3e3520f82610cf5119cebd",
+      "text": "属性为四分量向量。"
+    },
+    {
+      "id": "GeometryInstance",
+      "field": "classdesc",
+      "sourceHash": "sha256:bea37c370265492ed46f28d278294eb40eb00fb08ca65225c9d1e1fb47b6509e",
+      "text": "几何实例化允许将同一个 {@link Geometry} 对象放置在多个位置，并为每个实例单独着色。例如，可以为一个 {@link BoxGeometry} 创建多个实例，分别使用不同的 <code>modelMatrix</code> 改变位置、旋转和缩放。"
+    },
+    {
+      "id": "GeometryOffsetAttribute",
+      "field": "description",
+      "sourceHash": "sha256:ccda64716f8500ec5a1cceaa0f3c8c4105d3275e69afb6605c4254a694dee94f",
+      "text": "指定哪些顶点的 `applyOffset` 属性应为 `true`。"
     }
   ]
 }

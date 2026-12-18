@@ -1,10 +1,12 @@
 import earcut from "earcut";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  BoundingSphere,
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  IndexDatatype,
+  PrimitiveType,
+} from "@cesium/core";
 
 function attribute(values, size, double = false) {
   return new GeometryAttribute({

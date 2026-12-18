@@ -1,5 +1,4 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { Cartesian3, DeveloperError } from "@cesium/core";
 import SceneGISPlanarTilingScheme from "./SceneGISPlanarTilingScheme.js";
 
 function positive(name, value) {

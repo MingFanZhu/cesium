@@ -11,8 +11,8 @@
     {
       "id": "Cesium3DTile#children",
       "field": "description",
-      "sourceHash": "sha256:8e2859ecdee1ac9f587a34f01001d8e9549c407ea265a3de68d85d0f8436e15f",
-      "text": "获取瓦片的子瓦片。"
+      "sourceHash": "sha256:5cfabdebde15f5fc68b87054318aaaace958f95a5c5e554b294ba80c4bc12a09",
+      "text": "获取此瓦片的子瓦片。对于隐式瓦片集，首次访问此属性时才会推导出子瓦片。"
     },
     {
       "id": "Cesium3DTile#computedTransform",
@@ -971,26 +971,20 @@
     {
       "id": "EdgeDisplayMode.SURFACES_AND_EDGES",
       "field": "description",
-      "sourceHash": "sha256:bbe1956b341eb67a9bef43fe2dde61c47bdf3b5cc9d04e3542c89ffa7d44e4c3",
-      "text": "同时渲染表面和边，将 {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} 扩展中的边叠加在表面几何上。"
+      "sourceHash": "sha256:dfa569d579896ec675df28d986668734b27fdd228b79cbaf217e6e2b14a80ff7",
+      "text": "同时渲染表面和边线。将 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 扩展定义的边线合成到表面几何体上方。"
     },
     {
       "id": "EdgeDisplayMode.SURFACES_ONLY",
       "field": "description",
-      "sourceHash": "sha256:639ad561342af67686411ac272b485a6c2d6b8da57f35408330d11e972e08b6c",
-      "text": "仅渲染表面，隐藏 {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} 扩展中的边。"
+      "sourceHash": "sha256:779a0a60291029435a1c39ac12d05ef71d0b1a718e58e8ddb4d6af04a3b41e69",
+      "text": "仅渲染表面。隐藏 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 扩展定义的边线。"
     },
     {
       "id": "EdgeDisplayMode",
       "field": "description",
-      "sourceHash": "sha256:248e01c29f41ab1766b3f8995b926422805f27926b31be7266bd41720e3895fd",
-      "text": "定义 {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} glTF 扩展提供的边与表面几何的相对渲染方式。\n<p>\n不含此扩展的图元不受影响，始终正常渲染。\n</p>"
-    },
-    {
-      "id": "EdgeDisplayMode",
-      "field": "experimental/0",
-      "sourceHash": "sha256:460e31793a0efaefeb54f7cc7c444baaa9285a7f864a724e6670fa3b1fe7bd5e",
-      "text": "此功能使用尚未定稿的 glTF 规范内容，可能不遵循 Cesium 标准弃用政策而发生变化。"
+      "sourceHash": "sha256:06fbd696872fefccbffe20b157419e3185cbf53bd2333e6b593b0bd1fae3c7c8",
+      "text": "定义 glTF 扩展 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 提供的边线与表面几何体的相对渲染方式。<p>未包含该扩展的图元不受此设置影响，始终正常渲染。</p>"
     },
     {
       "id": "EdgeDisplayMode",
@@ -1001,14 +995,14 @@
     {
       "id": "EdgeDisplayMode",
       "field": "properties/SURFACES_AND_EDGES/description",
-      "sourceHash": "sha256:bbe1956b341eb67a9bef43fe2dde61c47bdf3b5cc9d04e3542c89ffa7d44e4c3",
-      "text": "同时渲染表面和边，将 {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} 扩展中的边叠加在表面几何上。"
+      "sourceHash": "sha256:dfa569d579896ec675df28d986668734b27fdd228b79cbaf217e6e2b14a80ff7",
+      "text": "同时渲染表面和边线。将 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 扩展定义的边线合成到表面几何体上方。"
     },
     {
       "id": "EdgeDisplayMode",
       "field": "properties/SURFACES_ONLY/description",
-      "sourceHash": "sha256:639ad561342af67686411ac272b485a6c2d6b8da57f35408330d11e972e08b6c",
-      "text": "仅渲染表面，隐藏 {@link https://github.com/KhronosGroup/glTF/pull/2479|EXT_mesh_primitive_edge_visibility} 扩展中的边。"
+      "sourceHash": "sha256:779a0a60291029435a1c39ac12d05ef71d0b1a718e58e8ddb4d6af04a3b41e69",
+      "text": "仅渲染表面。隐藏 {@link https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Vendor/EXT_mesh_primitive_edge_visibility|EXT_mesh_primitive_edge_visibility} 扩展定义的边线。"
     },
     {
       "id": "Expression#evaluateColor",
@@ -1348,7 +1342,7 @@
     },
     {
       "id": "PolygonHierarchy",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:bcb14efe5ebf8bc183124f801771f120a38243adeb811bb84fad19ee9dbe048c",
       "text": "定义多边形及其孔洞的线性环层级。孔洞也可包含孔洞，形成嵌套的内部多边形。"
     },
@@ -1663,6 +1657,18 @@
       "field": "params/rectangle/description",
       "sourceHash": "sha256:c2f6083a5a3c4b5c7b338612401530b174fa4b4a6ce0379288180a47ba39d8d3",
       "text": "定义四边形在视口内位置的 {@link BoundingRectangle}。"
+    },
+    {
+      "id": "Cesium3DTilePointFeature#featureLayer",
+      "field": "description",
+      "sourceHash": "sha256:c7958d6872a42fc41aaae8cd706b406caf5d4ac240cd56dd101d95114772f7c2",
+      "text": "获取此要素所属的要素图层（如有）。"
+    },
+    {
+      "id": "Cesium3DTilePointFeature#featureLayer",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
     }
   ]
 }

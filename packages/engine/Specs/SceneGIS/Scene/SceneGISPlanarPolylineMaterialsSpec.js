@@ -3,6 +3,9 @@ import {
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  ShowGeometryInstanceAttribute,
+} from "@cesium/core";
+import {
   Material,
   PolylineColorAppearance,
   PolylineMaterialAppearance,
@@ -12,7 +15,6 @@ import {
   SceneGISPlanarPrimitive,
   SceneGISPlanarGroundPrimitive,
   SceneGISPlanarPolylineGeometry,
-  ShowGeometryInstanceAttribute,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

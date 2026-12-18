@@ -1,11 +1,13 @@
-import Check from "../Core/Check.js";
-import Frozen from "../Core/Frozen.js";
-import defined from "../Core/defined.js";
-import destroyObject from "../Core/destroyObject.js";
-import DeveloperError from "../Core/DeveloperError.js";
-import PixelFormat from "../Core/PixelFormat.js";
+import {
+  Check,
+  DeveloperError,
+  Frozen,
+  PixelDatatype,
+  PixelFormat,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import ContextLimits from "./ContextLimits.js";
-import PixelDatatype from "./PixelDatatype.js";
 
 // SCENEGIS_PATCH_BEGIN SGP-0015: Allow direct HDR rendering into a color mip.
 function attachTexture(framebuffer, attachment, texture, mipLevel = 0) {

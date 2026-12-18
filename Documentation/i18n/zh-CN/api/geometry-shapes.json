@@ -52,7 +52,7 @@
     },
     {
       "id": "BoxGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:4588f1117bac4253fca5697438fb30622f5af1f30dd89af81e3459995909efa7",
       "text": "根据最小和最大坐标定义的盒体。"
     },
@@ -118,7 +118,7 @@
     },
     {
       "id": "BoxOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:e8c2b44fb070ce29c6dedba6a1bb716715a23a361012e29f7c485c402fb89198",
       "text": "根据最小和最大坐标定义的盒体轮廓。"
     },
@@ -154,7 +154,7 @@
     },
     {
       "id": "CircleGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:461d9d005aedc39d7e345e2928c705e5303d70f8c576645ac8806764f8fc8aae",
       "text": "椭球表面圆的描述。可使用 {@link Primitive} 或 {@link GroundPrimitive} 渲染。"
     },
@@ -232,7 +232,7 @@
     },
     {
       "id": "CircleOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:33dc1910998d8911e76af2a73102a5e4640f711e04be2b9183f5a710f6a3671d",
       "text": "椭球表面圆轮廓的描述。"
     },
@@ -340,7 +340,7 @@
     },
     {
       "id": "CoplanarPolygonGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:6b3b1ef9de61f3341345f6c14fc54093bf819ccffdd0c270957303483aad603a",
       "text": "由任意共面位置组成的多边形描述。"
     },
@@ -400,7 +400,7 @@
     },
     {
       "id": "CoplanarPolygonOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:6b12336d1c42b9f168ca8de2080ac1983059435590e974271f86894f70789ca6",
       "text": "由任意共面位置组成的多边形轮廓描述。"
     },
@@ -472,7 +472,7 @@
     },
     {
       "id": "CorridorGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:d26116b6a6b88cb9c58d11087f2d18a9511c7e90c8cfacd217274b55cc99de2b",
       "text": "走廊的描述。可使用 {@link Primitive} 或 {@link GroundPrimitive} 渲染。"
     },
@@ -538,7 +538,7 @@
     },
     {
       "id": "CorridorOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:85fee44a0da09e67bb3ca23a490122b2e976ec57584e3cfe07155e2ccc6af1e6",
       "text": "走廊轮廓的描述。"
     },
@@ -604,7 +604,7 @@
     },
     {
       "id": "CylinderGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:58d3c84f213576f9faf34a318760c83e5e9faa1724f5ca6b63adfb7f572467a5",
       "text": "圆柱体的描述。"
     },
@@ -658,7 +658,7 @@
     },
     {
       "id": "CylinderOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:2351396cdcbf24de3734d943b36bec8d40075790d9bcf8999b9953f5a613b42e",
       "text": "圆柱体轮廓的描述。"
     },
@@ -796,7 +796,7 @@
     },
     {
       "id": "EllipseGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:19cd18b778e58f69536b7c79a9dd70965ce1df9557497c4316ce9a3915b7440a",
       "text": "椭球表面椭圆的描述。可使用 {@link Primitive} 或 {@link GroundPrimitive} 渲染。"
     },
@@ -892,7 +892,7 @@
     },
     {
       "id": "EllipseOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:2c9ac14867ed54e0e1f77d32b0586cac7d323b10f29461dc53f1bc0ef8668404",
       "text": "椭球表面椭圆轮廓的描述。"
     },
@@ -988,7 +988,7 @@
     },
     {
       "id": "EllipsoidGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:0d852de1dc8a689772fd96ca7a4ea9ee482fd4ad02f045a809bd6961652061f5",
       "text": "以原点为中心的椭球描述。"
     },
@@ -1072,7 +1072,7 @@
     },
     {
       "id": "EllipsoidOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:5440905bf8ba80149bc5e17ce08e79d2bcaffa558ff8528c7e8b52d77d6c0851",
       "text": "以原点为中心的椭球轮廓描述。"
     },
@@ -1372,7 +1372,7 @@
     },
     {
       "id": "PlaneGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:feb2cb25a1e3bd66dc4d8daf85a89cc7ee3fee98ba5818f43f685d53e55915d8",
       "text": "描述以原点为中心、宽和长均为一个单位的平面几何。"
     },
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "PlaneOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:b04c613ac7741dbb9ae8cfd84e5614a41d46fa2132161c6edaec8b283de1ff32",
       "text": "描述以原点为中心、宽和长均为一个单位的平面轮廓几何。"
     },
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "PolygonGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:ca2ab65ed9e4545964ba1eb90020e992278ab52689837c337c075ee899fa44ea",
       "text": "椭球表面多边形的描述，由多边形层级定义。可使用 {@link Primitive} 或 {@link GroundPrimitive} 渲染。"
     },
@@ -1660,7 +1660,7 @@
     },
     {
       "id": "PolygonOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:d2e5a6c451e2a7db347a7a459653a1359e747df0edd6c3bef2ca97a3a3597cf6",
       "text": "椭球表面多边形轮廓的描述，由多边形层级定义。"
     },
@@ -1726,7 +1726,7 @@
     },
     {
       "id": "PolylineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:884635efdb35aeeffe1157866623c6f6b2ea9f60eea5df4059073f1eac8964e3",
       "text": "由线带表示的折线描述。前两个位置定义第一条线段，每个后续位置与前一位置定义下一条线段。折线支持使用材质显示。"
     },
@@ -1810,7 +1810,7 @@
     },
     {
       "id": "PolylineVolumeGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:a95ecb4b7d6e1cfb32b9ea5e57a39e9496b5de06937b3c35dd9d6036a55628ad",
       "text": "折线体的描述，即沿折线拉伸二维形状形成的体积。"
     },
@@ -1864,7 +1864,7 @@
     },
     {
       "id": "PolylineVolumeOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:a95ecb4b7d6e1cfb32b9ea5e57a39e9496b5de06937b3c35dd9d6036a55628ad",
       "text": "折线体的描述，即沿折线拉伸二维形状形成的体积。"
     },
@@ -1966,7 +1966,7 @@
     },
     {
       "id": "RectangleGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:491896d7965281e8f9e1c70172a0b63e29002b45627f6eefb9d9e554b295d005",
       "text": "以原点为中心的椭球表面经纬度矩形描述。可使用 {@link Primitive} 或 {@link GroundPrimitive} 渲染。"
     },
@@ -2068,7 +2068,7 @@
     },
     {
       "id": "RectangleOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:f7870421815c3c73c1f3817aba6d27a4bdbe43365bf2b86ec45990778a6db1ad",
       "text": "以原点为中心的椭球表面经纬度矩形轮廓描述。"
     },
@@ -2158,7 +2158,7 @@
     },
     {
       "id": "SimplePolylineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:aec177077f193a2b89c8df6a2defcf7589f9b53c851558b4150eea3c393e547c",
       "text": "由线带表示的折线描述。前两个位置定义第一条线段，每个后续位置与前一位置定义下一条线段。"
     },
@@ -2230,7 +2230,7 @@
     },
     {
       "id": "SphereGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:d182acefb1eefda5d77040eb445a6c723db2dd04b5d9ab890fa966fe8cd60796",
       "text": "以原点为中心的球体描述。"
     },
@@ -2284,7 +2284,7 @@
     },
     {
       "id": "SphereOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:17c0c0094d7b7cbc4bcc52eea9561d7fa7d9ce60305b92f5c27a2ad4403c4641",
       "text": "球体轮廓的描述。"
     },
@@ -2380,7 +2380,7 @@
     },
     {
       "id": "WallGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:4d8f03dbaab901262a59a95d7c63db23960b54232c1ddca716a91f9bb0e47af4",
       "text": "类似 KML LineString 的墙体描述。墙体由一系列向下延伸到地面的点定义，也可选择延伸到指定高度。"
     },
@@ -2482,7 +2482,7 @@
     },
     {
       "id": "WallOutlineGeometry",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:f1cdb8b2d7637bdbd0eb508ca4969c02c678229a45d62325136bc17e14a6fb29",
       "text": "墙体轮廓的描述。墙体由一系列向下延伸到地面的点定义，也可选择延伸到指定高度。"
     },

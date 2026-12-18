@@ -11379,12 +11379,6 @@
       "text": "合并到此对象的源对象。"
     },
     {
-      "id": "PathGraphics#relativeTo",
-      "field": "experimental/0",
-      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
-      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
-    },
-    {
       "id": "PathVisualizer#isDestroyed",
       "field": "description",
       "sourceHash": "sha256:726dd31d79fa47a3597c3dcd9338d798ef6f4c698a5a8c8aef0781ac990db50c",
@@ -16342,12 +16336,6 @@
     },
     {
       "id": "Transforms.headingPitchRollToFixedFrame",
-      "field": "params/result/description",
-      "sourceHash": "sha256:dbe84b1e72dad370c84e29e61867f52524399070e63bf16a62fb3b14c4736c9a",
-      "text": "用于存储结果的对象。"
-    },
-    {
-      "id": "Transforms.LocalFrameToFixedFrame",
       "field": "params/result/description",
       "sourceHash": "sha256:dbe84b1e72dad370c84e29e61867f52524399070e63bf16a62fb3b14c4736c9a",
       "text": "用于存储结果的对象。"

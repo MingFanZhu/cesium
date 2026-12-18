@@ -1,4 +1,4 @@
-import combine from "../../../Core/combine.js";
+import { combine } from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import classification from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredClassification.js";

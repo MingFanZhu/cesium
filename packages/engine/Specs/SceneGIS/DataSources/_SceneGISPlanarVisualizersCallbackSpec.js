@@ -1,9 +1,8 @@
 import Cesium3DTilesetGraphics from "../../../Source/DataSources/Cesium3DTilesetGraphics.js";
 import CorridorGraphics from "../../../Source/DataSources/CorridorGraphics.js";
-import Cartesian3 from "../../../Source/Core/Cartesian3.js";
+import { Cartesian3, JulianDate } from "@cesium/core";
 import CustomDataSource from "../../../Source/DataSources/CustomDataSource.js";
 import EntityCluster from "../../../Source/DataSources/EntityCluster.js";
-import JulianDate from "../../../Source/Core/JulianDate.js";
 import PrimitiveCollection from "../../../Source/Scene/PrimitiveCollection.js";
 import PropertyBag from "../../../Source/DataSources/PropertyBag.js";
 import SceneGISPlanarCoordinateSystem from "../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";

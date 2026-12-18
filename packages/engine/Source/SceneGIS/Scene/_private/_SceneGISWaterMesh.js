@@ -1,9 +1,11 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  IndexDatatype,
+} from "@cesium/core";
 
 // Clip already triangulated water, preserving islands and concave shorelines.
 function clip(points, axis, boundary, sign) {

@@ -1,10 +1,6 @@
+import { Cartesian2, Cartesian3, Color, Event, JulianDate } from "@cesium/core";
 import {
-  Cartesian2,
-  Cartesian3,
   CesiumWidget,
-  Color,
-  Event,
-  JulianDate,
   SceneGISPlanarCameraController,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

@@ -1,4 +1,5 @@
-import { RuntimeError, SceneGISVectorTileStyle } from "../../../../index.js";
+import { RuntimeError } from "@cesium/core";
+import { SceneGISVectorTileStyle } from "../../../../index.js";
 import IconFit from "../../../../Source/SceneGIS/Core/_private/_SceneGISVectorIconFit.js";
 import Layout from "../../../../Source/SceneGIS/Core/_private/_SceneGISVectorSymbolLayout.js";
 import { glyph } from "../vectorSymbolFixture.js";

@@ -1,11 +1,13 @@
-import BoundingRectangle from "../../../../Core/BoundingRectangle.js";
-import defined from "../../../../Core/defined.js";
+import {
+  BoundingRectangle,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  defined,
+} from "@cesium/core";
 import DrawCommand from "../../../../Renderer/DrawCommand.js";
 import FramebufferManager from "../../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../../Renderer/PixelDatatype.js";
-import PixelFormat from "../../../../Core/PixelFormat.js";
 import PassState from "../../../../Renderer/PassState.js";
-import PrimitiveType from "../../../../Core/PrimitiveType.js";
 import RenderState from "../../../../Renderer/RenderState.js";
 import Sampler from "../../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../../Renderer/ShaderProgram.js";

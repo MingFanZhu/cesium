@@ -1,5 +1,4 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { Cartesian3, DeveloperError } from "@cesium/core";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import Observer from "./_private/Observer/_SceneGISObserverState.js";
 import ObserverCamera from "./_private/Observer/_SceneGISObserverCamera.js";
@@ -38,41 +37,8 @@ function boolean(value, name) {
  *
  * gaussianTargets 非空时，向指定的自有分段或分页高斯投射。高斯共享显示和投影相机的选级预算，以片元透明度阈值近似遮挡表面。媒体先与采集 RGB 混合，再参与场景曝光与显示变换，保留原透明度。每个目标最多同时接收四路投射，顺序与 postProcessStages 一致。不修改数据页、SH 或借用目标的所有权。
  *
- * @alias SceneGISVideoProjection
  * @extends PostProcessStage
- * @param {object} options 配置。
- * @param {Scene} options.scene 存活的 SCENE3D Scene。
- * @param {Globe|SceneGISWorld} options.world 挂载到 scene 的精确 World。
- * @param {HTMLVideoElement} [options.video] 借用且可由 WebGL 读取的 SDR 视频。与 image 二选一。
- * @param {HTMLImageElement} [options.image] 借用且可由 WebGL 读取的静态图片。与 video 二选一。
- * @param {Cartesian3} options.position 投影器位置，单位为 World 米。
- * @param {Cartesian3} options.direction 投影器前向方向。
- * @param {Cartesian3} options.up 投影器向上方向，不得与 direction 平行。
- * @param {number} [options.distance=1000] 最大径向距离，单位为米。
- * @param {number} [options.near=0.5] 近裁剪距离，单位为米。
- * @param {number} [options.horizontalAngle=Math.PI/2] 水平角，单位为弧度，范围 (0,PI)。
- * @param {number} [options.verticalAngle=Math.PI/3] 竖直角，单位为弧度，范围 (0,PI)。
- * @param {object} [options.distortion] 可选 Brown-Conrady 径向畸变系数，默认 `{ k1: 0, k2: 0 }`；视锥角仍表示理想针孔视角，内部观察深度视锥会自动扩边以覆盖桶形畸变边缘。
- * @param {number} [options.distortion.k1=0] 一阶径向畸变系数。
- * @param {number} [options.distortion.k2=0] 二阶径向畸变系数。
- * @param {number} [options.resolution=1024] 正方形观察者深度图尺寸。
- * @param {Array<Model|Cesium3DTileset|SceneGISS3MLayer|Primitive|SceneGISPlanarPrimitive>} [options.sources=[]] 借用 scene.primitives 中的显式遮挡物，不是接收者过滤器。
- * @param {Array<SceneGISGaussianSegmentedPrimitive|SceneGISGaussianPagedPrimitive>} [options.gaussianTargets=[]] 同一 Scene 任意层级集合中可混用的分段与分页高斯，同时作为高斯遮挡物。非空时切换为高斯接收路径。创建后不可更换列表。
- * @param {number} [options.gaussianAlphaThreshold=0.3] 高斯遮挡深度的单片元透明度阈值，范围 (0,1]；不是多粒子累积透明度。
- * @param {boolean} [options.terrain=true] 遮挡是否包含 World 地形。
- * @param {number} [options.depthBias=0.1] 米制深度比较容差。
- * @param {number} [options.opacity=1] 显示混合权重，范围 [0,1]。
- * @param {number} [options.feather=0] 媒体四边渐变羽化宽度（归一化 UV 比例），范围 [0,0.5]；0 表示不羽化。
- * @param {object} [options.viewCamera] 可选推荐查看视角配置，供 {@link SceneGISVideoProjection#flyTo} 使用；未设置时默认回退到投射相机自身视角。
- * @param {Cartesian3} options.viewCamera.position 查看相机世界位置，单位为 World 米。
- * @param {Cartesian3} options.viewCamera.direction 查看相机前向方向。
- * @param {Cartesian3} options.viewCamera.up 查看相机向上方向，不得与 direction 平行。
- * @param {number} [options.viewCamera.fov] 查看相机视角（弧度，范围 (0,PI)，赋给透视主相机 PerspectiveFrustum.fov）。
- * @param {boolean} [options.flipY=false] 附加的媒体竖直翻转。
- * @param {boolean} [options.enabled=true] 选择、捕获并投影。
- * @param {boolean} [options.showFrustum=false] 独立显示范围轮廓。
- * @param {string} [options.name] 唯一后处理阶段名称。
- * @exception {DeveloperError} 几何、媒体能力或 Scene/World 绑定无效。
+ *
  * @example
  * const projection = scene.postProcessStages.add(new Cesium.SceneGISVideoProjection({
  *   scene, world: scene.world, video, position, direction, up,
@@ -83,6 +49,41 @@ function boolean(value, name) {
  * scene.postProcessStages.remove(projection);
  */
 class SceneGISVideoProjection extends PostProcessStage {
+  /**
+   * @param {object} options 配置。
+   * @param {Scene} options.scene 存活的 SCENE3D Scene。
+   * @param {Globe|SceneGISWorld} options.world 挂载到 scene 的精确 World。
+   * @param {HTMLVideoElement} [options.video] 借用且可由 WebGL 读取的 SDR 视频。与 image 二选一。
+   * @param {HTMLImageElement} [options.image] 借用且可由 WebGL 读取的静态图片。与 video 二选一。
+   * @param {Cartesian3} options.position 投影器位置，单位为 World 米。
+   * @param {Cartesian3} options.direction 投影器前向方向。
+   * @param {Cartesian3} options.up 投影器向上方向，不得与 direction 平行。
+   * @param {number} [options.distance=1000] 最大径向距离，单位为米。
+   * @param {number} [options.near=0.5] 近裁剪距离，单位为米。
+   * @param {number} [options.horizontalAngle=Math.PI/2] 水平角，单位为弧度，范围 (0,PI)。
+   * @param {number} [options.verticalAngle=Math.PI/3] 竖直角，单位为弧度，范围 (0,PI)。
+   * @param {object} [options.distortion] 可选 Brown-Conrady 径向畸变系数，默认 `{ k1: 0, k2: 0 }`；视锥角仍表示理想针孔视角，内部观察深度视锥会自动扩边以覆盖桶形畸变边缘。
+   * @param {number} [options.distortion.k1=0] 一阶径向畸变系数。
+   * @param {number} [options.distortion.k2=0] 二阶径向畸变系数。
+   * @param {number} [options.resolution=1024] 正方形观察者深度图尺寸。
+   * @param {Array<Model|Cesium3DTileset|SceneGISS3MLayer|Primitive|SceneGISPlanarPrimitive>} [options.sources=[]] 借用 scene.primitives 中的显式遮挡物，不是接收者过滤器。
+   * @param {Array<SceneGISGaussianSegmentedPrimitive|SceneGISGaussianPagedPrimitive>} [options.gaussianTargets=[]] 同一 Scene 任意层级集合中可混用的分段与分页高斯，同时作为高斯遮挡物。非空时切换为高斯接收路径。创建后不可更换列表。
+   * @param {number} [options.gaussianAlphaThreshold=0.3] 高斯遮挡深度的单片元透明度阈值，范围 (0,1]；不是多粒子累积透明度。
+   * @param {boolean} [options.terrain=true] 遮挡是否包含 World 地形。
+   * @param {number} [options.depthBias=0.1] 米制深度比较容差。
+   * @param {number} [options.opacity=1] 显示混合权重，范围 [0,1]。
+   * @param {number} [options.feather=0] 媒体四边渐变羽化宽度（归一化 UV 比例），范围 [0,0.5]；0 表示不羽化。
+   * @param {object} [options.viewCamera] 可选推荐查看视角配置，供 {@link SceneGISVideoProjection#flyTo} 使用；未设置时默认回退到投射相机自身视角。
+   * @param {Cartesian3} options.viewCamera.position 查看相机世界位置，单位为 World 米。
+   * @param {Cartesian3} options.viewCamera.direction 查看相机前向方向。
+   * @param {Cartesian3} options.viewCamera.up 查看相机向上方向，不得与 direction 平行。
+   * @param {number} [options.viewCamera.fov] 查看相机视角（弧度，范围 (0,PI)，赋给透视主相机 PerspectiveFrustum.fov）。
+   * @param {boolean} [options.flipY=false] 附加的媒体竖直翻转。
+   * @param {boolean} [options.enabled=true] 选择、捕获并投影。
+   * @param {boolean} [options.showFrustum=false] 独立显示范围轮廓。
+   * @param {string} [options.name] 唯一后处理阶段名称。
+   * @exception {DeveloperError} 几何、媒体能力或 Scene/World 绑定无效。
+   */
   constructor(options = {}) {
     if ((options.video === undefined) === (options.image === undefined)) {
       throw new DeveloperError("Provide exactly one of video or image.");

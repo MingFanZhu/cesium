@@ -1,7 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import defined from "../../../Core/defined.js";
-import IntersectionTests from "../../../Core/IntersectionTests.js";
-import Ray from "../../../Core/Ray.js";
+import { Cartesian3, IntersectionTests, Ray, defined } from "@cesium/core";
 
 const scratchLocalRay = new Ray();
 const scratchVertex0 = new Cartesian3();

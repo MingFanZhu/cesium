@@ -1,4 +1,4 @@
-import combine from "../../../Core/combine.js";
+import { combine } from "@cesium/core";
 
 const groupIds = {
   passthrough: -1,

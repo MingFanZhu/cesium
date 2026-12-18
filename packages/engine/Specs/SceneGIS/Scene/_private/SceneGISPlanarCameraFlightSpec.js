@@ -1,9 +1,5 @@
-import {
-  Cartesian3,
-  Matrix4,
-  PerspectiveFrustum,
-  SceneMode,
-} from "../../../../index.js";
+import { Cartesian3, Matrix4, PerspectiveFrustum } from "@cesium/core";
+import { SceneMode } from "../../../../index.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarCamera from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCamera.js";

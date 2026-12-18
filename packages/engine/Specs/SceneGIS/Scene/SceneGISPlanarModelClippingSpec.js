@@ -1,15 +1,17 @@
 import {
   Cartesian2,
   Cartesian3,
+  Color,
+  Intersect,
+  Matrix4,
+  OrthographicFrustum,
+} from "@cesium/core";
+import {
   Cesium3DTileset,
   ClippingPolygon,
   ClippingPolygonCollection,
-  Color,
   DirectionalLight,
-  Intersect,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,
@@ -134,6 +136,28 @@ describe("SceneGIS/Scene/SceneGISPlanarModelClipping", function () {
     expect(pick(0)).toBeUndefined();
   });
 
+  it("keeps holes open in planar model draws and picks", async function () {
+    setup(13000000);
+    const model = await loadModel();
+    const visible = pixel(0);
+    const positions = polygon(-18, 18).positions;
+    const hole = polygon(-5, 5).positions.map(
+      (p) => new Cartesian3(p.x, offset + (p.y - offset) / 2, 0),
+    );
+    model.clippingPolygons = new ClippingPolygonCollection({
+      polygons: [new ClippingPolygon({ positions, holes: [hole] })],
+    });
+    scene.renderForSpecs();
+    expect(pixel(0)).toEqual(visible);
+    expect(pick(0)).toBe(model);
+    expect(pick(13)).toBeUndefined();
+    model.clippingPolygons.inverse = true;
+    scene.renderForSpecs();
+    expect(pixel(0)).not.toEqual(visible);
+    expect(pick(0)).toBeUndefined();
+    expect(pick(13)).toBe(model);
+  });
+
   it("publishes edits on render, reuses resources and releases them on replacement and destruction", async function () {
     setup();
     const model = await loadModel();
@@ -150,12 +174,11 @@ describe("SceneGIS/Scene/SceneGISPlanarModelClipping", function () {
     }
     expect(clipping._debug).toEqual(debug);
     expect(model._pipelineResources).toEqual(resources);
-    expect(polygons._signedDistanceTexture).toBeUndefined();
-    expect(polygons._signedDistanceComputeCommand).toBeUndefined();
-
-    for (const p of polygons.get(0).positions) {
-      p.x += 13;
-    }
+    expect(polygons._vectorCollectionData).toBeUndefined();
+    expect(model._clippingPolygonData).toBeUndefined();
+    const moved = polygon(-5, 5);
+    polygons.remove(polygons.get(0));
+    polygons.add(moved);
     // Picking replays the last published clipping data.
     expect(pick(-13)).toBeUndefined();
     expect(pick(0)).toBe(model);
@@ -169,7 +192,7 @@ describe("SceneGIS/Scene/SceneGISPlanarModelClipping", function () {
     scene.renderForSpecs();
     expect(pick(0)).toBe(model);
     expect(model._pipelineResources).toEqual(resources);
-    polygons.remove(polygons.get(1));
+    polygons.remove(polygons.get(0));
     scene.renderForSpecs();
     expect(pick(13)).toBeUndefined();
     expect(model._pipelineResources).toEqual(resources);
@@ -288,10 +311,20 @@ describe("SceneGIS/Scene/SceneGISPlanarModelClipping", function () {
     polygons.enabled = true;
     scene.renderForSpecs();
     expect(pick(0)).toBeUndefined();
+    const replacement = new ClippingPolygonCollection({
+      polygons: [polygon(-5, 5)],
+    });
+    tileset.clippingPolygons = replacement;
+    expect(texture.isDestroyed()).toBe(true);
+    scene.renderForSpecs();
+    expect(tileset.root.content._model.clippingPolygons).toBe(replacement);
+    expect(pick(0)).toBeUndefined();
+    expect(pick(13)).toBe(tileset);
+    const replacementTexture = replacement._sceneGISPlanarClipping.texture;
     tileset.clippingPolygons = undefined;
     scene.renderForSpecs();
     expect(pick(0)).toBe(tileset);
-    expect(texture.isDestroyed()).toBe(true);
+    expect(replacementTexture.isDestroyed()).toBe(true);
   });
 
   it("clips the native model shadow with the same world-space regions", async function () {

@@ -92,6 +92,8 @@ unknown profile 能力在应用前带路径拒绝，不能静默忽略。
 
 四个入口在 SceneGIS/Core，Specs 镜像；由既有根 barrel/JSDoc/types 自动生成。
 SGP-0011 仅登记 JSON 依赖和第三方名录，不新增构建器、Scene pass 或实验性 MVT 修改。
+自 Cesium 1.147 起，engine 的同一条 manifest-only 记录也覆盖 [ADR-0059](ADR-0059-planar-vector-tile-batch-renderer.md)
+中填充和拉伸直接导入的 `earcut`。两项依赖分别检查移除条件。
 Minimal protobuf 与样式库通过既有 bundler，运行时不拉 CDN 或加载 GL JS。
 升级需复核固定样式库的导出、默认值/颜色/zoom 行为及 protobuf Long/边界；
 已测试 profile 不随 dependency upgrade 静默扩大。
@@ -99,7 +101,7 @@ Minimal protobuf 与样式库通过既有 bundler，运行时不拉 CDN 或加�
 实际地图及直接贴地画面资格在 V2/V4，不由本 ADR 的前端测试替代。
 
 仓库 `.npmrc` 设置 `package-lock=false`，Git 忽略 lockfile；遵循既有策略，
-仅在 engine 声明固定样式库版本，不新增或提交 lockfile。间接依赖仍服从既有 npm 解析策略。
+在 engine 声明固定样式库版本，不新增或提交 lockfile。间接依赖仍服从既有 npm 解析策略。
 
 ## V1 delivery note
 

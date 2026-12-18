@@ -1,9 +1,11 @@
 import Credit from "../../Core/Credit.js";
-import defined from "../../Core/defined.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
-import Matrix3 from "../../Core/Matrix3.js";
+import {
+  DeveloperError,
+  Frozen,
+  Matrix3,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import CubeMapPanorama from "../../Scene/CubeMapPanorama.js";
 
 const faceNames = [

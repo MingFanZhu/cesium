@@ -1,10 +1,12 @@
 import {
   Cartesian3,
   Ellipsoid,
-  Globe,
   Math as CesiumMath,
   OrthographicFrustum,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  Globe,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

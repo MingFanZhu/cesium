@@ -132,12 +132,12 @@ terrain/imagery复用exact `world.tilingScheme`。生产应用必须遵守服务
 
 原生 glTF `Model` 和 `Cesium3DTileset` 也支持平面多区域裁剪，分别设置它们自身的
 `clippingPolygons`。用法与下面的 World 多边形集合相同；区域使用当前 World 的绝对 XY 米制坐标，
-不随模型的 `modelMatrix` 移动，Z 忽略。多个简单外环取并集，支持凹环、动态 `positions`、
+不随模型的 `modelMatrix` 移动，Z 忽略。多个区域取并集，支持凹环、内孔、
 add/remove/removeAll、enabled 和 inverse。模型和地形分别配置，不能将同一个集合交给多个 owner，
 可以用相同的 polygon 数据构造各自的集合。
 
 正常 render 发布区域数据，拾取、深度和阴影沿用相同的片元裁剪。集合替换或模型/tileset 销毁会释放资源。
-`quality` 和 `debugShowDistanceTexture` 只控制球面距离场，不影响平面精确边判断；裁剪不创建封口或侧壁。
+Cesium 1.145 已弃用 `quality` 和 `debugShowDistanceTexture`。裁剪不创建封口或侧壁。
 这项能力适用于低层原生 Model / tileset；没有向 `ModelGraphics` 增加新属性或扩大分类模型支持。
 示例：`Specs/e2e/SceneGIS/fixtures/Planar/模型多区域裁剪.html`；设计见 ADR-0189。
 
@@ -179,16 +179,31 @@ world.clippingPolygons = new ClippingPolygonCollection({
 坐标使用当前 World 的米制 XYZ。平面按 `modelMatrix` 变换，裁剪负半空间；多个平面默认裁剪交集，
 `unionClippingRegions=true` 裁剪并集。`edgeWidth` 单位为像素。
 多边形使用直线 XY 简单外环，支持凹多边形和任意绕序，Z 与 `ellipsoid` 不参与裁剪。
-多个多边形裁剪内部并集，`inverse=true` 保留并集内部。两类裁剪同时启用时，任一裁掉的部分均不可见。
-可以沿用 `add/get/remove/removeAll/contains`、`enabled` 与原生 `positions` 数组的原地修改。
+可传入 `holes` 数组，每个孔由一组顶点定义。孔必须完全位于外环内，彼此不能相交或嵌套。
+先扣除每个多边形自己的孔，再对多个区域取并集。`inverse=true` 保留并集内部。
+两类裁剪同时启用时，任一裁掉的部分均不可见。
+
+从 Cesium 1.145 起，`ClippingPolygon` 会复制并冻结 `positions`、`holes` 和顶点。
+编辑时先构造新对象，再在同一次更新中移除旧对象、添加新对象。下面把第一个区域向东平移 50 米。
+
+```js
+const regions = world.clippingPolygons;
+const previous = regions.get(0);
+const move = (ring) => ring.map((p) => new Cartesian3(p.x + 50, p.y, p.z));
+const next = new ClippingPolygon({
+  positions: move(previous.positions),
+  holes: previous.holes.map(move),
+});
+regions.remove(previous);
+regions.add(next);
+```
 
 修改在下一次普通渲染生效；使用 `requestRenderMode` 时调用 `viewer.scene.requestRender()`。
 颜色、深度、`pickPosition` 和 `world.pickTerrain` 使用同一裁剪范围；
 `getTerrainHeight` 和独立 `SceneGISPlanarTerrainSampler` 仍返回源高程。
 剖切只隐藏地表，不生成侧壁或封底，不修改地形数据。集合由 World 独占，替换或销毁 World 会销毁集合。
 
-需要 WebGL 2 和浮点纹理，启用后占用一个 fragment sampler。平面实现直接测试边界，
-不使用球面的距离场，因此 `quality` 和 `debugShowDistanceTexture` 不影响平面画面。
+需要 WebGL 2 和浮点纹理，启用后占用一个 fragment sampler。平面实现直接测试边界。
 片元成本随平面数与多边形边数增长；当前验收覆盖交互式少量区域，不承诺大规模区域性能。
 本地操作入口为 [地形剖切](../../Specs/e2e/SceneGIS/fixtures/Planar/地形剖切.html)，完整契约见
 [ADR-0081](Decisions/ADR-0081-planar-terrain-clipping.md)。

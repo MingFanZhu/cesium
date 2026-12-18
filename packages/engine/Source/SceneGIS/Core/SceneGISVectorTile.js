@@ -1,6 +1,5 @@
 import protobuf from "protobufjs/minimal.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import { DeveloperError, RuntimeError } from "@cesium/core";
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 

@@ -1,12 +1,14 @@
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import defined from "../../../Core/defined.js";
+import {
+  Cartesian3,
+  ComponentDatatype,
+  PixelFormat,
+  PrimitiveType,
+  defined,
+} from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

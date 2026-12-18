@@ -1,8 +1,10 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
-import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
-import ShowGeometryInstanceAttribute from "../../../Core/ShowGeometryInstanceAttribute.js";
+import {
+  BoundingSphere,
+  Color,
+  ColorGeometryInstanceAttribute,
+  DistanceDisplayCondition,
+  ShowGeometryInstanceAttribute,
+} from "@cesium/core";
 import MaterialProperty from "../../../DataSources/MaterialProperty.js";
 import Material from "../../../Scene/Material.js";
 import PolylineColorAppearance from "../../../Scene/PolylineColorAppearance.js";

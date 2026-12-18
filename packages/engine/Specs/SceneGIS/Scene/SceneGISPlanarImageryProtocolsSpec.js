@@ -1,7 +1,5 @@
+import { Cartesian3, Color, OrthographicFrustum } from "@cesium/core";
 import {
-  Cartesian3,
-  Color,
-  OrthographicFrustum,
   Resource,
   SceneGISPlanarWorld,
   SceneGISPlanarSingleTileImageryProvider,

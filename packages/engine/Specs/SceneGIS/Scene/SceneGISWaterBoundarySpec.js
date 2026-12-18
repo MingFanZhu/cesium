@@ -1,13 +1,15 @@
 import {
   Cartesian2,
   Cartesian3,
-  Framebuffer,
-  Globe,
   JulianDate,
   Matrix4,
   PixelDatatype,
   PixelFormat,
   PolygonHierarchy,
+} from "@cesium/core";
+import {
+  Framebuffer,
+  Globe,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

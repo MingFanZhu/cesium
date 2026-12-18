@@ -640,7 +640,7 @@
     },
     {
       "id": "DeveloperError",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:568970cf0e31ffafe4f079fd5da75ed1efd4e9f181f97e98e9e60e8537aa30ad",
       "text": "构造表示开发错误的异常对象，例如无效参数或参数越界。此异常应只在开发期间抛出，通常表示调用代码存在缺陷。不应捕获后继续运行，而应修复调用代码以避免触发。\n<br /><br />\n与之不同，{@link RuntimeError} 表示内存不足等可能在运行时发生的异常，调用代码应准备捕获和处理。"
     },
@@ -1462,33 +1462,9 @@
     },
     {
       "id": "Queue",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:744d9da7a08a3a649b5738422fd00c26715dd92c28b7e015b64d5e42737be91d",
       "text": "从队尾入队、从队首出队的队列。"
-    },
-    {
-      "id": "removeExtension",
-      "field": "description",
-      "sourceHash": "sha256:5794bd300b267f83d8ed56b286e98c5730759308fd514b12b697ff42c2bb0462",
-      "text": "若指定扩展存在，从 gltf.extensions、gltf.extensionsUsed、gltf.extensionsRequired 以及 glTF 中其他对象移除该扩展。"
-    },
-    {
-      "id": "removeExtension",
-      "field": "params/extension/description",
-      "sourceHash": "sha256:e16d9c4c1ce3953f232ff9ec10baad50b86bb48b210230ef77d5b36f96866c2d",
-      "text": "要移除的扩展。"
-    },
-    {
-      "id": "removeExtension",
-      "field": "params/gltf/description",
-      "sourceHash": "sha256:58fa0838a4b0b657e5d855e722776b9f55903cac59d87394fd7f5883e5505286",
-      "text": "包含 glTF 资源的 JavaScript 对象。"
-    },
-    {
-      "id": "removeExtension",
-      "field": "returns/0/description",
-      "sourceHash": "sha256:a023357c4fac0a0d6de177cfcb5432f085725fb49b6a9f395bf9e647b0743cdf",
-      "text": "从 gltf.extensions 移除的扩展数据。"
     },
     {
       "id": "RequestErrorEvent#response",
@@ -1522,7 +1498,7 @@
     },
     {
       "id": "RequestErrorEvent",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:b2226946883e11c33b683b81ee086b037f00313225ca67a1f1f3f980c848f4a1",
       "text": "描述请求出错信息的对象。"
     },
@@ -1564,7 +1540,7 @@
     },
     {
       "id": "RuntimeError",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:05636b758cefc85f4ea5eb16aedc9bda1b75e420fae04a5684a35c939124f867",
       "text": "构造表示运行时错误的异常对象，例如内存不足或着色器编译失败。函数可能抛出此异常时，调用代码应准备捕获和处理。\n<br /><br />\n与之不同，{@link DeveloperError} 表示无效参数等开发错误，通常意味着调用代码存在缺陷。"
     },
@@ -1849,6 +1825,12 @@
       "field": "returns/0/description",
       "sourceHash": "sha256:309abf8d01bb35c24c0bb364f5a9353cc1d8a949237eae29fa73436bbdc92d6d",
       "text": "绘制了给定文本的新画布。measureText 返回的尺寸对象也会添加到画布上。文本为空时返回 undefined。"
+    },
+    {
+      "id": "subdivideArray",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:870694a3ba584e4b87b1097d095c283296334f1a16f1333c8ebb953b34f89470",
+      "text": "细分后的数组。"
     }
   ]
 }

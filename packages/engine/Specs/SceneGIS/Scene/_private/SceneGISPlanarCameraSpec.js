@@ -8,8 +8,8 @@ import {
   PerspectiveOffCenterFrustum,
   Ray,
   Rectangle,
-  SceneMode,
-} from "../../../../index.js";
+} from "@cesium/core";
+import { SceneMode } from "../../../../index.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarCamera from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCamera.js";

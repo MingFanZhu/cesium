@@ -1,8 +1,6 @@
+import { PixelDatatype, PixelFormat, RuntimeError } from "@cesium/core";
 import {
   Framebuffer,
-  PixelDatatype,
-  PixelFormat,
-  RuntimeError,
   SceneGISAutoExposure,
   SceneGISColorGrading,
   Texture,

@@ -783,18 +783,6 @@
       "text": "使用的场景实例。"
     },
     {
-      "id": "I3sBslExplorerViewModel",
-      "field": "description",
-      "sourceHash": "sha256:f5a516d91474a598706f89c5e064e747a8785054d5b18e0145d5bd49f5fac1b3",
-      "text": "{@link I3SBuildingSceneLayerExplorer} 的视图模型。"
-    },
-    {
-      "id": "I3sBslExplorerViewModel",
-      "field": "params/i3sProvider/description",
-      "sourceHash": "sha256:90b6bc068e841a929ff0f8b1f1abf513f670b065387bbcc9ad83e43ed4b77fca",
-      "text": "I3S 数据提供者实例。"
-    },
-    {
       "id": "I3SBuildingSceneLayerExplorer",
       "field": "description",
       "sourceHash": "sha256:d24892b4c7299e1c4883335aae4eab916e161086338fea482c6ebf2c566fbcb8",
@@ -937,6 +925,18 @@
       "field": "params/scene/description",
       "sourceHash": "sha256:a8f2df730deb09d3a81564ef5e3e99f3d6348a0828fc1872e4fffe7cf5faf12c",
       "text": "使用的场景实例。"
+    },
+    {
+      "id": "I3SBuildingSceneLayerExplorerViewModel",
+      "field": "description",
+      "sourceHash": "sha256:f5a516d91474a598706f89c5e064e747a8785054d5b18e0145d5bd49f5fac1b3",
+      "text": "{@link I3SBuildingSceneLayerExplorer} 的视图模型。"
+    },
+    {
+      "id": "I3SBuildingSceneLayerExplorerViewModel",
+      "field": "params/i3sProvider/description",
+      "sourceHash": "sha256:90b6bc068e841a929ff0f8b1f1abf513f670b065387bbcc9ad83e43ed4b77fca",
+      "text": "I3S 数据提供者实例。"
     }
   ]
 }

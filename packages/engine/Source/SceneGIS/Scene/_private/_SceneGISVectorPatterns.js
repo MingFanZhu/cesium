@@ -1,6 +1,4 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { Cartesian2, Cartesian4, RuntimeError } from "@cesium/core";
 import Assets from "./_SceneGISVectorSymbolAssets.js";
 
 /** Borrows symbol sprite resources, or owns them when there are no symbols. @private */

@@ -1,4 +1,4 @@
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import Scene from "../../Scene/Scene.js";
 import LightingPreparation from "./_private/_SceneGISLightingPreparation.js";
 

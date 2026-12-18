@@ -1,5 +1,5 @@
 import { inflate } from "pako";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 
 // Adapted from SuperMap/s3m-spec S3ModelParser.js, Apache-2.0.
 // Pinned source and license: Assets/SceneGIS/S3M/.

@@ -1,4 +1,4 @@
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import TaskProcessor from "../../../Core/TaskProcessor.js";
 
 /** A lazy, owner-scoped pair of Workers; only resource jobs may queue. @private */

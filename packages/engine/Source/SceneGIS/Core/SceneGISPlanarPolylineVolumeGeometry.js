@@ -1,17 +1,19 @@
 import createSceneGISPlanarMaterialGeometry from "./_private/_SceneGISPlanarMaterialGeometry.js";
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian2 from "../../Core/Cartesian2.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import ComponentDatatype from "../../Core/ComponentDatatype.js";
-import CornerType from "../../Core/CornerType.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Geometry from "../../Core/Geometry.js";
-import GeometryAttribute from "../../Core/GeometryAttribute.js";
-import GeometryAttributes from "../../Core/GeometryAttributes.js";
-import IndexDatatype from "../../Core/IndexDatatype.js";
-import CesiumMath from "../../Core/Math.js";
-import PolygonPipeline from "../../Core/PolygonPipeline.js";
-import PrimitiveType from "../../Core/PrimitiveType.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  ComponentDatatype,
+  CornerType,
+  DeveloperError,
+  Geometry,
+  GeometryAttribute,
+  GeometryAttributes,
+  IndexDatatype,
+  Math as CesiumMath,
+  PolygonPipeline,
+  PrimitiveType,
+} from "@cesium/core";
 
 function cross2(a, b, c) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);

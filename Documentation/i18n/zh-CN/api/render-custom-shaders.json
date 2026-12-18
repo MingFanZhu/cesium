@@ -179,8 +179,8 @@
     {
       "id": "CustomShaderTranslucencyMode",
       "field": "description",
-      "sourceHash": "sha256:b2bdc4fada6595ae5d7af858a29c525a8863fe30712e565d1c8ccc20982ef382",
-      "text": "控制 {@link CustomShader} 相对于原图元如何处理半透明的枚举。"
+      "sourceHash": "sha256:2e9d8fb3e1bbeb014e58b5012af8c8a998861956dd8d7e7eb691bd1d627c9f06",
+      "text": "控制 {@link CustomShader} 相对于原始图元如何处理半透明效果的枚举。"
     },
     {
       "id": "CustomShaderTranslucencyMode",
@@ -281,8 +281,8 @@
     {
       "id": "TextureUniform",
       "field": "params/options.typedArray/description",
-      "sourceHash": "sha256:9bae0d3c34e163019cbb765d6ad8b0d2654ea707ccddace389290b20b12bde98",
-      "text": "存储纹理内容的类型化数组，按行主序排列。WebGL 纹理的 y 方向向上，因此各行按从下到上的顺序排列。"
+      "sourceHash": "sha256:c057177209c4dafbf1bc235e30ce19fc422a32f43b5f9146c907e714a4b64929",
+      "text": "存储纹理内容的类型化数组，类型与 options.pixelDatatype 一致。数据按行优先顺序存储。由于 WebGL 使用纹理 y 轴向上的约定，各行从下到上排列。"
     },
     {
       "id": "TextureUniform",

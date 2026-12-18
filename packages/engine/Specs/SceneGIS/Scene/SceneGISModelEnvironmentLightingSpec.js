@@ -1,15 +1,17 @@
 import {
   Cartesian2,
   Cartesian3,
+  HeadingPitchRange,
+  JulianDate,
+  Matrix4,
+  PixelFormat,
+} from "@cesium/core";
+import {
   Cesium3DTileset,
   CustomShader,
   DirectionalLight,
-  HeadingPitchRange,
   ImageBasedLighting,
-  JulianDate,
-  Matrix4,
   Model,
-  PixelFormat,
   Texture,
   Transforms,
   UniformType,

@@ -1,6 +1,4 @@
-import BoundingSphere from "../Core/BoundingSphere.js";
-import combine from "../Core/combine.js";
-import defined from "../Core/defined.js";
+import { BoundingSphere, combine, defined } from "@cesium/core";
 import EasingFunction from "../Core/EasingFunction.js";
 /**
  * Transitions the KmlTour to the next destination. This transition is facilitated
@@ -71,7 +69,7 @@ KmlTourFlyTo.prototype.stop = function () {
  * depends on this.view type.
  *
  * @param {object} cameraOptions options to merge with generated. See {@link Camera#flyTo}
- * @returns {object} {@link Camera#flyTo} or {@link Camera#flyToBoundingSphere} options
+ * @returns {object} The camera options.
  */
 KmlTourFlyTo.prototype.getCameraOptions = function (cameraOptions) {
   let options = {

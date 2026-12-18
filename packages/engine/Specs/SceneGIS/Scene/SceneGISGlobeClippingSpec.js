@@ -1,37 +1,34 @@
 import {
-  Cartesian3,
-  Cartesian2,
-  Math as CesiumMath,
-  CustomHeightmapTerrainProvider,
-  Framebuffer,
-  GeographicTilingScheme,
-  OrthographicFrustum,
-  PixelDatatype,
-  PixelFormat,
-  SceneTransforms,
-  Texture,
   BoundingSphere,
-  ClippingPlane,
-  ClippingPlaneCollection,
-  ClippingPolygon,
-  ClippingPolygonCollection,
+  Cartesian2,
+  Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
   ComponentDatatype,
   Geometry,
   GeometryAttribute,
   GeometryInstance,
-  Globe,
+  Math as CesiumMath,
   Matrix4,
+  OrthographicFrustum,
+  PrimitiveType,
+} from "@cesium/core";
+import {
+  CustomHeightmapTerrainProvider,
+  GeographicTilingScheme,
+  SceneTransforms,
+  ClippingPlane,
+  ClippingPlaneCollection,
+  ClippingPolygon,
+  ClippingPolygonCollection,
+  Globe,
   PerInstanceColorAppearance,
   Primitive,
-  PrimitiveType,
   Transforms,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
-import globeClipping from "../../../Source/Shaders/SceneGIS/SceneGISGlobeClipping.js";
 
 describe("SceneGIS/Scene/SceneGISGlobeClipping", function () {
   let scene;
@@ -249,7 +246,15 @@ describe("SceneGIS/Scene/SceneGISGlobeClipping", function () {
           ...scene.globe._surface._tilesToRender.map((tile) => tile.level),
         ),
       );
-      textureReferences.push(polygonCollection.clippingTexture);
+      const data = scene.globe._surface._tilesToRender
+        .map((tile) => tile.data.clippingPolygonData)
+        .find((data) => data?.polygonEdgeTexture);
+      expect(data).toBeDefined();
+      textureReferences.push(
+        data.polygonEdgeTexture,
+        data.polygonEdgePrimitiveIndicesTexture,
+        data.polygonGridCellIndicesTexture,
+      );
       polygonCollection.enabled = false;
       scene.globe.clippingPlanes = planes();
       scene.globe.showSkirts = false;
@@ -271,67 +276,35 @@ describe("SceneGIS/Scene/SceneGISGlobeClipping", function () {
         .withContext(`camera ${position}, SSE ${error}`)
         .toBeLessThanOrEqual(2);
     }
-    expect(textureReferences[0]).toBe(textureReferences[1]);
     expect(maximumLevels[0]).not.toBe(maximumLevels[1]);
     scene.globe.clippingPolygons = undefined;
-    expect(polygonCollection.isDestroyed()).toBe(true);
-    expect(textureReferences[0].isDestroyed()).toBe(true);
+    await renderLoaded();
+    for (const texture of textureReferences) {
+      expect(texture.isDestroyed()).toBeTrue();
+    }
   });
 
-  it("retains angular low components through the GPU compiler", function () {
-    const context = scene.context;
-    const texture = new Texture({
-      context,
-      width: 1,
-      height: 1,
-      pixelFormat: PixelFormat.RGBA,
-      pixelDatatype: PixelDatatype.FLOAT,
+  it("rebuilds per-tile edges after replacing a solid ring with a hole", async function () {
+    scene.primitives.removeAll();
+    const collection = polygons();
+    scene.globe.clippingPolygons = collection;
+    overhead(0, 0, 240);
+    await renderLoaded();
+    expectTerrain(0, 0, false);
+    const previous = collection.get(0);
+    const next = new ClippingPolygon({
+      positions: previous.positions,
+      holes: [corners.map(([x, y]) => point(x / 2, y / 2))],
     });
-    const framebuffer = new Framebuffer({ context, colorTextures: [texture] });
-    const position = point(40, 20);
-    const high = new Cartesian3(
-      Math.fround(position.x),
-      Math.fround(position.y),
-      Math.fround(position.z),
-    );
-    const low = Cartesian3.subtract(position, high, new Cartesian3());
-    const command = context.createViewportQuadCommand(
-      `#define CLIPPING_POLYGON_REGIONS_LENGTH 1\n${globeClipping}
-      uniform vec3 high; uniform vec3 low;
-      void main() {
-        vec2 x = vec2(high.x, low.x);
-        vec2 y = vec2(high.y, low.y);
-        vec2 z = vec2(high.z, low.z);
-        vec2 xy = sceneGISClipSqrt(sceneGISClipSum(sceneGISClipProduct(x,x), sceneGISClipProduct(y,y)));
-        out_FragColor = vec4(sceneGISClipAtan(xy,z),sceneGISClipAtan(x,y));
-      }`,
-      {
-        framebuffer,
-        uniformMap: {
-          high: () => high,
-          low: () => low,
-          u_sceneGISClippingRound: () => 1,
-        },
-      },
-    );
-    try {
-      command.execute(context);
-      const result = context.readPixels({ framebuffer, width: 1, height: 1 });
-      const latitude = CesiumMath.fastApproximateAtan2(
-        Math.hypot(position.x, position.y),
-        position.z,
-      );
-      const longitude = CesiumMath.fastApproximateAtan2(position.x, position.y);
-      expect(Math.abs(result[0] + result[1] - latitude) * 6378137).toBeLessThan(
-        0.001,
-      );
-      expect(
-        Math.abs(result[2] + result[3] - longitude) * 6378137,
-      ).toBeLessThan(0.001);
-    } finally {
-      command.shaderProgram.destroy();
-      framebuffer.destroy();
-    }
+    collection.remove(previous);
+    collection.add(next);
+    await renderLoaded();
+    expectTerrain(0, 0, true);
+    expectTerrain(30, 0, false);
+    collection.inverse = true;
+    await renderLoaded();
+    expectTerrain(0, 0, false);
+    expectTerrain(30, 0, true);
   });
 
   it("preserves concave polygons, independent spherical regions and inverse clipping", async function () {
@@ -349,7 +322,6 @@ describe("SceneGIS/Scene/SceneGISGlobeClipping", function () {
     scene.globe.clippingPolygons = collection;
     overhead(0, 0, 240);
     await renderLoaded();
-    expect(collection.extentsCount).toBe(2);
     expectTerrain(-40, 40, false);
     expectTerrain(40, 40, true);
     expectTerrain(40, -40, false);

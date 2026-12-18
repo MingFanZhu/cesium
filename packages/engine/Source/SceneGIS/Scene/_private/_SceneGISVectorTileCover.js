@@ -1,10 +1,12 @@
 import refine from "./_SceneGISVectorTileRefinement.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Intersect from "../../../Core/Intersect.js";
-import Matrix3 from "../../../Core/Matrix3.js";
-import OrientedBoundingBox from "../../../Core/OrientedBoundingBox.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  DeveloperError,
+  Intersect,
+  Matrix3,
+  OrientedBoundingBox,
+} from "@cesium/core";
 import SceneGISVectorTileCoordinates from "../../Core/SceneGISVectorTileCoordinates.js";
 import SceneGISPlanarQuadtree from "./_SceneGISPlanarQuadtree.js";
 

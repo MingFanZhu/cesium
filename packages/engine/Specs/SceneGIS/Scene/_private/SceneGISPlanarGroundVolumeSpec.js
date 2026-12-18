@@ -1,5 +1,4 @@
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
+import { Cartesian3, Matrix4 } from "@cesium/core";
 import SceneGISPlanarPolygonGeometry from "../../../../Source/SceneGIS/Core/SceneGISPlanarPolygonGeometry.js";
 import SceneGISPlanarPolylineGeometry from "../../../../Source/SceneGIS/Core/SceneGISPlanarPolylineGeometry.js";
 import SceneGISPlanarGroundVolume from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarGroundVolume.js";

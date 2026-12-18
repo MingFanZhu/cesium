@@ -1,15 +1,17 @@
-import Color from "../../../Core/Color.js";
-import combine from "../../../Core/combine.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  Color,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  combine,
+  destroyObject,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderBuilder from "../../../Renderer/ShaderBuilder.js";
 import ShaderDestination from "../../../Renderer/ShaderDestination.js";
@@ -309,7 +311,13 @@ function updateGeometryStorage(renderer, context, source, width, height) {
   if (globe && !renderer._globeBlend) {
     renderer._globeBlend = new Framebuffer({
       context,
-      colorTextures: [renderer._raw.getColorTexture(0)],
+      // Only the last imagery batch can carry draped vectors.
+      colorTextures: renderer._classification
+        ? [
+            renderer._raw.getColorTexture(0),
+            renderer._classification.getColorTexture(),
+          ]
+        : [renderer._raw.getColorTexture(0)],
       depthStencilTexture: source.depthStencilTexture,
       destroyAttachments: false,
     });
@@ -631,6 +639,7 @@ function prepareGroups(renderer, ranges, extensionLayout) {
           continue;
         }
         const info = shaderInfo(renderer, command);
+        renderer._hasClassification ||= info.modelVector;
         const edl = renderer._pointEDLOwners.get(command.owner);
         if (info.point && !edl) {
           hasPoint = true;

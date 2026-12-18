@@ -373,6 +373,492 @@
       "field": "description",
       "sourceHash": "sha256:28cfd1de0c9619aff4c204e56f9714caecca7ab73a3e183e8f388b6445560d64",
       "text": "几何内容处理管线函数。"
+    },
+    {
+      "id": "PolygonPipeline.computeArea2D",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:d72a5f3679f40c95ca14298bbfdbcfc623ac84dd452403a6c4eeb794910b7f0d",
+      "text": "至少需要三个位置。"
+    },
+    {
+      "id": "PolygonPipeline.computeArea2D",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:bb970a2d02c9d0d52bc548f3f698ee86efc3f214bd4a18de1a0903642ead46f7",
+      "text": "多边形的顶点。"
+    },
+    {
+      "id": "PolygonPipeline.computeArea2D",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:81d49ca90bd154cb5b124d050bd6bcc87fc363d5ba818a9f6febde8f6de754f9",
+      "text": "多边形的有符号面积。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "description",
+      "sourceHash": "sha256:b6d6c015a84a7ffa3d57d38f0695783496092f4bfe2eabb19a319e28df8b511e",
+      "text": "沿等角航线细分位置，并将各点提升到椭球面。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:241811ef316230d095b5c569b7ef6496b93e51c05a3246b1885648291af66aef",
+      "text": "至少需要三个索引。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:4176ad47588ef5ba672da182e51622111b6e2cf641e51ef70008b2c0a4422a2d",
+      "text": "索引数量必须是 3 的倍数。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "exceptions/2/description",
+      "sourceHash": "sha256:180cb78d7184b3c6bf292da7dea4819876a7605c360af1311ac8bc288952ffd5",
+      "text": "细分粒度必须大于零。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:361adb428c360bfbc80dc859de07c6bfd2d97ea684da09775768a51995d40649",
+      "text": "多边形所在的椭球体。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "params/granularity/description",
+      "sourceHash": "sha256:92da44f591d6c37e251a1b1b2d68e35efc47ec70a87dc39ef40f23c133e629b6",
+      "text": "相邻经纬度采样点的角度间隔，单位为弧度，决定缓冲区中的位置数量。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "params/indices/description",
+      "sourceHash": "sha256:4d5fc5ddfefcf8eb8af45c24a6c7d396a04899955a4df00c28a92084ce993c0e",
+      "text": "用于确定多边形中各三角形的索引数组。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:cc3c4f387c5d4d568410c2a8c008e868d204bd5be2c88ccb4f22729367110181",
+      "text": "多边形的 {@link Cartesian3} 位置数组。"
+    },
+    {
+      "id": "PolygonPipeline.computeRhumbLineSubdivision",
+      "field": "params/texcoords/description",
+      "sourceHash": "sha256:87f2a739f90635d4580859f1b1b4aafed13d505877c12d0c74e48658d3646cfa",
+      "text": "可选的多边形 {@link Cartesian2} 纹理坐标数组。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "description",
+      "sourceHash": "sha256:40a6dead18a57efb9a3c72f39560e1dca57cb83e449771aed548ceeb302186a0",
+      "text": "细分位置，并将各点提升到椭球面。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:241811ef316230d095b5c569b7ef6496b93e51c05a3246b1885648291af66aef",
+      "text": "至少需要三个索引。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:4176ad47588ef5ba672da182e51622111b6e2cf641e51ef70008b2c0a4422a2d",
+      "text": "索引数量必须是 3 的倍数。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "exceptions/2/description",
+      "sourceHash": "sha256:180cb78d7184b3c6bf292da7dea4819876a7605c360af1311ac8bc288952ffd5",
+      "text": "细分粒度必须大于零。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:361adb428c360bfbc80dc859de07c6bfd2d97ea684da09775768a51995d40649",
+      "text": "多边形所在的椭球体。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "params/granularity/description",
+      "sourceHash": "sha256:92da44f591d6c37e251a1b1b2d68e35efc47ec70a87dc39ef40f23c133e629b6",
+      "text": "相邻经纬度采样点的角度间隔，单位为弧度，决定缓冲区中的位置数量。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "params/indices/description",
+      "sourceHash": "sha256:4d5fc5ddfefcf8eb8af45c24a6c7d396a04899955a4df00c28a92084ce993c0e",
+      "text": "用于确定多边形中各三角形的索引数组。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:cc3c4f387c5d4d568410c2a8c008e868d204bd5be2c88ccb4f22729367110181",
+      "text": "多边形的 {@link Cartesian3} 位置数组。"
+    },
+    {
+      "id": "PolygonPipeline.computeSubdivision",
+      "field": "params/texcoords/description",
+      "sourceHash": "sha256:87f2a739f90635d4580859f1b1b4aafed13d505877c12d0c74e48658d3646cfa",
+      "text": "可选的多边形 {@link Cartesian2} 纹理坐标数组。"
+    },
+    {
+      "id": "PolygonPipeline.computeWindingOrder2D",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:d72a5f3679f40c95ca14298bbfdbcfc623ac84dd452403a6c4eeb794910b7f0d",
+      "text": "至少需要三个位置。"
+    },
+    {
+      "id": "PolygonPipeline.computeWindingOrder2D",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:bb970a2d02c9d0d52bc548f3f698ee86efc3f214bd4a18de1a0903642ead46f7",
+      "text": "多边形的顶点。"
+    },
+    {
+      "id": "PolygonPipeline.computeWindingOrder2D",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:7f0c9f7f6feac9706fcc632cc0a2bd0d4a0cc3089c8ab4e77be81bcd8ef70d24",
+      "text": "顶点绕序。"
+    },
+    {
+      "id": "PolygonPipeline.scaleToGeodeticHeight",
+      "field": "description",
+      "sourceHash": "sha256:de8d9b565442a0d28702413ae0ee766aadecf5d8414fb8a26e9a11e394cc48f7",
+      "text": "原地缩放几何体位置属性中的各个位置，使其达到指定高度。"
+    },
+    {
+      "id": "PolygonPipeline.scaleToGeodeticHeight",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:a24b4f079c803d17784ad2d273bad0eb83604c21fe4c9040e1ee132cdd92d834",
+      "text": "各位置所在的椭球体。"
+    },
+    {
+      "id": "PolygonPipeline.scaleToGeodeticHeight",
+      "field": "params/height/description",
+      "sourceHash": "sha256:3ee5a2ff9d89df16361d9f68da98dde3dac452f4617adc54e2e8eb030af9a41f",
+      "text": "要加到各位置上的高度。"
+    },
+    {
+      "id": "PolygonPipeline.scaleToGeodeticHeight",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:b9827816b92d02d7c96ae8e835e753f6e4aba46145e8ce27e92833603d177f4f",
+      "text": "表示待缩放位置的数值数组。"
+    },
+    {
+      "id": "PolygonPipeline.scaleToGeodeticHeight",
+      "field": "params/scaleToSurface/description",
+      "sourceHash": "sha256:1d38d896ae78aa8bfab284e9232b66c3c66b92ab703ac5d03e44f100034ba822",
+      "text": "若需要先将位置缩放到椭球面再加上高度，则为 <code>true</code>。"
+    },
+    {
+      "id": "PolygonPipeline.scaleToGeodeticHeight",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:69215d04683c1a18abacd700a55a944d6e9995733caa9323785df162d5f9ea5a",
+      "text": "已缩放至指定高度的输入位置数组。"
+    },
+    {
+      "id": "PolygonPipeline.triangulate",
+      "field": "description",
+      "sourceHash": "sha256:b1714c084cdb8bce10151a5835e092c2ff0d03c8beecd5caad465affaa814967",
+      "text": "对多边形进行三角剖分。"
+    },
+    {
+      "id": "PolygonPipeline.triangulate",
+      "field": "params/holes/description",
+      "sourceHash": "sha256:819f999049bd99daff27e28e75d43e45f795e5b27019a5046a9e8e5d04bf49b1",
+      "text": "各孔洞起始索引组成的数组。"
+    },
+    {
+      "id": "PolygonPipeline.triangulate",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:ebc7cb9160a73c91b12ea30a67a6e5b855f7cce68c1d0c5fc2127938b92907fd",
+      "text": "包含多边形顶点的 Cartesian2 数组。"
+    },
+    {
+      "id": "PolygonPipeline.triangulate",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:65a6ee004fc1c103b2baa7aa525ba748e78fc8fa6358b502f2cdb07e2ecf512c",
+      "text": "表示填充多边形的各个三角形的索引数组。"
+    },
+    {
+      "id": "PolygonPipeline",
+      "field": "description",
+      "sourceHash": "sha256:874607c4f4c906d0acb6e294e17e362d0d218b428bb77d3c031373e7dd3dc2a3",
+      "text": "多边形几何处理函数，包括三角剖分和细分。"
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "description",
+      "sourceHash": "sha256:1c79cc8963eb4d66e288a6f17e15660db286427a2c7c102491072617e205bad8",
+      "text": "细分折线并将所有点提升到指定高度。返回表示各点位置的数值数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "params/options.ellipsoid/description",
+      "sourceHash": "sha256:a24b4f079c803d17784ad2d273bad0eb83604c21fe4c9040e1ee132cdd92d834",
+      "text": "各位置所在的椭球体。"
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "params/options.granularity/description",
+      "sourceHash": "sha256:92da44f591d6c37e251a1b1b2d68e35efc47ec70a87dc39ef40f23c133e629b6",
+      "text": "相邻经纬度采样点的角度间隔，单位为弧度，决定缓冲区中的位置数量。"
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "params/options.height/description",
+      "sourceHash": "sha256:91711505d3886d9380f06b70bc4b00f2ce7a6c9988ee43f9b9c2c65b4d01f68b",
+      "text": "指定各位置高度的数值或数值数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "params/options.positions/description",
+      "sourceHash": "sha256:e1b8d220ea10fd53cd75336751a9b7f13ac4f049b0e8d8fa84b8bda3d1a1688b",
+      "text": "表示各位置的 {Cartesian3} 数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "PolylinePipeline.generateArc",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:95df04988fac7d36a90f4b1b1038e27cdf2f6de25e2267c56af6280833c60bad",
+      "text": "细分并提升到椭球面后得到的新位置数组，元素类型为 {number}。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "description",
+      "sourceHash": "sha256:26e43f1647632a0e583d776bf845f46358f3054a5af35aa257ea78c8344bc9d0",
+      "text": "细分折线并将所有点提升到指定高度。返回新的 {Cartesian3} 位置数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "params/options.ellipsoid/description",
+      "sourceHash": "sha256:a24b4f079c803d17784ad2d273bad0eb83604c21fe4c9040e1ee132cdd92d834",
+      "text": "各位置所在的椭球体。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "params/options.granularity/description",
+      "sourceHash": "sha256:92da44f591d6c37e251a1b1b2d68e35efc47ec70a87dc39ef40f23c133e629b6",
+      "text": "相邻经纬度采样点的角度间隔，单位为弧度，决定缓冲区中的位置数量。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "params/options.height/description",
+      "sourceHash": "sha256:91711505d3886d9380f06b70bc4b00f2ce7a6c9988ee43f9b9c2c65b4d01f68b",
+      "text": "指定各位置高度的数值或数值数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "params/options.positions/description",
+      "sourceHash": "sha256:e1b8d220ea10fd53cd75336751a9b7f13ac4f049b0e8d8fa84b8bda3d1a1688b",
+      "text": "表示各位置的 {Cartesian3} 数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianArc",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:25632ca6854113833e7623e21ffd5e78ff848ee665fa1310f41528089e59d4a3",
+      "text": "细分并提升到椭球面后得到的新 Cartesian3 位置数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "description",
+      "sourceHash": "sha256:5a3b21466b2120df1643d5ca8248d40dd743a26b0cd5ec0a0209802d3bdd984d",
+      "text": "沿等角航线细分折线并将所有点提升到指定高度。返回新的 {Cartesian3} 位置数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "params/options.ellipsoid/description",
+      "sourceHash": "sha256:a24b4f079c803d17784ad2d273bad0eb83604c21fe4c9040e1ee132cdd92d834",
+      "text": "各位置所在的椭球体。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "params/options.granularity/description",
+      "sourceHash": "sha256:92da44f591d6c37e251a1b1b2d68e35efc47ec70a87dc39ef40f23c133e629b6",
+      "text": "相邻经纬度采样点的角度间隔，单位为弧度，决定缓冲区中的位置数量。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "params/options.height/description",
+      "sourceHash": "sha256:91711505d3886d9380f06b70bc4b00f2ce7a6c9988ee43f9b9c2c65b4d01f68b",
+      "text": "指定各位置高度的数值或数值数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "params/options.positions/description",
+      "sourceHash": "sha256:e1b8d220ea10fd53cd75336751a9b7f13ac4f049b0e8d8fa84b8bda3d1a1688b",
+      "text": "表示各位置的 {Cartesian3} 数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "PolylinePipeline.generateCartesianRhumbArc",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:25632ca6854113833e7623e21ffd5e78ff848ee665fa1310f41528089e59d4a3",
+      "text": "细分并提升到椭球面后得到的新 Cartesian3 位置数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "description",
+      "sourceHash": "sha256:e05449aa6abf0dcbfd26368b695465504825a180eae60aff7b2df8d99845231c",
+      "text": "沿等角航线细分折线并将所有点提升到指定高度。返回表示各点位置的数值数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "params/options.ellipsoid/description",
+      "sourceHash": "sha256:a24b4f079c803d17784ad2d273bad0eb83604c21fe4c9040e1ee132cdd92d834",
+      "text": "各位置所在的椭球体。"
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "params/options.granularity/description",
+      "sourceHash": "sha256:92da44f591d6c37e251a1b1b2d68e35efc47ec70a87dc39ef40f23c133e629b6",
+      "text": "相邻经纬度采样点的角度间隔，单位为弧度，决定缓冲区中的位置数量。"
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "params/options.height/description",
+      "sourceHash": "sha256:91711505d3886d9380f06b70bc4b00f2ce7a6c9988ee43f9b9c2c65b4d01f68b",
+      "text": "指定各位置高度的数值或数值数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "params/options.positions/description",
+      "sourceHash": "sha256:e1b8d220ea10fd53cd75336751a9b7f13ac4f049b0e8d8fa84b8bda3d1a1688b",
+      "text": "表示各位置的 {Cartesian3} 数组。"
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "PolylinePipeline.generateRhumbArc",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:95df04988fac7d36a90f4b1b1038e27cdf2f6de25e2267c56af6280833c60bad",
+      "text": "细分并提升到椭球面后得到的新位置数组，元素类型为 {number}。"
+    },
+    {
+      "id": "PolylinePipeline.wrapLongitude",
+      "field": "description",
+      "sourceHash": "sha256:ae1bf5709c92787e638f4bfd06e9f3eac5be4c127cacb95f4e430e99441fef2b",
+      "text": "将 {@link Polyline} 拆分为多段，使每一段都不跨越椭球体的 &plusmn;180 度经线。"
+    },
+    {
+      "id": "PolylinePipeline.wrapLongitude",
+      "field": "params/modelMatrix/description",
+      "sourceHash": "sha256:a49c9a5cb4c90b515cd7fe26b3aba255f95391e0cc85e95a17c279ba51355d4a",
+      "text": "折线的模型矩阵。假定它是仿射变换矩阵，左上角 3 × 3 部分为旋转矩阵，第四列的前三个元素为平移量，最后一行为 [0, 0, 0, 1]。不会检查矩阵是否符合此形式。"
+    },
+    {
+      "id": "PolylinePipeline.wrapLongitude",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:d90b45f2c3226d6a601f48ce2c0dfbc569a0112410b4acbf405910fc1a7d125f",
+      "text": "折线的笛卡尔坐标位置。"
+    },
+    {
+      "id": "PolylinePipeline.wrapLongitude",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:e2c6e87e69b0cab0c7db8484adb5dae7e1547a7115c8a9daf91807b0d4a9986f",
+      "text": "包含 <code>positions</code> 和 <code>segments</code> 属性的对象，其中前者为位置数组。"
+    },
+    {
+      "id": "PolylinePipeline",
+      "field": "description",
+      "sourceHash": "sha256:99fa074c05056695e48e8c88428cafec19f6ef986ba8a3f07a7fc78fdc0a6644",
+      "text": "折线几何处理函数，包括弧线生成和细分。"
+    },
+    {
+      "id": "VerticalExaggeration.getHeight",
+      "field": "description",
+      "sourceHash": "sha256:7b7cb236a2bf29105c3391d9fb767df57b7b2a081841b29397dc9489d176166b",
+      "text": "相对于指定的高度偏移量缩放高度。"
+    },
+    {
+      "id": "VerticalExaggeration.getHeight",
+      "field": "params/height/description",
+      "sourceHash": "sha256:098374175f007adcdd595cb145ab45fd2fcceb2b12ff22d33703108a5a9bdf0f",
+      "text": "高度。"
+    },
+    {
+      "id": "VerticalExaggeration.getHeight",
+      "field": "params/relativeHeight/description",
+      "sourceHash": "sha256:0343c8102b0711e3c8760caa412cda2efb5cb7fd7ed58113a9268fdf26dfa9b7",
+      "text": "地形夸张的基准高度。若为 0.0，则以椭球面为基准进行地形夸张。"
+    },
+    {
+      "id": "VerticalExaggeration.getHeight",
+      "field": "params/scale/description",
+      "sourceHash": "sha256:e810d46db095905ca0a543a2f221644af4d0cacb928bc5ea4812feab4f4c051c",
+      "text": "地形夸张系数。若为 1.0，则地形高度不变。"
+    },
+    {
+      "id": "VerticalExaggeration.getHeight",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:a43bc8185ab996e88191066a9c62af83fb2bbe4213e709e85f92b786195ec0b9",
+      "text": "夸张后的高度。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "description",
+      "sourceHash": "sha256:03d94996a1cf7c650e896c18e8543eb6b29c67090fe281afede5de710dec9ce1",
+      "text": "按夸张系数缩放位置。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:d4987f5b4d3b55df0ddb3f54009edf4bc5f1decfcd20d213883232e3abcc7dd4",
+      "text": "椭球。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "params/position/description",
+      "sourceHash": "sha256:bad28dcee1c004808ef1af8bc1f8b5abbd385fbb6680b409aa1c9680a506d23a",
+      "text": "位置。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "params/result/description",
+      "sourceHash": "sha256:dbe84b1e72dad370c84e29e61867f52524399070e63bf16a62fb3b14c4736c9a",
+      "text": "用于存储结果的对象。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "params/verticalExaggeration/description",
+      "sourceHash": "sha256:e810d46db095905ca0a543a2f221644af4d0cacb928bc5ea4812feab4f4c051c",
+      "text": "地形夸张系数。若为 1.0，则地形高度不变。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "params/verticalExaggerationRelativeHeight/description",
+      "sourceHash": "sha256:0343c8102b0711e3c8760caa412cda2efb5cb7fd7ed58113a9268fdf26dfa9b7",
+      "text": "地形夸张的基准高度。若为 0.0，则以椭球面为基准进行地形夸张。"
+    },
+    {
+      "id": "VerticalExaggeration.getPosition",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:3b28d95418a91fc98ef8eabf19a1cbff31f190a0c1124274ab830b7bd48ee92f",
+      "text": "修改后的 result 参数；未提供时返回新建的 Cartesian3 实例。"
+    },
+    {
+      "id": "VerticalExaggeration",
+      "field": "description",
+      "sourceHash": "sha256:1b2dccbcd66c5dda3a36f3618d468bb4d0484cfa707322919abc976d9ac6f021",
+      "text": "计算垂直夸张后的高度和位置的函数。"
     }
   ]
 }

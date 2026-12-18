@@ -1,5 +1,4 @@
-import ArcType from "../../../Source/Core/ArcType.js";
-import Cartesian3 from "../../../Source/Core/Cartesian3.js";
+import { ArcType, Cartesian3 } from "@cesium/core";
 import SceneGISPlanarPolylineGeometry from "../../../Source/SceneGIS/Core/SceneGISPlanarPolylineGeometry.js";
 
 describe("SceneGIS/Core/SceneGISPlanarPolylineGeometry", function () {

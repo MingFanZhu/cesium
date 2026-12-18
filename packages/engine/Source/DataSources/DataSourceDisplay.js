@@ -1,12 +1,14 @@
+import {
+  BoundingSphere,
+  Check,
+  EventHelper,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import ApproximateTerrainHeights from "../Core/ApproximateTerrainHeights.js";
 // SCENEGIS_PATCH_BEGIN SGP-0063: Validate explicit CZML World bindings before rendering.
 import SceneGISPlanarCzml from "../SceneGIS/DataSources/_private/_SceneGISPlanarCzml.js";
 // SCENEGIS_PATCH_END SGP-0063
-import BoundingSphere from "../Core/BoundingSphere.js";
-import Check from "../Core/Check.js";
-import defined from "../Core/defined.js";
-import destroyObject from "../Core/destroyObject.js";
-import EventHelper from "../Core/EventHelper.js";
 import GroundPolylinePrimitive from "../Scene/GroundPolylinePrimitive.js";
 import GroundPrimitive from "../Scene/GroundPrimitive.js";
 import OrderedGroundPrimitiveCollection from "../Scene/OrderedGroundPrimitiveCollection.js";

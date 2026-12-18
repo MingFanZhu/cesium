@@ -1,12 +1,14 @@
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  JulianDate,
+  ReferenceFrame,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
 import PathGraphics from "../../../../Source/DataSources/PathGraphics.js";
 import PathMode from "../../../../Source/DataSources/PathMode.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";
-import ReferenceFrame from "../../../../Source/Core/ReferenceFrame.js";
 import SampledPositionProperty from "../../../../Source/DataSources/SampledPositionProperty.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";

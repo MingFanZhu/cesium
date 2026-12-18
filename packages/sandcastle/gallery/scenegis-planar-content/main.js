@@ -76,15 +76,14 @@ imageContext.fillRect(0, 0, 24, 24);
 imageContext.fillStyle = "#003344";
 imageContext.fillRect(6, 6, 12, 12);
 
-const point = viewer.entities.add({
+const pointPosition = new Cesium.ConstantPositionProperty(
+  new Cesium.Cartesian3(contentCenter.x - 450.0, contentCenter.y, 120.0),
+);
+viewer.entities.add({
   id: "planar-point",
   name: "Absolute point",
   description: "A selectable Point with absolute planar Z.",
-  position: new Cesium.Cartesian3(
-    contentCenter.x - 450.0,
-    contentCenter.y,
-    120.0,
-  ),
+  position: pointPosition,
   point: {
     pixelSize: 18,
     color: Cesium.Color.RED,
@@ -110,13 +109,14 @@ viewer.entities.add({
   },
 });
 
-const label = viewer.entities.add({
+const labelText = new Cesium.ConstantProperty("SceneGIS planar content");
+viewer.entities.add({
   id: "planar-label",
   name: "Relative label",
   description: "A Label kept 80 meters above the resident planar surface.",
   position: new Cesium.Cartesian3(contentCenter.x, contentCenter.y, 80.0),
   label: {
-    text: "SceneGIS planar content",
+    text: labelText,
     font: "22px sans-serif",
     fillColor: Cesium.Color.YELLOW,
     showBackground: true,
@@ -416,7 +416,7 @@ const directGroundEntity = viewer.entities.add({
   name: "Direct planar ground polyline",
   description:
     "A caller-owned metadata Entity picked by a direct SceneGISPlanarGroundPrimitive.",
-  position: new Cesium.CallbackProperty((_time, result) => {
+  position: new Cesium.CallbackPositionProperty((_time, result) => {
     const height = world.getTerrainHeight(directGroundCenter) ?? 0.0;
     return Cesium.Cartesian3.fromElements(
       directGroundCenter.x,
@@ -518,18 +518,26 @@ function viewGroup(northOffset) {
 }
 
 let dynamicStep = 0;
-const dynamicToggle = document.querySelector("#dynamicToggle");
+function updateDynamicStep() {
+  const offset = Math.sin(dynamicStep * 0.08) * 80.0;
+  pointPosition.setValue(
+    new Cesium.Cartesian3(
+      contentCenter.x - 450.0,
+      contentCenter.y + offset,
+      120.0,
+    ),
+  );
+  labelText.setValue(`Finite dynamic step ${dynamicStep}/120`);
+}
+const dynamicToggle = /** @type {HTMLInputElement} */ (
+  document.querySelector("#dynamicToggle")
+);
 dynamicToggle.addEventListener("change", () => {
   if (!dynamicToggle.checked) {
     return;
   }
   dynamicStep = 0;
-  point.position = new Cesium.Cartesian3(
-    contentCenter.x - 450.0,
-    contentCenter.y,
-    120.0,
-  );
-  label.label.text = "Finite dynamic step 0/120";
+  updateDynamicStep();
   status.textContent = "Started a finite 120-step dynamic run.";
 });
 viewer.scene.preUpdate.addEventListener(() => {
@@ -537,13 +545,7 @@ viewer.scene.preUpdate.addEventListener(() => {
     return;
   }
   dynamicStep++;
-  const offset = Math.sin(dynamicStep * 0.08) * 80.0;
-  point.position = new Cesium.Cartesian3(
-    contentCenter.x - 450.0,
-    contentCenter.y + offset,
-    120.0,
-  );
-  label.label.text = `Finite dynamic step ${dynamicStep}/120`;
+  updateDynamicStep();
   if (dynamicStep >= 120) {
     dynamicToggle.checked = false;
     status.textContent = "Finite dynamic run completed and stopped.";

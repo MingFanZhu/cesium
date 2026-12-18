@@ -1,27 +1,29 @@
 import {
+  BoxGeometry,
   Cartesian2,
   Cartesian3,
+  Color,
+  ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  Matrix4,
+  OrthographicFrustum,
+  PixelDatatype,
+} from "@cesium/core";
+import {
   Cesium3DTileset,
   ClearCommand,
-  Color,
   ContextLimits,
   CustomShader,
   ClassificationPrimitive,
   ClassificationType,
-  BoxGeometry,
-  GeometryInstance,
-  ColorGeometryInstanceAttribute,
   DirectionalLight,
   DrawCommand,
   FramebufferManager,
   ImageBasedLighting,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   Primitive,
   PerInstanceColorAppearance,
   Pass,
-  PixelDatatype,
   Resource,
   SceneGISLightCollection,
   SceneGISPointLight,
@@ -195,6 +197,65 @@ describe("SceneGIS/Scene/SceneGISDeferredMaterialExtensions", function () {
       const actual = color();
       expect(actual.slice(0, 3).some((v) => v > 0.01)).toBe(true);
       expect(actual).toEqualEpsilon(nativeColor(subject), 0.005);
+    });
+  });
+  [0, 1, 4].forEach(function (strength) {
+    it(`records glTF emissive strength ${strength} once before deferred lighting`, async function () {
+      const textured = strength === 4;
+      const kind = textured ? "BoxTextured" : "Box";
+      const factor = [0.125, 0.25, 0.5];
+      const subject = scene.primitives.add(
+        await Model.fromGltfAsync({
+          url: `./Data/Models/glTF-2.0/${kind}/glTF/${kind}.gltf`,
+          modelMatrix: Matrix4.multiplyByUniformScale(
+            Matrix4.fromTranslation(new Cartesian3(7000000, 0, 0)),
+            3,
+            new Matrix4(),
+          ),
+          imageBasedLighting: ibl,
+          incrementallyLoadTextures: false,
+          gltfCallback(gltf) {
+            const material = gltf.materials[0];
+            material.emissiveFactor = factor;
+            if (strength !== 1) {
+              gltf.extensionsUsed = ["KHR_materials_emissive_strength"];
+              material.extensions = {
+                KHR_materials_emissive_strength: { emissiveStrength: strength },
+              };
+            }
+            if (textured) {
+              gltf.images[0].uri = new URL(
+                "./Data/Images/White.png",
+                document.baseURI,
+              ).href;
+              material.emissiveTexture = { index: 0 };
+            }
+          },
+        }),
+      );
+      await pollToPromise(() => {
+        render();
+        return scene.frameState.commandList.some(
+          (command) => command.owner === subject,
+        );
+      });
+      const emission = () =>
+        sample(scene._sceneGISDeferred._raw.getColorTexture(3)).slice(0, 3);
+      expect(emission()).toEqualEpsilon(
+        factor.map((value) => value * strength),
+        0.002,
+      );
+      expect(color()).toEqualEpsilon(nativeColor(subject), 0.005);
+      if (textured) {
+        custom = new CustomShader({
+          fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+            material.emissive = vec3(0.5, 0.25, 0.125);
+          }`,
+        });
+        subject.customShader = custom;
+        render();
+        expect(emission()).toEqualEpsilon([0.5, 0.25, 0.125], 0.002);
+      }
     });
   });
   it("shares the visible extension union and style slot before selecting lighting groups", async function () {

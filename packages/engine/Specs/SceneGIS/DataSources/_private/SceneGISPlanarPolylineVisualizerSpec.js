@@ -1,13 +1,15 @@
-import ArcType from "../../../../Source/Core/ArcType.js";
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  ArcType,
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  Event,
+  JulianDate,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
 import ColorMaterialProperty from "../../../../Source/DataSources/ColorMaterialProperty.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
-import Event from "../../../../Source/Core/Event.js";
 import Material from "../../../../Source/Scene/Material.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
 import PolylineGraphics from "../../../../Source/DataSources/PolylineGraphics.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";

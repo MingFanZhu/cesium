@@ -1,7 +1,6 @@
+import { Cartesian3, Color } from "@cesium/core";
 import {
-  Cartesian3,
   CesiumWidget,
-  Color,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

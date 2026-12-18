@@ -1,4 +1,4 @@
-import DeveloperError from "../../../../Source/Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import {
   compareGaussianStreamWorkPriority,
   gaussianStreamLegacyPriorityDisposition,

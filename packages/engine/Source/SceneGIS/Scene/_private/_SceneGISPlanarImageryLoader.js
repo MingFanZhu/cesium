@@ -1,7 +1,4 @@
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Event from "../../../Core/Event.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { DeveloperError, Event, PixelFormat, defined } from "@cesium/core";
 import Request from "../../../Core/Request.js";
 import RequestType from "../../../Core/RequestType.js";
 import TileProviderError from "../../../Core/TileProviderError.js";

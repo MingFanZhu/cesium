@@ -1,8 +1,10 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import CesiumMath from "../../../Core/Math.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  DeveloperError,
+  Math as CesiumMath,
+  defined,
+} from "@cesium/core";
 import CameraEventType from "../../../Scene/CameraEventType.js";
 import SceneGISPlanarCamera from "./_SceneGISPlanarCamera.js";
 

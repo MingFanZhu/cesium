@@ -1,4 +1,4 @@
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
+import { Cartesian3 } from "@cesium/core";
 import HeightReference from "../../../../Source/Scene/HeightReference.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";

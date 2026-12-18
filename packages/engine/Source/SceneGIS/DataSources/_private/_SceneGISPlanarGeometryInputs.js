@@ -1,5 +1,4 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
+import { Cartesian2, Cartesian3 } from "@cesium/core";
 
 // ConstantProperty can return a caller-owned array. Compare its contents even
 // when no definitionChanged event was raised, including each ring boundary.

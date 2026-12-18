@@ -1,6 +1,5 @@
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { PixelDatatype, PixelFormat } from "@cesium/core";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 
 function createTarget(context, mrt, colorAttachmentsLength = 1) {
   const target = new FramebufferManager({

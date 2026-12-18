@@ -3,15 +3,17 @@ import {
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
-  DirectionalLight,
-  FramebufferManager,
   GeometryInstance,
-  Globe,
   JulianDate,
   Matrix4,
+  PixelDatatype,
+} from "@cesium/core";
+import {
+  DirectionalLight,
+  FramebufferManager,
+  Globe,
   Model,
   PerInstanceColorAppearance,
-  PixelDatatype,
   Primitive,
   Resource,
   SceneGISEnvironmentEffects,
@@ -274,7 +276,15 @@ describe("SceneGIS/Scene/SceneGISDefaultEnvironment", function () {
       const render = () => scene.renderForSpecs(time);
       await pollToPromise(() => {
         render();
-        return effects.ready && world.tilesLoaded && model.ready;
+        // Compare the same environment source before and after changing the light.
+        return (
+          effects.ready &&
+          world.tilesLoaded &&
+          model._sceneGISSkyReflections !== undefined &&
+          scene.frameState.commandList.some(
+            (command) => command.owner === model,
+          )
+        );
       });
       const samples = [point(-6, 0, 0), point(6, 0, 4)].map((position) =>
         SceneTransforms.worldToWindowCoordinates(scene, position),

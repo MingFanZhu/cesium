@@ -1,7 +1,5 @@
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Event from "../../Core/Event.js";
-import Frozen from "../../Core/Frozen.js";
+import { DeveloperError, Event, Frozen } from "@cesium/core";
 import Resource from "../../Core/Resource.js";
 import SceneGISPlanarTerrainWorkerScheduler from "./_private/_SceneGISPlanarTerrainWorkerScheduler.js";
 import SceneGISPlanarQuantizedMeshTerrainData from "./SceneGISPlanarQuantizedMeshTerrainData.js";

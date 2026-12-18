@@ -4,15 +4,17 @@ import {
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  Matrix4,
+  OrthographicFrustum,
+} from "@cesium/core";
+import {
   CustomShader,
   DirectionalLight,
-  GeometryInstance,
   Globe,
   ImageBasedLighting,
   LightingModel,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   PerInstanceColorAppearance,
   Primitive,
   SceneGISPlanarCoordinateSystem,
@@ -237,17 +239,23 @@ describe("SceneGIS/Scene/SceneGISShadowLighting", function () {
     it(`${name}: preserves Phong ambient without losing the cast shadow`, function () {
       setup(planar);
       box(0, 0, -0.5, new Cartesian3(40, 40, 1), ShadowMode.RECEIVE_ONLY);
-      const shadow = sample(true)[0];
-      const lit = sample(false)[0];
-      expect(shadow).toBeGreaterThan(40);
-      expect(lit).toBeGreaterThan(shadow + 30);
+      // The top face receives equal ambient and direct diffuse energy in linear space.
+      const lit = Math.round(0.4 * 255);
+      const ambient = Math.round(lit * Math.pow(0.5, 1 / scene.gamma));
+      expect(sample(true)).toEqualEpsilon([ambient, ambient, ambient, 255], 1);
+      expect(sample(false)).toEqualEpsilon([lit, lit, lit, 255], 1);
     });
 
     it(`${name}: preserves the lit terrain ambient floor`, async function () {
       setup(planar, true);
       await pollToPromise(() => {
         scene.renderForSpecs();
-        return world.tilesLoaded && !scene.shadowMap.outOfView;
+        // Globe uses the physical lighting source only after the environment is ready.
+        return (
+          world.tilesLoaded &&
+          scene.environmentEffects.ready &&
+          !scene.shadowMap.outOfView
+        );
       });
       const shadow = sample(true)[0];
       const lit = sample(false)[0];

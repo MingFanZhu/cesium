@@ -1,11 +1,13 @@
 import {
-  _SceneGISLocalLights as LocalLights,
   Cartesian3,
   Color,
-  FramebufferManager,
   Matrix4,
   OrthographicFrustum,
   PixelDatatype,
+} from "@cesium/core";
+import {
+  _SceneGISLocalLights as LocalLights,
+  FramebufferManager,
   SceneGISLightCollection,
   SceneGISPointLight,
   SceneGISRectAreaLight,
