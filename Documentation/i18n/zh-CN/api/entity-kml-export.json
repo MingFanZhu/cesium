@@ -293,8 +293,8 @@
     {
       "id": "KmlTourFlyTo#getCameraOptions",
       "field": "returns/0/description",
-      "sourceHash": "sha256:c14b61505de70536784e69a4e63aa241603a19c49946a733024ee590b9e9f184",
-      "text": "{@link Camera#flyTo} 或 {@link Camera#flyToBoundingSphere} 的选项。"
+      "sourceHash": "sha256:139fd8a1bf805032ff2db18dc2213c6765ccbd3c557e19c782be9a15e4cd7856",
+      "text": "相机选项。"
     },
     {
       "id": "KmlTourFlyTo#play",
@@ -367,6 +367,102 @@
       "field": "description",
       "sourceHash": "sha256:1a0759c23c9cc65d5e5b4231aba955c1976a0a06d5fdb839fb44df416c1ac813",
       "text": "停止执行当前条目，并取消当前定时器。"
+    },
+    {
+      "id": "KmlFeatureData.Author",
+      "field": "properties/age/description",
+      "sourceHash": "sha256:02d61cf99fcc47ebe590a052b226062e475536ea71ad6dae5d1fb08f23a06e5e",
+      "text": "获取电子邮件地址。"
+    },
+    {
+      "id": "KmlFeatureData.Author",
+      "field": "properties/name/description",
+      "sourceHash": "sha256:fb203a256a9b08189b5d833d93415c4563f22e657346897f1750bfc358bb3d19",
+      "text": "获取名称。"
+    },
+    {
+      "id": "KmlFeatureData.Author",
+      "field": "properties/uri/description",
+      "sourceHash": "sha256:7a01f40d09b60bfd298423bc722bba44a5893c244a8a18f73cf663bc070473d5",
+      "text": "获取 URI。"
+    },
+    {
+      "id": "KmlFeatureData.Link",
+      "field": "properties/href/description",
+      "sourceHash": "sha256:f5f1de9b3ba5714aa9bede554d8fa2020901eedd2a32a90ef9ff966edde43eb7",
+      "text": "获取 href。"
+    },
+    {
+      "id": "KmlFeatureData.Link",
+      "field": "properties/hreflang/description",
+      "sourceHash": "sha256:0e8267938f0cd7f9d75fbdb15b74df43ef22b57b2c9b477bb384e2e11956fefc",
+      "text": "获取链接资源的语言。"
+    },
+    {
+      "id": "KmlFeatureData.Link",
+      "field": "properties/length/description",
+      "sourceHash": "sha256:46bf734a3a0a77bb0fb03c6f644be38cf6e5e7f2437b614ac0ec76eb7b8ef49f",
+      "text": "获取链接长度。"
+    },
+    {
+      "id": "KmlFeatureData.Link",
+      "field": "properties/rel/description",
+      "sourceHash": "sha256:7c3dc4168917acfb2a851b0aa2f0bf73d65c42e01f24975ea991ce1a87d2d835",
+      "text": "获取链接关系。"
+    },
+    {
+      "id": "KmlFeatureData.Link",
+      "field": "properties/title/description",
+      "sourceHash": "sha256:a8e18f00724ece539572b54d6e525f1452ac8ff22dc10f4c534d0a850ecfcb53",
+      "text": "获取链接标题。"
+    },
+    {
+      "id": "KmlFeatureData.Link",
+      "field": "properties/type/description",
+      "sourceHash": "sha256:0dd2211aff5b3d4b9b6eabf62b7d6f37da0696e1309a0b14ec4040ef015c0b7c",
+      "text": "获取链接类型。"
+    },
+    {
+      "id": "KmlFeatureData",
+      "field": "classdesc",
+      "sourceHash": "sha256:86e7f5231299e68c7dd85c03d3930d71b4bb9fe6fe2389ae420fd9d10bb797dd",
+      "text": "包含 {@link KmlDataSource} 加载到 <code>Entity.kml</code> 属性中的 KML 要素数据。"
+    },
+    {
+      "id": "KmlFeatureData#address",
+      "field": "description",
+      "sourceHash": "sha256:82b8c0f0f4465a0bf5e80a539352f22019b6024ea2ade55088274f5f4adf2b35",
+      "text": "获取非结构化地址字段。"
+    },
+    {
+      "id": "KmlFeatureData#author",
+      "field": "description",
+      "sourceHash": "sha256:977e2dd318a3d2e91b69db8e20a6a87d8b40845960955baa1729f1a97230ddbd",
+      "text": "获取 Atom 聚合格式的作者字段。"
+    },
+    {
+      "id": "KmlFeatureData#extendedData",
+      "field": "description",
+      "sourceHash": "sha256:c50095f9991d1270b5cbe5740f5a057b48addb6d2758aecac0946e586ef9c847",
+      "text": "获取解析为 JSON 对象的扩展数据。目前仅支持 <code>Data</code> 属性，忽略 <code>SchemaData</code> 及自定义数据。"
+    },
+    {
+      "id": "KmlFeatureData#link",
+      "field": "description",
+      "sourceHash": "sha256:61488fa7f7054286b67bcdaa19ae037c87e79d97449ec062d9eb896b2cc00bb6",
+      "text": "获取链接。"
+    },
+    {
+      "id": "KmlFeatureData#phoneNumber",
+      "field": "description",
+      "sourceHash": "sha256:32912c688b150a87f3ecd3f21fc1a8a7d003d6b971ef6e153704975a2b1d20d0",
+      "text": "获取电话号码。"
+    },
+    {
+      "id": "KmlFeatureData#snippet",
+      "field": "description",
+      "sourceHash": "sha256:5900604dc059cf5c87c39ec87fbfb891f19d1b42856da093844edeea1ec5a3b4",
+      "text": "获取摘要片段。"
     }
   ]
 }

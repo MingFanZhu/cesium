@@ -82,7 +82,7 @@
     },
     {
       "id": "Clock",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:abaa992cdaf05ba38d8374245649666a52d394c19476c3949fa0a0d18b9e32a7",
       "text": "用于跟踪模拟时间的简单时钟。"
     },
@@ -106,7 +106,7 @@
     },
     {
       "id": "Event",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:60c94134070cb48d626ea8afee5c6d0425de953457bf2eea2ee66ab432b05a7d",
       "text": "管理指定事件订阅者的通用工具类。通常在容器类内部实例化，再通过属性暴露给其他对象订阅。"
     },

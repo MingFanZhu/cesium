@@ -1195,6 +1195,12 @@
       "field": "description",
       "sourceHash": "sha256:4df216f9248653d83db4e9c41b2296495e7d9f3af1eb53bba5375e056a6f2d67",
       "text": "点云使用的 GPU 内存总量，单位为字节。"
+    },
+    {
+      "id": "ImageBasedLighting",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
     }
   ]
 }

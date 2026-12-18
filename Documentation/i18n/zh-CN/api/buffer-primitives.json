@@ -333,18 +333,6 @@
       "text": "采用 ArrayBuffer 存储的多边形集合，以优化性能和内存。\n<p>默认缓冲分配量为任意预设值，集合不可扩容；已知所需容量时，应在构造函数中指定各缓冲的容量。</p>"
     },
     {
-      "id": "BufferPolygonCollection",
-      "field": "params/options.allowPicking/description",
-      "sourceHash": "sha256:9ce763ef285c13b875762085c046766a054ebffdc7a7bd643de4592301d030ff",
-      "text": "为 <code>true</code> 时，可通过 {@link Scene#pick} 拾取图元；为 <code>false</code> 时可降低内存与初始化开销。"
-    },
-    {
-      "id": "BufferPolygonCollection",
-      "field": "params/options.boundingVolume/description",
-      "sourceHash": "sha256:d6451397396b58cc25178ab6bffa5a9069b8112fbf76ec15dde8b1b9aa6b8a88",
-      "text": "集合的世界空间包围体。未指定时，自动计算并在图元位置变化时更新；已指定时，由用户按需更新。大型动态集合可通过预先计算包围体并仅在必要时更新来提高性能。"
-    },
-    {
       "id": "BufferPolygonMaterial#color",
       "field": "description",
       "sourceHash": "sha256:f7f6c0ff79d3408a0ceca0bc3732fc5efaa8c4b7c51b1b4172da2d90635b6624",
@@ -503,8 +491,8 @@
     {
       "id": "BufferPolylineMaterial#width",
       "field": "description",
-      "sourceHash": "sha256:53d22f12d60f398f95215905517aa7a6e0c954a49ae62e1fb5301875586a5bc0",
-      "text": "折线宽度，范围为 0～255 像素。"
+      "sourceHash": "sha256:42bad547b4f1055a550035ce03a3577a8c3c2aca3e191d63871322bcaeda317c",
+      "text": "折线宽度，单位由 {@link BufferPolylineCollection#widthUnits} 指定。"
     },
     {
       "id": "BufferPolylineMaterial",
@@ -533,8 +521,8 @@
     {
       "id": "BufferPolylineMaterialOptions",
       "field": "properties/width/description",
-      "sourceHash": "sha256:b99ae3a098adee13dc7717249c4c646e0882bf70517c053d171e2d5eb3643cb0",
-      "text": "线宽，范围为 0～255 像素。"
+      "sourceHash": "sha256:f130c6a7ce338e3f9aea37703429499f3d16516f56255be8a353e0eb4d62e290",
+      "text": "线宽，单位由 {@link BufferPolylineCollection#widthUnits} 指定。"
     },
     {
       "id": "BufferPolylineOptions",
@@ -717,30 +705,6 @@
       "text": "采用 ArrayBuffer 存储的图元集合，以优化性能和内存。\n<p>若集合包含 N 个图元，为充分发挥性能优势，应避免同时分配 N 个关联 JavaScript 对象。处理大型集合时，可复用 {@link BufferPrimitive}、{@link Color}、{@link Cartesian3} 等对象，采用{@link https://en.wikipedia.org/wiki/Flyweight_pattern|享元模式}。</p>"
     },
     {
-      "id": "BufferPrimitiveCollection",
-      "field": "params/options.allowPicking/description",
-      "sourceHash": "sha256:9ce763ef285c13b875762085c046766a054ebffdc7a7bd643de4592301d030ff",
-      "text": "为 <code>true</code> 时，可通过 {@link Scene#pick} 拾取图元；为 <code>false</code> 时可降低内存与初始化开销。"
-    },
-    {
-      "id": "BufferPrimitiveCollection",
-      "field": "params/options.boundingVolume/description",
-      "sourceHash": "sha256:d6451397396b58cc25178ab6bffa5a9069b8112fbf76ec15dde8b1b9aa6b8a88",
-      "text": "集合的世界空间包围体。未指定时，自动计算并在图元位置变化时更新；已指定时，由用户按需更新。大型动态集合可通过预先计算包围体并仅在必要时更新来提高性能。"
-    },
-    {
-      "id": "BufferPrimitiveCollection",
-      "field": "params/options.modelMatrix/description",
-      "sourceHash": "sha256:dafdae78f13684907f6f9a43b6291a8d915022921f941ea13135302a75c734e9",
-      "text": "将几何从模型坐标变换到世界坐标。"
-    },
-    {
-      "id": "BufferPrimitiveCollection",
-      "field": "params/options.positionNormalized/description",
-      "sourceHash": "sha256:66c4c10161a61283dcb64fc298ee6300e23c71658147b0ac8d6a6af7b5e24f67",
-      "text": "为 <code>true</code> 时，将整数位置值归一化，使完整整数范围映射至有符号的 [-1, 1] 或无符号的 [0, 1]。仅对 BYTE、UNSIGNED_BYTE、SHORT、UNSIGNED_SHORT 整数位置数据类型有效。"
-    },
-    {
       "id": "BufferPrimitiveMaterial.pack",
       "field": "description",
       "sourceHash": "sha256:4b956736771460bc70360de3c8cd58293506a12e7808b01de7f2ed54857c513c",
@@ -829,6 +793,708 @@
       "field": "properties/modelMatrix/description",
       "sourceHash": "sha256:dafdae78f13684907f6f9a43b6291a8d915022921f941ea13135302a75c734e9",
       "text": "将几何从模型坐标变换到世界坐标。"
+    },
+    {
+      "id": "BufferPoint#pickObject",
+      "field": "description",
+      "sourceHash": "sha256:77aefbe1aa8036ba7c83679cbda611adc9144481be86f617d1d2ff3c6d60d992",
+      "text": "用户自定义的拾取对象（如有）。图元一经渲染，其拾取对象便不能再更改。"
+    },
+    {
+      "id": "BufferPointCollection",
+      "field": "params/options.blendOption/description",
+      "sourceHash": "sha256:fb27e471605a619820a17323e7a056ed776644ba15c70d9241a7d2e4e4bd7ed9",
+      "text": "决定集合中的图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。"
+    },
+    {
+      "id": "BufferPointCollection#setPositions",
+      "field": "description",
+      "sourceHash": "sha256:cd9ddd22a5ad9ea418041a00696f43e4f50c54ef4c4048afff8a84f661c7ef27",
+      "text": "更新指定图元范围内的顶点位置。仅批量更新位置时，使用 `setPositions()` 比逐个更新图元效率更高。参数 `positions` 的顶点总数必须与目标图元范围内的顶点总数相同。此方法不能增删顶点。"
+    },
+    {
+      "id": "BufferPolygon#pickObject",
+      "field": "description",
+      "sourceHash": "sha256:77aefbe1aa8036ba7c83679cbda611adc9144481be86f617d1d2ff3c6d60d992",
+      "text": "用户自定义的拾取对象（如有）。图元一经渲染，其拾取对象便不能再更改。"
+    },
+    {
+      "id": "BufferPolygonCollection.clone",
+      "field": "params/predicate/description",
+      "sourceHash": "sha256:c4f93c285986f03f43de0ef07504100d3486287a6ed9e6c9acaab68f43c95a89",
+      "text": "若提供此函数，则仅复制使其返回 <code>true</code> 的多边形。保留的多边形会重新排列，索引连续。"
+    },
+    {
+      "id": "BufferPolygonCollection.fromCollection",
+      "field": "description",
+      "sourceHash": "sha256:aeaa1e380ba60831ccbdaa31d03c8f50ad271a4473212f344ae28edda154a7e4",
+      "text": "返回指定集合的副本。传入的构造选项将覆盖原值，省略的选项从源集合继承。调整大小后的缓冲区必须足以容纳所有多边形。"
+    },
+    {
+      "id": "BufferPolygonCollection.fromCollection",
+      "field": "params/collection/description",
+      "sourceHash": "sha256:b6945c3c6aa60f16a57ca0c00f1e1f19dac388e83d524454b0a349a5a095228d",
+      "text": "要复制的源集合。"
+    },
+    {
+      "id": "BufferPolygonCollection.fromCollection",
+      "field": "params/options/description",
+      "sourceHash": "sha256:c246990da78a123569769756e68ace9202e8089d2197c97485cc7fa6ce8331f4",
+      "text": "要覆盖的构造选项。省略的选项从源集合继承。"
+    },
+    {
+      "id": "BufferPolygonCollection.fromCollection",
+      "field": "params/predicate/description",
+      "sourceHash": "sha256:c4f93c285986f03f43de0ef07504100d3486287a6ed9e6c9acaab68f43c95a89",
+      "text": "若提供此函数，则仅复制使其返回 <code>true</code> 的多边形。保留的多边形会重新排列，索引连续。"
+    },
+    {
+      "id": "BufferPolygonCollection#setPositions",
+      "field": "description",
+      "sourceHash": "sha256:cd9ddd22a5ad9ea418041a00696f43e4f50c54ef4c4048afff8a84f661c7ef27",
+      "text": "更新指定图元范围内的顶点位置。仅批量更新位置时，使用 `setPositions()` 比逐个更新图元效率更高。参数 `positions` 的顶点总数必须与目标图元范围内的顶点总数相同。此方法不能增删顶点。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/allowPicking/description",
+      "sourceHash": "sha256:9ce763ef285c13b875762085c046766a054ebffdc7a7bd643de4592301d030ff",
+      "text": "为 <code>true</code> 时，可通过 {@link Scene#pick} 拾取图元；为 <code>false</code> 时可降低内存与初始化开销。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/blendOption/description",
+      "sourceHash": "sha256:fb27e471605a619820a17323e7a056ed776644ba15c70d9241a7d2e4e4bd7ed9",
+      "text": "决定集合中的图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/boundingVolume/description",
+      "sourceHash": "sha256:d6451397396b58cc25178ab6bffa5a9069b8112fbf76ec15dde8b1b9aa6b8a88",
+      "text": "集合的世界空间包围体。未指定时，自动计算并在图元位置变化时更新；已指定时，由用户按需更新。大型动态集合可通过预先计算包围体并仅在必要时更新来提高性能。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/heightReference/description",
+      "sourceHash": "sha256:1eeab085d1f314cdbb08b37806208a542d17fb6cdf1adeb3c8cce20b5015cf7d",
+      "text": "设为贴合模式时，集合会贴合地形、3D Tiles 或两者的表面，不再作为独立几何体绘制。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/holeCountMax/description",
+      "sourceHash": "sha256:152b1a26d4954291ffb74e18491edcb030119501aa86187d840ee5eb68a633b8",
+      "text": "孔洞数量上限。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/positionDatatype/description",
+      "sourceHash": "sha256:0b1d4e54ffd91eec6ea89fcc13dd5a1d5765acef0dfc22295c5d6985fd2bbd60",
+      "text": "存储位置值所用的分量数据类型。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/positionNormalized/description",
+      "sourceHash": "sha256:66c4c10161a61283dcb64fc298ee6300e23c71658147b0ac8d6a6af7b5e24f67",
+      "text": "为 <code>true</code> 时，将整数位置值归一化，使完整整数范围映射至有符号的 [-1, 1] 或无符号的 [0, 1]。仅对 BYTE、UNSIGNED_BYTE、SHORT、UNSIGNED_SHORT 整数位置数据类型有效。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/primitiveCountMax/description",
+      "sourceHash": "sha256:2a666ff412ede5fbcb97aec8779d93f9d152259d208966c4e6a5d63196b4d95f",
+      "text": "多边形数量上限。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/triangleCountMax/description",
+      "sourceHash": "sha256:214049225c705a453f90bc13076aa1b99f5d0a3dbc42edf33317706d20ef5cb4",
+      "text": "三角形数量上限。"
+    },
+    {
+      "id": "BufferPolygonCollectionOptions",
+      "field": "properties/vertexCountMax/description",
+      "sourceHash": "sha256:d3de5be64cfce3cec6360d26d2ca02d3d1542f69fe4f1428994a00b99892de15",
+      "text": "顶点数量上限。"
+    },
+    {
+      "id": "BufferPolyline#pickObject",
+      "field": "description",
+      "sourceHash": "sha256:77aefbe1aa8036ba7c83679cbda611adc9144481be86f617d1d2ff3c6d60d992",
+      "text": "用户自定义的拾取对象（如有）。图元一经渲染，其拾取对象便不能再更改。"
+    },
+    {
+      "id": "BufferPolylineCollection",
+      "field": "params/options.allowPicking/description",
+      "sourceHash": "sha256:9ce763ef285c13b875762085c046766a054ebffdc7a7bd643de4592301d030ff",
+      "text": "为 <code>true</code> 时，可通过 {@link Scene#pick} 拾取图元；为 <code>false</code> 时可降低内存与初始化开销。"
+    },
+    {
+      "id": "BufferPolylineCollection",
+      "field": "params/options.blendOption/description",
+      "sourceHash": "sha256:fb27e471605a619820a17323e7a056ed776644ba15c70d9241a7d2e4e4bd7ed9",
+      "text": "决定集合中的图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。"
+    },
+    {
+      "id": "BufferPolylineCollection",
+      "field": "params/options.boundingVolume/description",
+      "sourceHash": "sha256:57457f4aa1e2095f5374cd5ade21f9461a14017d6abc494ca85a9030bd0e54fd",
+      "text": "集合在世界空间中的包围体。"
+    },
+    {
+      "id": "BufferPolylineCollection",
+      "field": "params/options.modelMatrix/description",
+      "sourceHash": "sha256:dafdae78f13684907f6f9a43b6291a8d915022921f941ea13135302a75c734e9",
+      "text": "将几何从模型坐标变换到世界坐标。"
+    },
+    {
+      "id": "BufferPolylineCollection",
+      "field": "params/options.widthUnits/description",
+      "sourceHash": "sha256:bd90cb314dd6718e6c228a6899d6287751f8fd0a844a03d40f368dd46ae40b92",
+      "text": "此集合的折线宽度单位，可选屏幕空间的 <code>\"pixels\"</code> 或世界空间的 <code>\"meters\"</code>。当 {@link HeightReference} 选用贴合模式时，米制宽度在椭球面上量取，高程和地形坡度会拉伸实际绘制的宽度。米制宽度设有上限，以减少瓦片接缝处的不连续现象。"
+    },
+    {
+      "id": "BufferPolylineCollection#setPositions",
+      "field": "description",
+      "sourceHash": "sha256:cd9ddd22a5ad9ea418041a00696f43e4f50c54ef4c4048afff8a84f661c7ef27",
+      "text": "更新指定图元范围内的顶点位置。仅批量更新位置时，使用 `setPositions()` 比逐个更新图元效率更高。参数 `positions` 的顶点总数必须与目标图元范围内的顶点总数相同。此方法不能增删顶点。"
+    },
+    {
+      "id": "BufferPolylineCollection#widthUnits",
+      "field": "description",
+      "sourceHash": "sha256:25b63ba08c9c99a46227d0bd4f0c51bd150efa7da7e49ebca950e4e94cd13e3f",
+      "text": "此集合的折线宽度单位，可选屏幕空间的 <code>\"pixels\"</code> 或世界空间的 <code>\"meters\"</code>。贴合表面时，米制宽度在椭球面上量取。"
+    },
+    {
+      "id": "BufferPrimitive#pickObject",
+      "field": "description",
+      "sourceHash": "sha256:77aefbe1aa8036ba7c83679cbda611adc9144481be86f617d1d2ff3c6d60d992",
+      "text": "用户自定义的拾取对象（如有）。图元一经渲染，其拾取对象便不能再更改。"
+    },
+    {
+      "id": "BufferPrimitiveCollection.clone",
+      "field": "params/predicate/description",
+      "sourceHash": "sha256:f24a9244c7830722cdf4ac289326a95912a276369882e1fec81beb2348f457df",
+      "text": "若提供此函数，则仅复制使其返回 <code>true</code> 的图元。保留的图元会重新排列，索引连续。"
+    },
+    {
+      "id": "BufferPrimitiveCollection.fromCollection",
+      "field": "description",
+      "sourceHash": "sha256:080734af3519a7aa04b96078c1fbc8c631b8e042136da65d18f8e1dcebbde70c",
+      "text": "返回指定集合的副本。传入的构造选项将覆盖原值，省略的选项从源集合继承。调整大小后的缓冲区必须足以容纳所有图元。<p>副本继承模型矩阵、混合选项、拾取设置和包围体模式等集合级状态。GPU 资源仍归源集合所有，不会复制。调用方不再需要源集合时，须对其调用 {@link BufferPrimitiveCollection#destroy}。</p>"
+    },
+    {
+      "id": "BufferPrimitiveCollection.fromCollection",
+      "field": "params/collection/description",
+      "sourceHash": "sha256:b6945c3c6aa60f16a57ca0c00f1e1f19dac388e83d524454b0a349a5a095228d",
+      "text": "要复制的源集合。"
+    },
+    {
+      "id": "BufferPrimitiveCollection.fromCollection",
+      "field": "params/options/description",
+      "sourceHash": "sha256:c246990da78a123569769756e68ace9202e8089d2197c97485cc7fa6ce8331f4",
+      "text": "要覆盖的构造选项。省略的选项从源集合继承。"
+    },
+    {
+      "id": "BufferPrimitiveCollection.fromCollection",
+      "field": "params/predicate/description",
+      "sourceHash": "sha256:f24a9244c7830722cdf4ac289326a95912a276369882e1fec81beb2348f457df",
+      "text": "若提供此函数，则仅复制使其返回 <code>true</code> 的图元。保留的图元会重新排列，索引连续。"
+    },
+    {
+      "id": "BufferPrimitiveCollection#blendOption",
+      "field": "description",
+      "sourceHash": "sha256:bc5a6df804a5e7a539e5286380bc0b68c9135eb78c535c33285b5a46b9546b1a",
+      "text": "决定集合中的图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。<p>{@link BlendOption.OPAQUE} 禁用混合并写入深度，图元会相互遮挡并遮挡后方几何体。{@link BlendOption.TRANSLUCENT} 对图元进行 alpha 混合且不写入深度，由顺序无关半透明算法合成。</p>"
+    },
+    {
+      "id": "BufferPrimitiveCollection#heightReference",
+      "field": "description",
+      "sourceHash": "sha256:e0ac8f780ad9ba6bb689cd5b9613b13f611817b6480e4a1fb15e6e19a0b5b577",
+      "text": "除独立绘制几何体外，指定集合要贴合哪些表面。要使用贴合功能，必须先将集合添加到 {@link Scene#primitives}。"
+    },
+    {
+      "id": "BufferPrimitiveCollection#setPositions",
+      "field": "description",
+      "sourceHash": "sha256:cd9ddd22a5ad9ea418041a00696f43e4f50c54ef4c4048afff8a84f661c7ef27",
+      "text": "更新指定图元范围内的顶点位置。仅批量更新位置时，使用 `setPositions()` 比逐个更新图元效率更高。参数 `positions` 的顶点总数必须与目标图元范围内的顶点总数相同。此方法不能增删顶点。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/allowPicking/description",
+      "sourceHash": "sha256:9ce763ef285c13b875762085c046766a054ebffdc7a7bd643de4592301d030ff",
+      "text": "为 <code>true</code> 时，可通过 {@link Scene#pick} 拾取图元；为 <code>false</code> 时可降低内存与初始化开销。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/blendOption/description",
+      "sourceHash": "sha256:fb27e471605a619820a17323e7a056ed776644ba15c70d9241a7d2e4e4bd7ed9",
+      "text": "决定集合中的图元如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}，不支持 {@link BlendOption.OPAQUE_AND_TRANSLUCENT}。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/boundingVolume/description",
+      "sourceHash": "sha256:d6451397396b58cc25178ab6bffa5a9069b8112fbf76ec15dde8b1b9aa6b8a88",
+      "text": "集合的世界空间包围体。未指定时，自动计算并在图元位置变化时更新；已指定时，由用户按需更新。大型动态集合可通过预先计算包围体并仅在必要时更新来提高性能。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/modelMatrix/description",
+      "sourceHash": "sha256:dafdae78f13684907f6f9a43b6291a8d915022921f941ea13135302a75c734e9",
+      "text": "将几何从模型坐标变换到世界坐标。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/options.heightReference/description",
+      "sourceHash": "sha256:0072a71245817cb49461f9913230c30de2747e2cbd15f93a2e52231e1a32d842",
+      "text": "选择贴合模式后，集合会贴合指定表面。{@link HeightReference.CLAMP_TO_TERRAIN} 贴合地球表面，{@link HeightReference.CLAMP_TO_3D_TILE} 贴合 3D Tiles，{@link HeightReference.CLAMP_TO_GROUND} 同时贴合两者。仅 {@link BufferPolylineCollection} 和 {@link BufferPolygonCollection} 支持贴合，且必须先将集合添加到 {@link Scene#primitives}。贴合后，集合不再作为独立几何体绘制。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/positionDatatype/description",
+      "sourceHash": "sha256:0b1d4e54ffd91eec6ea89fcc13dd5a1d5765acef0dfc22295c5d6985fd2bbd60",
+      "text": "存储位置值所用的分量数据类型。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/positionNormalized/description",
+      "sourceHash": "sha256:66c4c10161a61283dcb64fc298ee6300e23c71658147b0ac8d6a6af7b5e24f67",
+      "text": "为 <code>true</code> 时，将整数位置值归一化，使完整整数范围映射至有符号的 [-1, 1] 或无符号的 [0, 1]。仅对 BYTE、UNSIGNED_BYTE、SHORT、UNSIGNED_SHORT 整数位置数据类型有效。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/primitiveCountMax/description",
+      "sourceHash": "sha256:dbe22989ec059d83ba4b63c376a98986a8cbbcb499aad98b97230c4770ce771e",
+      "text": "图元数量上限。"
+    },
+    {
+      "id": "BufferPrimitiveCollectionOptions",
+      "field": "properties/vertexCountMax/description",
+      "sourceHash": "sha256:d3de5be64cfce3cec6360d26d2ca02d3d1542f69fe4f1428994a00b99892de15",
+      "text": "顶点数量上限。"
+    },
+    {
+      "id": "CircleVectorPrimitive",
+      "field": "classdesc",
+      "sourceHash": "sha256:f386ef2b04ad3c198b70e68cf80406bd6dd861dfb7fd00a873cf451368470d07",
+      "text": "将 {@link BufferPointCollection} 中的点绘制为屏幕空间中带填充和轮廓的圆。<p>每个视觉属性既可以为所有点指定统一值，也可以通过回调为指定点返回相应的值。传给回调的点对象会在多次调用间复用，请勿保留其引用。添加或更改点、给属性赋值时会执行回调并缓存结果。修改回调读取的数据后，请调用 {@link VectorPrimitive#makeStyleDirty}。只要有一个属性使用回调，其他属性值也会被缓存，因此执行 <code>primitive.color.alpha = 0.5</code> 之类的原地修改后，也需要调用 {@link VectorPrimitive#makeStyleDirty}。</p>"
+    },
+    {
+      "id": "CircleVectorPrimitive",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "CircleVectorPrimitive#blendOption",
+      "field": "description",
+      "sourceHash": "sha256:a28b33f5a446d7f9ab22b1dde4b77def1687b73e8511d663c9da15b020fd6e13",
+      "text": "决定圆如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}。"
+    },
+    {
+      "id": "CircleVectorPrimitive#collection",
+      "field": "description",
+      "sourceHash": "sha256:917b169fb334cbec5fb5f192cfacb185de6d45a191e17e9003f42ae13c8999f7",
+      "text": "此矢量图元绘制的点。集合不归矢量图元所有，销毁图元不会销毁集合。"
+    },
+    {
+      "id": "CircleVectorPrimitive#color",
+      "field": "description",
+      "sourceHash": "sha256:5e1295fed32b6cb1d64a5ea298475db7ed71568f6a5a4e288466af70ba7d8b5c",
+      "text": "各圆的填充色。"
+    },
+    {
+      "id": "CircleVectorPrimitive#destroy",
+      "field": "description",
+      "sourceHash": "sha256:deeea493dce00e4ca492b639b015ff90469d0eda46277b6e5b7fd8982a53ed60",
+      "text": "销毁矢量图元的 GPU 资源。集合不会被销毁。"
+    },
+    {
+      "id": "CircleVectorPrimitive#filter",
+      "field": "description",
+      "sourceHash": "sha256:2f9a5b8e5dccb9e9f8c99d9782139aa5c25744bafdbf2f8cd5ee805d34f38b4c",
+      "text": "是否绘制各点。未定义时绘制所有点。通过 {@link BufferPrimitive#show} 隐藏的点始终不会绘制。"
+    },
+    {
+      "id": "CircleVectorPrimitive#isDestroyed",
+      "field": "description",
+      "sourceHash": "sha256:726dd31d79fa47a3597c3dcd9338d798ef6f4c698a5a8c8aef0781ac990db50c",
+      "text": "此对象已销毁时返回 true，否则返回 false。"
+    },
+    {
+      "id": "CircleVectorPrimitive#isDestroyed",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:22b603686ed79d18ad35cba6f58315b5f8c64e0ce9a3954f6474ab66154a598f",
+      "text": "此对象已销毁时为 true，否则为 false。"
+    },
+    {
+      "id": "CircleVectorPrimitive#makeStyleDirty",
+      "field": "description",
+      "sourceHash": "sha256:9b2666cf51d71f48a39ec44fb99107ff99480e78b89e7ef151e35acf624d03d6",
+      "text": "将视觉属性标记为需要更新，使系统在下一帧重新执行每个图元的回调。通常只有图元发生变化或属性被赋值时才执行回调，因此修改回调读取的数据后须调用此方法。"
+    },
+    {
+      "id": "CircleVectorPrimitive#outlineColor",
+      "field": "description",
+      "sourceHash": "sha256:85fd22f68f79dd199ad8b20a49da0b39cbf73f13d0bb8cb3ff3ee1d8ee671f8b",
+      "text": "各圆的轮廓颜色。"
+    },
+    {
+      "id": "CircleVectorPrimitive#outlineWidth",
+      "field": "description",
+      "sourceHash": "sha256:8558e6689ba75758981bd8d206d5d3b03d487eaf5cd598e6d86656cb074a630d",
+      "text": "各圆的轮廓宽度，单位为像素。"
+    },
+    {
+      "id": "CircleVectorPrimitive#radius",
+      "field": "description",
+      "sourceHash": "sha256:04b09cd7d435e6f16fa2b2c46806cfb95c6eeb5ef789bc8c40f540e26cdb2a10",
+      "text": "各圆的半径，单位为像素。"
+    },
+    {
+      "id": "CircleVectorPrimitive#show",
+      "field": "description",
+      "sourceHash": "sha256:07c1d7d903552f52e1a7657cdc930419cdbdf487be7b4fc4acc019e797996710",
+      "text": "是否绘制该矢量图元。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/blendOption/description",
+      "sourceHash": "sha256:a06395abce736ad8c1e100b0d53eb088a2e7c6e5bbe1f3f5bb323176f055902b",
+      "text": "决定圆如何与场景混合。必须为 {@link BlendOption.OPAQUE} 或 {@link BlendOption.TRANSLUCENT}。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/collection/description",
+      "sourceHash": "sha256:c45cb80d280232aa105fd721d997d92bcfcaaf97c5d0cf5c116817a1b7bba125",
+      "text": "此矢量图元绘制的点。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/color/description",
+      "sourceHash": "sha256:5e1295fed32b6cb1d64a5ea298475db7ed71568f6a5a4e288466af70ba7d8b5c",
+      "text": "各圆的填充色。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/filter/description",
+      "sourceHash": "sha256:6b9423eff1caa2be72326a315e7f00f8be099e26cbc90beec8a19af340446642",
+      "text": "是否绘制各点。通过 {@link BufferPrimitive#show} 隐藏的点始终不会绘制。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/outlineColor/description",
+      "sourceHash": "sha256:85fd22f68f79dd199ad8b20a49da0b39cbf73f13d0bb8cb3ff3ee1d8ee671f8b",
+      "text": "各圆的轮廓颜色。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/outlineWidth/description",
+      "sourceHash": "sha256:8558e6689ba75758981bd8d206d5d3b03d487eaf5cd598e6d86656cb074a630d",
+      "text": "各圆的轮廓宽度，单位为像素。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/radius/description",
+      "sourceHash": "sha256:04b09cd7d435e6f16fa2b2c46806cfb95c6eeb5ef789bc8c40f540e26cdb2a10",
+      "text": "各圆的半径，单位为像素。"
+    },
+    {
+      "id": "CircleVectorPrimitiveOptions",
+      "field": "properties/show/description",
+      "sourceHash": "sha256:07c1d7d903552f52e1a7657cdc930419cdbdf487be7b4fc4acc019e797996710",
+      "text": "是否绘制该矢量图元。"
+    },
+    {
+      "id": "FeatureLayer",
+      "field": "classdesc",
+      "sourceHash": "sha256:a4cba34dab858b542b743879d807e1111258b235fa751527bd81c7b63c0339dc",
+      "text": "由源数据定义的具名要素集合。图层本身不负责渲染要素或设置要素样式，也不依赖具体的源数据格式。目前可从 3D Tiles 1.1 分组或 GeoJSON 创建图层。<p>请勿直接构造此对象。可通过 {@link Cesium3DTileset#featureLayers} 或 {@link FeatureLayerProvider} 访问图层，例如 {@link GeoJsonFeatureLayerProvider#featureLayers}。</p>"
+    },
+    {
+      "id": "FeatureLayer",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "FeatureLayer#name",
+      "field": "description",
+      "sourceHash": "sha256:c0084bf10993ffab46eb56fbceb7b5aea73f8a62462be079af132838e0aef44f",
+      "text": "图层名称。对于 3D Tiles 分组，默认先取具有 <code>NAME</code> 语义的属性，再取 <code>name</code> 属性。若两者均不存在，则为 <code>undefined</code>。"
+    },
+    {
+      "id": "FeatureLayer#show",
+      "field": "description",
+      "sourceHash": "sha256:9c189661725481670a2dc8ae88a8b6b9c6d4d3f8d143a0921f7939d51ee5f160",
+      "text": "是否显示图层。在 {@link Cesium3DTileset} 中，隐藏图层中的瓦片不会被请求或渲染，包含多份内容的瓦片暂不受影响。在 {@link MVTDataProvider} 中，每个瓦片都包含所有图层，因此仍会请求瓦片，仅跳过隐藏图层中要素的渲染。"
+    },
+    {
+      "id": "FeatureLayerCollection",
+      "field": "classdesc",
+      "sourceHash": "sha256:2de5113d010c87ba0eb6806d43b9949fda01c3056c82950df76340217a11c193",
+      "text": "{@link Cesium3DTileset} 或 {@link FeatureLayerProvider} 的要素图层集合。图层来自提供者的数据，集合为只读。<p>目前，瓦片集的图层来自根瓦片集 JSON 中的 3D Tiles 1.1 分组，在 {@link Cesium3DTileset.fromUrl} 返回的 Promise 兑现后即可访问。暂不支持外部瓦片集中的分组。</p>"
+    },
+    {
+      "id": "FeatureLayerCollection",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "FeatureLayerCollection#contains",
+      "field": "description",
+      "sourceHash": "sha256:cb925eaedbcfe18116b372808d3bd71206f53dbcca749295c4a0a50ca3c8943b",
+      "text": "检查此集合是否包含指定图层。"
+    },
+    {
+      "id": "FeatureLayerCollection#contains",
+      "field": "params/layer/description",
+      "sourceHash": "sha256:0f95317f64114529068bfd0f6089ec4d5a766cc1541e5ebd7f8f4b18849bc4fd",
+      "text": "要检查的图层。"
+    },
+    {
+      "id": "FeatureLayerCollection#contains",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:1f96e523759b943f5e27328fa6949602264c8dd2fa133cdc1043a6e2ec211f1d",
+      "text": "若集合包含此图层，则返回 <code>true</code>，否则返回 <code>false</code>。"
+    },
+    {
+      "id": "FeatureLayerCollection#get",
+      "field": "description",
+      "sourceHash": "sha256:0ea4c0b1039fc28be0c4b344c6291bf1490ecd8cae37a6b0ed9db81680a24277",
+      "text": "获取指定索引处的图层。"
+    },
+    {
+      "id": "FeatureLayerCollection#get",
+      "field": "params/index/description",
+      "sourceHash": "sha256:eb91bbbc08ee43749f1c7cd95f7f62414684fd3258b8e0fa6076cc41219e975f",
+      "text": "图层索引。"
+    },
+    {
+      "id": "FeatureLayerCollection#get",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:534fcbd6b6a6568534387faa16f503426d50f33088c1872f5ec8827fd63dafd6",
+      "text": "对应的图层。"
+    },
+    {
+      "id": "FeatureLayerCollection#getByName",
+      "field": "description",
+      "sourceHash": "sha256:f3201feabd995483dee54b7218fa0026da5e739c8faba332a2042519747b289f",
+      "text": "获取具有指定名称的所有图层。图层名称可以重复。"
+    },
+    {
+      "id": "FeatureLayerCollection#getByName",
+      "field": "params/name/description",
+      "sourceHash": "sha256:69d5136f3b317382c8e52671f4d2845a728526ac8bd3b2da1940c8abccce9337",
+      "text": "图层名称。"
+    },
+    {
+      "id": "FeatureLayerCollection#getByName",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:a566e26dc396a4d8bc889f277a429753b6de3b1ed0cc65db5bd0df319679baf5",
+      "text": "所有匹配的图层。"
+    },
+    {
+      "id": "FeatureLayerCollection#layerAdded",
+      "field": "description",
+      "sourceHash": "sha256:2b9a704a60a7002646e8e952fa6383dc10966cc12b32c91275b4797963e46fc6",
+      "text": "添加图层时同步触发，此时尚未渲染该图层的任何要素。"
+    },
+    {
+      "id": "FeatureLayerCollection#length",
+      "field": "description",
+      "sourceHash": "sha256:581aead6e98e86824dc86e070f0209b9c8457dd556fb4586ab72bed5edcf8f5a",
+      "text": "图层数量。"
+    },
+    {
+      "id": "FeatureLayerProvider",
+      "field": "classdesc",
+      "sourceHash": "sha256:fc312f82d48e99189b81f9a5d97e657547b34e24399fd37770665bac8f5c9359",
+      "text": "从数据源提供 {@link FeatureLayer}。<p>后续将随矢量样式 API 增加设置样式和绘制要素所需的成员，例如要素加载和卸载通知。</p>"
+    },
+    {
+      "id": "FeatureLayerProvider",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "FeatureLayerProvider#featureLayers",
+      "field": "description",
+      "sourceHash": "sha256:1c8134deb809b7357c78bb4b0627be3a089cccd36360a401689e29596f2915b5",
+      "text": "此实例提供的要素图层。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromGeoJson",
+      "field": "description",
+      "sourceHash": "sha256:0e59d9dabdfc8c29ac5fd9394fa9dcf91bedaa3ff85b2f24b16c3543f9720a31",
+      "text": "为 GeoJSON 对象中的要素创建提供者。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromGeoJson",
+      "field": "params/geoJson/description",
+      "sourceHash": "sha256:bed839b0d59836085b3a2170478d36368c9d97bf6c76e3667108105b0a283b35",
+      "text": "GeoJSON 对象。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromGeoJson",
+      "field": "params/options.name/description",
+      "sourceHash": "sha256:69d5136f3b317382c8e52671f4d2845a728526ac8bd3b2da1940c8abccce9337",
+      "text": "图层名称。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromGeoJson",
+      "field": "params/options/description",
+      "sourceHash": "sha256:ec60e4b24aa454633221f514cfe865cc1ec6411a66853510b5b757be6d1b280b",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromGeoJson",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:37888743c04a2b58a8224929b3d62f7e578ceaff37f6b415b4d03a841b43e55b",
+      "text": "要素提供者。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromUrl",
+      "field": "description",
+      "sourceHash": "sha256:dd5ec9c8339ac32df4813497a4f99dc9dc8aa19b6bc2cb4cf7b66b51f51dd696",
+      "text": "获取 GeoJSON 文件并为其中的要素创建提供者。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromUrl",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:ae6c738ea16607b28db29c6ec1a3833e61386bc3b22f5a69899f1501614dd4cf",
+      "text": "加载 GeoJSON 失败。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromUrl",
+      "field": "params/options.name/description",
+      "sourceHash": "sha256:69d5136f3b317382c8e52671f4d2845a728526ac8bd3b2da1940c8abccce9337",
+      "text": "图层名称。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromUrl",
+      "field": "params/options/description",
+      "sourceHash": "sha256:ec60e4b24aa454633221f514cfe865cc1ec6411a66853510b5b757be6d1b280b",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromUrl",
+      "field": "params/url/description",
+      "sourceHash": "sha256:a27993949cac6db238cc40d14e76bb44fa18f6e70bda76d5aa45f2612e3ee64d",
+      "text": "GeoJSON 文件的 URL。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider.fromUrl",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:3e85d80eb888451de3e426a73bca6413f0d1520b42b16f32417692ab1d99b6f6",
+      "text": "兑现为要素提供者的 Promise。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider",
+      "field": "classdesc",
+      "sourceHash": "sha256:0a7603c573005e9f1b21c2ad817005fdebfc4af18c72bc812e9f1bc6d0a2479d",
+      "text": "面向 GeoJSON 对象的 {@link FeatureLayerProvider}。它提供一个包含全部要素的 {@link FeatureLayer}。<p>请勿直接构造此对象。请使用 {@link GeoJsonFeatureLayerProvider.fromGeoJson} 或 {@link GeoJsonFeatureLayerProvider.fromUrl}。</p>"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "GeoJsonFeatureLayerProvider#featureLayers",
+      "field": "description",
+      "sourceHash": "sha256:3ae82b2f9be8ec9d2ce039fbd908091961628e5e674cd2832399e1355ccc72d9",
+      "text": "此实例提供的要素图层。一个 GeoJSON 文档对应一个图层，因此该集合始终恰好包含一个图层。"
+    },
+    {
+      "id": "GeoJsonPrimitiveConstructorOptions",
+      "field": "properties/heightReference/description",
+      "sourceHash": "sha256:5d49c10a7cb1a07245d8cf18b7f4cad99b39ffc19907c410339523f00f4768f0",
+      "text": "允许将折线和多边形贴合到地形及 3D Tiles 表面。目前不支持点贴合。"
+    },
+    {
+      "id": "GeoJsonPrimitiveConstructorOptions",
+      "field": "properties/scene/description",
+      "sourceHash": "sha256:fb70e1cc0515716740e7ee3590cd06ef57ec655a199a0c65b492d966828555a5",
+      "text": "使用贴合模式 {@link HeightReference} 的图元必须提供此选项。"
+    },
+    {
+      "id": "VectorPrimitive",
+      "field": "classdesc",
+      "sourceHash": "sha256:9a192175a6ca41551eb315c51fdd9eea87a868d3a33503ee46256c6622ee053c",
+      "text": "使用矢量图元自身的样式绘制 {@link BufferPrimitiveCollection} 中的图元。多个矢量图元可绘制同一集合。将矢量图元添加到 {@link Scene#primitives} 后即可绘制。"
+    },
+    {
+      "id": "VectorPrimitive",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "VectorPrimitive#collection",
+      "field": "description",
+      "sourceHash": "sha256:19a158145dec6347556c8756cd8c3d9c29bb5b40e4812bc077d0ab0b0ba33b90",
+      "text": "由矢量图元绘制的图元集合。集合不归矢量图元所有，销毁矢量图元不会销毁集合。"
+    },
+    {
+      "id": "VectorPrimitive#destroy",
+      "field": "description",
+      "sourceHash": "sha256:deeea493dce00e4ca492b639b015ff90469d0eda46277b6e5b7fd8982a53ed60",
+      "text": "销毁矢量图元的 GPU 资源。集合不会被销毁。"
+    },
+    {
+      "id": "VectorPrimitive#isDestroyed",
+      "field": "description",
+      "sourceHash": "sha256:726dd31d79fa47a3597c3dcd9338d798ef6f4c698a5a8c8aef0781ac990db50c",
+      "text": "此对象已销毁时返回 true，否则返回 false。"
+    },
+    {
+      "id": "VectorPrimitive#isDestroyed",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:22b603686ed79d18ad35cba6f58315b5f8c64e0ce9a3954f6474ab66154a598f",
+      "text": "此对象已销毁时为 true，否则为 false。"
+    },
+    {
+      "id": "VectorPrimitive#makeStyleDirty",
+      "field": "description",
+      "sourceHash": "sha256:9b2666cf51d71f48a39ec44fb99107ff99480e78b89e7ef151e35acf624d03d6",
+      "text": "将视觉属性标记为需要更新，使系统在下一帧重新执行每个图元的回调。通常只有图元发生变化或属性被赋值时才执行回调，因此修改回调读取的数据后须调用此方法。"
+    },
+    {
+      "id": "VectorPrimitive#show",
+      "field": "description",
+      "sourceHash": "sha256:07c1d7d903552f52e1a7657cdc930419cdbdf487be7b4fc4acc019e797996710",
+      "text": "是否绘制该矢量图元。"
+    },
+    {
+      "id": "VectorPrimitiveOptions",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "VectorPrimitiveOptions",
+      "field": "properties/collection/description",
+      "sourceHash": "sha256:91c9f74029c13ba79ff413c099cdf8f81075b8c1f724ab848a4768cf65b29bf1",
+      "text": "由矢量图元绘制的图元集合。"
+    },
+    {
+      "id": "VectorPrimitiveOptions",
+      "field": "properties/show/description",
+      "sourceHash": "sha256:07c1d7d903552f52e1a7657cdc930419cdbdf487be7b4fc4acc019e797996710",
+      "text": "是否绘制该矢量图元。"
     }
   ]
 }

@@ -1,0 +1,1806 @@
+{
+  "schemaVersion": 1,
+  "locale": "zh-CN",
+  "entries": [
+    {
+      "id": "ElementService.Aggregation",
+      "field": "description",
+      "sourceHash": "sha256:4b2b08ccb356d6b5c25a00d5bbbead5f76dee5a227fc1c595b8d2337eae87507",
+      "text": "元素属性的聚合统计结果。"
+    },
+    {
+      "id": "ElementService.Aggregation",
+      "field": "properties/avg/description",
+      "sourceHash": "sha256:78d4d5341e34470b0efa1266a48cd3a3da0ef97283f6bd8ab41578eb2f525ed5",
+      "text": "平均值。不可用时为 <code>undefined</code>。"
+    },
+    {
+      "id": "ElementService.Aggregation",
+      "field": "properties/count/description",
+      "sourceHash": "sha256:4630b7739f67c169fc631ef5b3bfbbd5b859375f72fd08c20a2b9e3906758f77",
+      "text": "纳入统计的元素数量。"
+    },
+    {
+      "id": "ElementService.Aggregation",
+      "field": "properties/max/description",
+      "sourceHash": "sha256:871d312504be33d3e5ab4bc5294ca4e709857d74e4c98c9d2d62efd814482ae0",
+      "text": "最大值。不可用时为 <code>undefined</code>。"
+    },
+    {
+      "id": "ElementService.Aggregation",
+      "field": "properties/min/description",
+      "sourceHash": "sha256:b53adee8601ecc1ccd19d9d69cb33e70cb093125b84b73f9f7cea0671f66566d",
+      "text": "最小值。不可用时为 <code>undefined</code>。"
+    },
+    {
+      "id": "ElementService.Aggregation",
+      "field": "properties/propertyKey/description",
+      "sourceHash": "sha256:37e64285ed15e5710e99a874a6b24e77974ac3b8d769d60245f7e5bde73c52a2",
+      "text": "此统计结果对应的属性键。"
+    },
+    {
+      "id": "ElementService.Aggregation",
+      "field": "properties/sum/description",
+      "sourceHash": "sha256:e698546d103d940fbe9b7aa79a0272a92a406c4baa9791d3616e6effd3dd332a",
+      "text": "所有值的总和。"
+    },
+    {
+      "id": "ElementService.Element",
+      "field": "description",
+      "sourceHash": "sha256:0c1bf8001e76b7671308803c4b4c7498a4a4eea12e0c82588152e8524a96a24b",
+      "text": "元素及其元数据。具体实现可以包含提供者特有的其他字段。"
+    },
+    {
+      "id": "ElementService.Element",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:1b41988d32303c96c588c144d7ab9e7641358e90ec830a23522393d7d8bcfabb",
+      "text": "元素标识符。"
+    },
+    {
+      "id": "ElementService.Element",
+      "field": "properties/label/description",
+      "sourceHash": "sha256:fb1ed950de9ac6a731c0cdbe19c8f1bc0f574426d16bdb8b91f6f785573fb4fe",
+      "text": "便于用户识别的元素标签（如有）。"
+    },
+    {
+      "id": "ElementService.Element",
+      "field": "properties/location/description",
+      "sourceHash": "sha256:5d9e7d534ca695f14f6c2c18708ecf28c8e5d141c6353ffdd1055522bb01ab72",
+      "text": "此元素的地理位置。若元素没有位置信息（例如概念性元素或没有地理坐标系的资产），则为 <code>undefined</code>。"
+    },
+    {
+      "id": "ElementService.Element",
+      "field": "properties/properties/description",
+      "sourceHash": "sha256:16d4f79877539988d4cc848e15fb4f265e1e7a55033813d33fb57dc078454fbd",
+      "text": "此元素的属性，以属性名称为键。"
+    },
+    {
+      "id": "ElementService.ElementLocation",
+      "field": "description",
+      "sourceHash": "sha256:be5801ba7aa0c61fd813bd686aea016459890dee2c0c32c9b6705f11179c5d92",
+      "text": "{@link ElementService.Element} 的地理位置，仅当元素具有地理定位信息时存在。"
+    },
+    {
+      "id": "ElementService.ElementLocation",
+      "field": "properties/center.height/description",
+      "sourceHash": "sha256:b29a8f83596efe2c889abf418b411dbc8bd9d78fffc4c50bc61c431762c2b502",
+      "text": "相对椭球面的高度，单位为米。"
+    },
+    {
+      "id": "ElementService.ElementLocation",
+      "field": "properties/center.latitude/description",
+      "sourceHash": "sha256:1250092f241c8b3328ed1bc6947ebd228f7312e33d27b184789fe1f8554407bb",
+      "text": "纬度，单位为度。"
+    },
+    {
+      "id": "ElementService.ElementLocation",
+      "field": "properties/center.longitude/description",
+      "sourceHash": "sha256:944ec061cfa3c6b351861c720e9ff7804389a8ba89b112493e35b66dd6a4c58b",
+      "text": "经度，单位为度。"
+    },
+    {
+      "id": "ElementService.ElementLocation",
+      "field": "properties/center/description",
+      "sourceHash": "sha256:ae35931f25786c3c5064682bba6fc62b679eae857a73e01d2ac52d165fb46c96",
+      "text": "元素的中心。"
+    },
+    {
+      "id": "ElementService.ElementLocation",
+      "field": "properties/radius/description",
+      "sourceHash": "sha256:a189187e515e363bf8e623856370db7590921ca53ffe46fa92d63c1a8bb2c285",
+      "text": "以 <code>center</code> 为球心且包围该元素的球体半径，单位为米。"
+    },
+    {
+      "id": "ElementService.ElementPage",
+      "field": "description",
+      "sourceHash": "sha256:d1310468d8ad4554951c902d2b7008ed2400e330b2df37fc4268042b340fb95b",
+      "text": "{@link ElementService#listElements} 返回的一页元素。"
+    },
+    {
+      "id": "ElementService.ElementPage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:a2b8656621b15bde1246829fe8465e993f37654c429c58239db16799088f3303",
+      "text": "本页中的元素。"
+    },
+    {
+      "id": "ElementService.ElementPage",
+      "field": "properties/total/description",
+      "sourceHash": "sha256:cd011d0e60ba13497087683f0ad5d19999a8874a5fc5dbc166fa4dd58a18365a",
+      "text": "匹配的元素总数。无法获取总数时为 <code>undefined</code>。"
+    },
+    {
+      "id": "ElementService.ElementProperty",
+      "field": "description",
+      "sourceHash": "sha256:5a0cf03f9ebf3985d1b24b15faa722174cc54e5a958268786f6c0a22d4da660f",
+      "text": "{@link ElementService.Element} 的某个属性经去重后的一个值。"
+    },
+    {
+      "id": "ElementService.ElementProperty",
+      "field": "properties/displayValue/description",
+      "sourceHash": "sha256:c380d4e3d0e7e7e69138861c7808d546c0314e9252f506149844e0263950f159",
+      "text": "便于阅读的预格式化值，包含适用的单位后缀（例如 <code>\"0.6208 m³\"</code>）。"
+    },
+    {
+      "id": "ElementService.ElementProperty",
+      "field": "properties/units/description",
+      "sourceHash": "sha256:2cbefa6641ad4f1f9a372f3a0e5488eddb37a664040a513babae0ff5923bf686",
+      "text": "<code>value</code> 的单位。属性无单位时为 <code>undefined</code>。"
+    },
+    {
+      "id": "ElementService.ElementProperty",
+      "field": "properties/value/description",
+      "sourceHash": "sha256:7f2483b88de67c6a65074e54688b602347c6b50fad6f20d48485399302cdc1be",
+      "text": "此属性的原始值。"
+    },
+    {
+      "id": "ElementService.ElementTreeNode",
+      "field": "description",
+      "sourceHash": "sha256:9dd5d21d7cf7ffaecc76d6d61cb9bf42a78262d8b3df039a17b85fb0adc2fd30",
+      "text": "元素树中的节点。"
+    },
+    {
+      "id": "ElementService.ElementTreeNode",
+      "field": "properties/hasChildren/description",
+      "sourceHash": "sha256:d5a9e3ff256daf58bda525abb1077e6a5554d0e81907be8c2d7e39aa65718f80",
+      "text": "此节点是否有子节点。"
+    },
+    {
+      "id": "ElementService.ElementTreeNode",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:242e3da11decb6853d70edde95427face9b1dc0dfe29a29dcda2ce8a8ca619c6",
+      "text": "此节点所代表的元素的标识符。"
+    },
+    {
+      "id": "ElementService.ElementTreeNode",
+      "field": "properties/label/description",
+      "sourceHash": "sha256:25133af0ec6168c4c7cf2d8e998c66ad2af68576a5b39b442c6f18ee4a9fbd6c",
+      "text": "便于用户识别的节点标签。"
+    },
+    {
+      "id": "ElementService.ElementTreePathEntry",
+      "field": "description",
+      "sourceHash": "sha256:048d8860bf76afe1f4dc8a632ed8c4e01ce0b18689db827976aa23ba91d79fbf",
+      "text": "从根节点开始的元素树路径中的一个条目。"
+    },
+    {
+      "id": "ElementService.ElementTreePathEntry",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:46f9cad82e21951c9d732e87a55917739633e81f50603b3338f8bac208f7452f",
+      "text": "此条目代表的标识符。"
+    },
+    {
+      "id": "ElementService.PropertyInfo",
+      "field": "description",
+      "sourceHash": "sha256:d7a670851ec8c6d93bb8b899d6c0adab4ad011d33d8cfaa5cc0a32fe47f67323",
+      "text": "{@link ElementService#listProperties} 返回的已建立索引的属性键及其值的类型。"
+    },
+    {
+      "id": "ElementService.PropertyInfo",
+      "field": "properties/propertyKey/description",
+      "sourceHash": "sha256:a02daa251225c5161dff556d82c72b059d3f6d94d82547538b251ce3b873b6b6",
+      "text": "属性键。"
+    },
+    {
+      "id": "ElementService.PropertyInfo",
+      "field": "properties/type/description",
+      "sourceHash": "sha256:92f275edcae7acd9e9155de220f850a452572d278ee1e2e1a276c34a75cba6c2",
+      "text": "属性类型。"
+    },
+    {
+      "id": "ElementService.PropertyPage",
+      "field": "description",
+      "sourceHash": "sha256:3075a32a8e6b594f24b5ee5322e168c674d94abc4ccd7d8e176be937dfc1e853",
+      "text": "{@link ElementService#listProperties} 返回的一页结果。"
+    },
+    {
+      "id": "ElementService.PropertyPage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:5f748bf1d1739d951ee2a55bd2155b7358372f46eec33690b399306f9db2d37e",
+      "text": "本页中的属性。"
+    },
+    {
+      "id": "ElementService.PropertyPage",
+      "field": "properties/total/description",
+      "sourceHash": "sha256:86553778024e6105eaf37e76ef2a1b0dcab5fb70d992e867af727982c29515da",
+      "text": "所有页面的属性总数。"
+    },
+    {
+      "id": "ElementService.PropertyValuePage",
+      "field": "description",
+      "sourceHash": "sha256:bd022f002f2894341427a79a8c474e928e5a3515379c39f9cd791ec63362cd14",
+      "text": "{@link ElementService#listPropertyValues} 返回的一页结果。"
+    },
+    {
+      "id": "ElementService.PropertyValuePage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:ccf6957950e7121b9bc9eb79153ff75799aad67659c20ef5ca7e77c60e16699e",
+      "text": "本页中的去重值。"
+    },
+    {
+      "id": "ElementService",
+      "field": "classdesc",
+      "sourceHash": "sha256:76bb76f235e2f2f5a603429c58cb5457a33a301583542727453fe54dc8bb66f3",
+      "text": "提供对模型中元素及其元数据的访问。此类型定义接口，不应直接实例化。"
+    },
+    {
+      "id": "ElementService",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "ElementService#aggregate",
+      "field": "description",
+      "sourceHash": "sha256:a7c3b5d2a6766c7b048a19f5778bfdd0140db1bd8d37e7523878f06c8397709e",
+      "text": "计算元素属性的聚合统计结果。"
+    },
+    {
+      "id": "ElementService#aggregate",
+      "field": "params/options/description",
+      "sourceHash": "sha256:c26b7baece8efcf816725891e91eec3ee3c3a50590ceea14fb1d9e3d03ca8ed2",
+      "text": "由提供者定义的聚合选项。"
+    },
+    {
+      "id": "ElementService#aggregate",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:90043f75c57383961941fe5102277776c2b96c361fb2cef2605374fec40002a9",
+      "text": "兑现为聚合统计结果的 Promise。"
+    },
+    {
+      "id": "ElementService#getElement",
+      "field": "description",
+      "sourceHash": "sha256:50a02929ab0a7f84b13bf5bdd474029fb7e3d2945b1e0cb8c743316e530719be",
+      "text": "获取单个元素。"
+    },
+    {
+      "id": "ElementService#getElement",
+      "field": "params/elementId/description",
+      "sourceHash": "sha256:1b41988d32303c96c588c144d7ab9e7641358e90ec830a23522393d7d8bcfabb",
+      "text": "元素标识符。"
+    },
+    {
+      "id": "ElementService#getElement",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:6c2f991f9f5f4224d43a515e6d8c7b0da5787cdc10aa470f5da2f3804026f907",
+      "text": "兑现为该元素的 Promise。"
+    },
+    {
+      "id": "ElementService#getElementTreeChildren",
+      "field": "description",
+      "sourceHash": "sha256:a30c40d4002270f046783432b55fcee39935fa0782a4365505c169d26d6e57e8",
+      "text": "列出元素树中指定节点的子节点。"
+    },
+    {
+      "id": "ElementService#getElementTreeChildren",
+      "field": "params/options/description",
+      "sourceHash": "sha256:a5253330bf8a89f5ff1dc10b0c463b98be5e78a1178cfab3bb0dde6ee750adf4",
+      "text": "由提供者定义的树查询选项。"
+    },
+    {
+      "id": "ElementService#getElementTreeChildren",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:6c78014f7b19fdeaf71ddae9f687cad4572aab7daa6bd1d5afbd9b1f32888ebe",
+      "text": "兑现为子节点列表的 Promise。"
+    },
+    {
+      "id": "ElementService#getElementTreeParents",
+      "field": "description",
+      "sourceHash": "sha256:59885b6501be1f8b23d526cea509d3e2f3357d47f84cde580a14644796e2e385",
+      "text": "获取从元素树的根节点到指定元素的路径。"
+    },
+    {
+      "id": "ElementService#getElementTreeParents",
+      "field": "params/elementId/description",
+      "sourceHash": "sha256:1b41988d32303c96c588c144d7ab9e7641358e90ec830a23522393d7d8bcfabb",
+      "text": "元素标识符。"
+    },
+    {
+      "id": "ElementService#getElementTreeParents",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:2a3887d6a7945a848e8e066a60427804d7cc72c878ca7890df45984c57a20f03",
+      "text": "兑现为从根节点开始的路径的 Promise。"
+    },
+    {
+      "id": "ElementService#listElements",
+      "field": "description",
+      "sourceHash": "sha256:ec6c7fb1c78f1ca781a187b180211c3326b448155175177fc51ad19cbe9a3c05",
+      "text": "获取一页元素，可选择应用筛选条件。"
+    },
+    {
+      "id": "ElementService#listElements",
+      "field": "params/options/description",
+      "sourceHash": "sha256:fad8dc2487d48a4c4908588e53e071c284b993bc8d900e728502cd9837982ef8",
+      "text": "由提供者定义的查询选项。"
+    },
+    {
+      "id": "ElementService#listElements",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:8496e4053986cf90eb8c9fab2a57eceac3d53e7fec8963380b40842972f206b0",
+      "text": "兑现为一页元素的 Promise。"
+    },
+    {
+      "id": "ElementService#listProperties",
+      "field": "description",
+      "sourceHash": "sha256:42fb708455e0fe7400d99a89fc5d1bd1adf6e63a0262c73256fc977774091d66",
+      "text": "从所有元素拥有的属性中获取一页属性。"
+    },
+    {
+      "id": "ElementService#listProperties",
+      "field": "params/options/description",
+      "sourceHash": "sha256:c3a69d29ccd810c012813bffc1ee84889c887cbc079285239df82be1d477a1ac",
+      "text": "由提供者定义的分页选项。"
+    },
+    {
+      "id": "ElementService#listProperties",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:826a47a99814d9dc7d8e839057d720a65cf0c9a5bd8987377f606598717f5bce",
+      "text": "兑现为一页属性的 Promise。"
+    },
+    {
+      "id": "ElementService#listPropertyValues",
+      "field": "description",
+      "sourceHash": "sha256:2fe71236fc1b04db385eddc96ea3e697f10ff7fb91f128cb66be8b1efd2e9b7a",
+      "text": "对所有元素的指定属性值去重后，获取其中一页。"
+    },
+    {
+      "id": "ElementService#listPropertyValues",
+      "field": "params/options/description",
+      "sourceHash": "sha256:fad8dc2487d48a4c4908588e53e071c284b993bc8d900e728502cd9837982ef8",
+      "text": "由提供者定义的查询选项。"
+    },
+    {
+      "id": "ElementService#listPropertyValues",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:3e33de0b049ba172c0f0f950b4a64a876a319c058cffceee5d63d64e64f60e71",
+      "text": "兑现为一页属性值的 Promise。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "description",
+      "sourceHash": "sha256:e9b6ea2e23a47e4ec046dad2f2f0f13077667b26241f54f0bd45942fe01300ae",
+      "text": "{@link IonAssetElementService#aggregate} 返回的一组元素中单个数值属性的聚合统计结果。对于非数值属性，<code>count</code> 为 0，min、max 和 avg 均为 <code>undefined</code>，总和为 0。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "properties/avg/description",
+      "sourceHash": "sha256:0f1e504597ca8f40ffeb5bb7c1b29397b3ad1d44b460906d7f65828121917a4b",
+      "text": "匹配元素中此属性的平均值。没有数值时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "properties/count/description",
+      "sourceHash": "sha256:f8ecd85d2d659428326ae9e427590c364a77f468ca347630261847690cab99be",
+      "text": "此属性键对应的值为数值的元素数量。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "properties/max/description",
+      "sourceHash": "sha256:6c8b26c764f2e45ba2ba5af22a3a7692a5ab2eb52790ab2409d993fbbf54af51",
+      "text": "匹配元素中此属性的最大值。没有数值时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "properties/min/description",
+      "sourceHash": "sha256:3f627a1c8b24843cb7a52438920ee4da3906f35206bd6b563507b349925ecd6e",
+      "text": "匹配元素中此属性的最小值。没有数值时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "properties/propertyKey/description",
+      "sourceHash": "sha256:2fff0e14c7abdcae0b524d1010b94d2c35f7be493a9d8116ca198ab68cbe1aeb",
+      "text": "此统计结果对应的完整限定属性键。"
+    },
+    {
+      "id": "IonAssetElementService.Aggregation",
+      "field": "properties/sum/description",
+      "sourceHash": "sha256:f3eaf4fe3ad8b8f665e4bda5b479e13a0bb6c200501c533e678bf3b9073d52af",
+      "text": "匹配元素中此属性的值的总和。"
+    },
+    {
+      "id": "IonAssetElementService.Element",
+      "field": "description",
+      "sourceHash": "sha256:03c97ba1420a9d945b45add99b1e504e0c26b4b8b20a2c74d225b6846f60ec90",
+      "text": "Cesium ion 资产中的单个元素，例如 BIM/CAD 模型中的墙或柱。"
+    },
+    {
+      "id": "IonAssetElementService.Element",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:546d01386fc417d1938b72a16cf3a242bfc0ada4db03e84f009f8dd6789703de",
+      "text": "此元素的唯一整数标识符，以十进制字符串表示，例如 <code>\"3298534886898\"</code>。"
+    },
+    {
+      "id": "IonAssetElementService.Element",
+      "field": "properties/label/description",
+      "sourceHash": "sha256:8c713c331064e46f9d4116429474ba4c8ffc0f1c84f2a827b50e16ec3fc2a271",
+      "text": "便于用户识别的元素标签（如有）。"
+    },
+    {
+      "id": "IonAssetElementService.Element",
+      "field": "properties/location/description",
+      "sourceHash": "sha256:5d9e7d534ca695f14f6c2c18708ecf28c8e5d141c6353ffdd1055522bb01ab72",
+      "text": "此元素的地理位置。若元素没有位置信息（例如概念性元素或没有地理坐标系的资产），则为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.Element",
+      "field": "properties/properties/description",
+      "sourceHash": "sha256:6407790d4e69e6bc65e4b6e0cc2526c264791fe6bde7871d3519506ae613d0a1",
+      "text": "此元素的属性，以属性名称为键。列表结果仅包含通过 <code>options.includeProperties</code> 选中的属性。未选中任何属性时，会省略 <code>properties</code>。可使用 {@link IonAssetElementService#getElement} 获取元素的全部属性。属性名称按原样保留，包括以点分隔的命名空间（例如 <code>\"Volume Aspect.Net Volume\"</code>）。"
+    },
+    {
+      "id": "IonAssetElementService.ElementLocation",
+      "field": "description",
+      "sourceHash": "sha256:4f92921d2e78095ba1afd3d8066b6294a51c08ec787caba31765438d9d916675",
+      "text": "{@link IonAssetElementService.Element} 的地理位置，仅当元素具有地理定位信息时存在。"
+    },
+    {
+      "id": "IonAssetElementService.ElementPage",
+      "field": "description",
+      "sourceHash": "sha256:5e84336b8b4daa2885f06a41ae2cce54050f9efd00b03d8e29ec580d62b145e0",
+      "text": "{@link IonAssetElementService#listElements} 返回的一页结果。"
+    },
+    {
+      "id": "IonAssetElementService.ElementPage",
+      "field": "properties/continuationToken/description",
+      "sourceHash": "sha256:667839db4fc344d7c03b48ff8eb65140848a70b89d270fc6f571613b022d8cd5",
+      "text": "用于获取下一页的令牌，请将其作为 <code>options.continuationToken</code> 传入。没有更多结果时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.ElementPage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:a2b8656621b15bde1246829fe8465e993f37654c429c58239db16799088f3303",
+      "text": "本页中的元素。"
+    },
+    {
+      "id": "IonAssetElementService.ElementPage",
+      "field": "properties/total/description",
+      "sourceHash": "sha256:f6f0b80dd0e0d3e2e056d00a0f9a7783afdd2166740773da7115690ae08a632d",
+      "text": "所有页面中符合查询条件的元素总数。无法获取总数时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.ElementProperty",
+      "field": "description",
+      "sourceHash": "sha256:3b224f0b60a8ba6b4a8a5a915cbb330dbbd565a61fcaeedf1b028ab630348a4c",
+      "text": "{@link IonAssetElementService.Element} 的某个属性经去重后的一个值。"
+    },
+    {
+      "id": "IonAssetElementService.ElementProperty",
+      "field": "properties/displayValue/description",
+      "sourceHash": "sha256:c380d4e3d0e7e7e69138861c7808d546c0314e9252f506149844e0263950f159",
+      "text": "便于阅读的预格式化值，包含适用的单位后缀（例如 <code>\"0.6208 m³\"</code>）。"
+    },
+    {
+      "id": "IonAssetElementService.ElementProperty",
+      "field": "properties/units/description",
+      "sourceHash": "sha256:2cbefa6641ad4f1f9a372f3a0e5488eddb37a664040a513babae0ff5923bf686",
+      "text": "<code>value</code> 的单位。属性无单位时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.ElementProperty",
+      "field": "properties/value/description",
+      "sourceHash": "sha256:7f2483b88de67c6a65074e54688b602347c6b50fad6f20d48485399302cdc1be",
+      "text": "此属性的原始值。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreeNode",
+      "field": "description",
+      "sourceHash": "sha256:0b4de7e4530eee9c1f2d759d6c575855ea5e6a73952ba4c7dfec0c77f1c7b3a0",
+      "text": "{@link IonAssetElementService#getElementTreeChildren} 返回的 Cesium ion 资产元素树节点。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreeNode",
+      "field": "properties/hasChildren/description",
+      "sourceHash": "sha256:d5a9e3ff256daf58bda525abb1077e6a5554d0e81907be8c2d7e39aa65718f80",
+      "text": "此节点是否有子节点。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreeNode",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:22b200afc80e0a2f865a0ca770a2e6467922633300d063e8e6591b2965128add",
+      "text": "此节点代表的整数实例 ID，以十进制字符串表示。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreeNode",
+      "field": "properties/key/description",
+      "sourceHash": "sha256:8b4e923515ca50f57122198942314984682075c372f5712221528c80238e71bc",
+      "text": "此节点的不透明键。将它作为 <code>options.nodeKey</code> 传给 {@link IonAssetElementService#getElementTreeChildren}，即可列出此节点的子节点。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreeNode",
+      "field": "properties/kind/description",
+      "sourceHash": "sha256:62208c9ddea9331b90e2ce3e22301b747693fa60e815f9a34f9f6c7c7a65bd13",
+      "text": "节点类型。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreeNode",
+      "field": "properties/label/description",
+      "sourceHash": "sha256:25133af0ec6168c4c7cf2d8e998c66ad2af68576a5b39b442c6f18ee4a9fbd6c",
+      "text": "便于用户识别的节点标签。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreePathEntry",
+      "field": "description",
+      "sourceHash": "sha256:979a8b816d88d4d2e6b5acf9ef5775d96f76f1dc15ebc8ffeb4fc56c95376ef9",
+      "text": "{@link IonAssetElementService#getElementTreeParents} 返回的路径中的一个条目。该路径从根节点开始，包含目标元素及其祖先。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreePathEntry",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:3f49dd61ccbcb3d985cac599a1057abf9745a8d94e8fdac8f165f81be09f2dbc",
+      "text": "此主题、模型、类别或元素的整数实例 ID，以十进制字符串表示。"
+    },
+    {
+      "id": "IonAssetElementService.ElementTreePathEntry",
+      "field": "properties/kind/description",
+      "sourceHash": "sha256:83152e1dd4354a5bcae333c00452052aedf5f630b1c2ff6b5be582aaf7396cff",
+      "text": "路径条目的类型。"
+    },
+    {
+      "id": "IonAssetElementService.fromAssetId",
+      "field": "description",
+      "sourceHash": "sha256:19814a381afddf649605192272dbb4876af4f19f703ea60e9569c14a45faf1a2",
+      "text": "为指定的 ion 资产创建 {@link IonAssetElementService}。"
+    },
+    {
+      "id": "IonAssetElementService.fromAssetId",
+      "field": "params/assetId/description",
+      "sourceHash": "sha256:958513ba980ff32d11df664c5b5020fab67319bc430d747f0d1022cf11b8d0b5",
+      "text": "基于 BIM/CAD 数据库模型的资产的 ion ID。"
+    },
+    {
+      "id": "IonAssetElementService.fromAssetId",
+      "field": "params/options.accessToken/description",
+      "sourceHash": "sha256:5b5156f9f19064105d56566ed28fe1ef3b58c784f23398af0efc89217a91e606",
+      "text": "要使用的 ion 访问令牌。"
+    },
+    {
+      "id": "IonAssetElementService.fromAssetId",
+      "field": "params/options.server/description",
+      "sourceHash": "sha256:f33c7c0f073a2e338e624f3a2a20bcab1a3394f1d2170b02a19610b7fdd5f30b",
+      "text": "要使用的 ion API 服务器。"
+    },
+    {
+      "id": "IonAssetElementService.fromAssetId",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService.fromAssetId",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:d402e3b105f6a83f607d1b3fe134ea943ee9ac6e92a9d03178475a1f4e94198c",
+      "text": "与此资产绑定的服务。"
+    },
+    {
+      "id": "IonAssetElementService.getBoundingSphere",
+      "field": "description",
+      "sourceHash": "sha256:97916391688cb38baecf445db4a840526f04b5e229c678a68ef4f54680229432",
+      "text": "根据元素的 <code>location</code> 计算包围该元素的 {@link BoundingSphere}，可配合 {@link Camera#flyToBoundingSphere} 或 {@link Viewer#zoomTo} 调整相机取景。"
+    },
+    {
+      "id": "IonAssetElementService.getBoundingSphere",
+      "field": "params/element/description",
+      "sourceHash": "sha256:eb4e576a627b4ebabe3836c5f56a3a94f5c34d30854c37aee14f0d3e241f0852",
+      "text": "由 {@link IonAssetElementService#getElement} 或 {@link IonAssetElementService#listElements} 返回的元素。"
+    },
+    {
+      "id": "IonAssetElementService.getBoundingSphere",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:2b77395a19bbc77a31b3252df46d01c74e4ae293ed92d20c8b6f99fae05ad020",
+      "text": "元素的包围球。若元素没有有效位置，则为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.getElementId",
+      "field": "description",
+      "sourceHash": "sha256:8eac0152219454ad83ac879f1b3ec449108fd3e3ef560946d4ce2d881dc17c1c",
+      "text": "从拾取的 {@link Cesium3DTileFeature} 中读取元素 ID。渲染出的要素在 <code>element</code> 属性中存储其所属元素的 ID。可将返回的 ID 直接传给 {@link IonAssetElementService#getElement}。"
+    },
+    {
+      "id": "IonAssetElementService.getElementId",
+      "field": "params/feature/description",
+      "sourceHash": "sha256:e211b215aead22f61038f193c816794df0992d9ef4309469ad84e9c5494cdce8",
+      "text": "从资产的瓦片集中拾取的要素。"
+    },
+    {
+      "id": "IonAssetElementService.getElementId",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:a9dda6cc341f696dd29d812c33c85eae1d5b250b62f870ebf9b797c310c75e51",
+      "text": "以十进制字符串表示的元素 ID，例如 <code>\"3298534886898\"</code>。若此要素没有元素 ID，则为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyIndexStatus",
+      "field": "description",
+      "sourceHash": "sha256:1f481c5c9dea3f484eb0fecf3e33d02734381c5094ede2f7c613b98ce0494dbe",
+      "text": "{@link IonAssetElementService#getPropertyIndexStatus} 返回的资产元素属性索引状态。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyIndexStatus",
+      "field": "properties/requestedAt/description",
+      "sourceHash": "sha256:0fb1b7f751b019e002cc0b21550b3c28893b7c1d76ff386d55bc3b758474a61e",
+      "text": "请求建立索引的日期和时间，采用 RFC 3339 格式。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyIndexStatus",
+      "field": "properties/status/description",
+      "sourceHash": "sha256:f42498b8d0399f83dd2ab9138b18ab013204e98459f2ec5bc5fbf1b9044276b8",
+      "text": "当前索引状态。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyIndexStatus",
+      "field": "properties/updatedAt/description",
+      "sourceHash": "sha256:02e3542abce49dc5f3f49fdc5250b0c05f568179f32e6bbd4b6f3a6354e8633a",
+      "text": "上次更新索引状态的日期和时间，采用 RFC 3339 格式。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyInfo",
+      "field": "description",
+      "sourceHash": "sha256:e80d4530b8edfcc15eff7257e5827abe544c553fc79f1b55eafd56b0b378ea6d",
+      "text": "{@link IonAssetElementService#listProperties} 返回的已建立索引的属性键及其值的类型。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyInfo",
+      "field": "properties/propertyKey/description",
+      "sourceHash": "sha256:a02daa251225c5161dff556d82c72b059d3f6d94d82547538b251ce3b873b6b6",
+      "text": "属性键。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyInfo",
+      "field": "properties/type/description",
+      "sourceHash": "sha256:92f275edcae7acd9e9155de220f850a452572d278ee1e2e1a276c34a75cba6c2",
+      "text": "属性类型。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyPage",
+      "field": "description",
+      "sourceHash": "sha256:e56371763c24e0c668184949efbd7331322bd980072591739e2f3ff75418a065",
+      "text": "{@link IonAssetElementService#listProperties} 返回的一页结果。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyPage",
+      "field": "properties/continuationToken/description",
+      "sourceHash": "sha256:667839db4fc344d7c03b48ff8eb65140848a70b89d270fc6f571613b022d8cd5",
+      "text": "用于获取下一页的令牌，请将其作为 <code>options.continuationToken</code> 传入。没有更多结果时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyPage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:5f748bf1d1739d951ee2a55bd2155b7358372f46eec33690b399306f9db2d37e",
+      "text": "本页中的属性。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyPage",
+      "field": "properties/total/description",
+      "sourceHash": "sha256:86553778024e6105eaf37e76ef2a1b0dcab5fb70d992e867af727982c29515da",
+      "text": "所有页面的属性总数。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyValuePage",
+      "field": "description",
+      "sourceHash": "sha256:9c012c600d4f6b7bc5dceaf373be4abb1ea9f116bacf3f5bc059406851c5d409",
+      "text": "{@link IonAssetElementService#listPropertyValues} 返回的一页去重属性值。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyValuePage",
+      "field": "properties/continuationToken/description",
+      "sourceHash": "sha256:667839db4fc344d7c03b48ff8eb65140848a70b89d270fc6f571613b022d8cd5",
+      "text": "用于获取下一页的令牌，请将其作为 <code>options.continuationToken</code> 传入。没有更多结果时为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService.PropertyValuePage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:ccf6957950e7121b9bc9eb79153ff75799aad67659c20ef5ca7e77c60e16699e",
+      "text": "本页中的去重值。"
+    },
+    {
+      "id": "IonAssetElementService",
+      "field": "classdesc",
+      "sourceHash": "sha256:403d42e6b957863c5a52fd94f7f1e37b2bd860a5b447ba4f31351eb40fd532b5",
+      "text": "通过 ion REST API 的 <a href=\"https://cesium.com/learn/ion/ion-rest-api/\">资产元素</a> 接口查询基于 BIM/CAD 数据库模型的 Cesium ion 资产中的各个元素。通常可拾取 {@link Cesium3DTileFeature} 并读取其 <code>element</code> 属性来获取元素 ID。一般不直接实例化此对象，请使用 {@link IonAssetElementService.fromAssetId}。"
+    },
+    {
+      "id": "IonAssetElementService",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonAssetElementService",
+      "field": "params/options.assetId/description",
+      "sourceHash": "sha256:3386e9c6ca4fe1536b94ee347a5e29e64d35505b25f4595c83c5b73eb68ebc49",
+      "text": "ion 资产 ID。"
+    },
+    {
+      "id": "IonAssetElementService",
+      "field": "params/options.resource/description",
+      "sourceHash": "sha256:d383f01299b749d58461aa90e3bc81f94eec2458fb01807d7548c92ecd68152d",
+      "text": "该资产的 ion API 资源。"
+    },
+    {
+      "id": "IonAssetElementService",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService#aggregate",
+      "field": "description",
+      "sourceHash": "sha256:18a0b863111f5fe909730c77bc272643781f7a0982dd5d0d3fdbb3db90e4a0ac",
+      "text": "对资产中元素的一个或多个数值属性进行聚合统计，计算数量、最小值、最大值、平均值和总和。可选择先筛选元素。"
+    },
+    {
+      "id": "IonAssetElementService#aggregate",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:5400e567486bf2020fc2b9255f9c5c652f5176e3b7e9956990fdf4d267e473f6",
+      "text": "<code>options.propertyKeys</code> 必须是非空字符串数组。"
+    },
+    {
+      "id": "IonAssetElementService#aggregate",
+      "field": "params/options.filter/description",
+      "sourceHash": "sha256:c0dda1ef2b68e79df6b4cadf5aef1ed9bb5ea9917de8670e4055161dd4f03771",
+      "text": "元素筛选条件。支持的结构见 ion REST API 文档中<a href=\"https://cesium.com/learn/ion/rest-api/#operation/getAssetElementsAggregate\">元素聚合</a>的查询参数部分。"
+    },
+    {
+      "id": "IonAssetElementService#aggregate",
+      "field": "params/options.propertyKeys/description",
+      "sourceHash": "sha256:ac8ba3a4cd6663b3c71efa4d52052cec36b7f01f6f8338aa1cf12df15914d4f3",
+      "text": "要聚合的完整限定属性键。至少需要指定一个。"
+    },
+    {
+      "id": "IonAssetElementService#aggregate",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService#aggregate",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:982254443f464a22788606fe59641f066e6a97f323c9acff52eeed658a8bb3da",
+      "text": "兑现为聚合统计结果的 Promise。请求失败时，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#assetId",
+      "field": "description",
+      "sourceHash": "sha256:844b5d97edc642982479ba28b3ba593a3ac7d221edbf3742c347512bac879200",
+      "text": "此服务操作的 ion 资产 ID。"
+    },
+    {
+      "id": "IonAssetElementService#getElement",
+      "field": "description",
+      "sourceHash": "sha256:2f9ab0ac4a4181a9c92209687d9d2c434dcca8897786ddf75ba0a1f2351a53bc",
+      "text": "获取单个元素的元数据和位置信息。可使用 {@link IonAssetElementService.getElementId} 从拾取的 {@link Cesium3DTileFeature} 获取 ID。"
+    },
+    {
+      "id": "IonAssetElementService#getElement",
+      "field": "params/elementId/description",
+      "sourceHash": "sha256:350954924f42114b0b38562a3987e2161eace553dd8e2b75c03262784e2a6129",
+      "text": "以十进制字符串表示的元素 ID，例如 <code>\"3298534886898\"</code>。"
+    },
+    {
+      "id": "IonAssetElementService#getElement",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:26179b2ea8e6b0c0b53158f555384e362942becf478d0b3c91157ddf83a2a0b4",
+      "text": "兑现为所请求元素的 Promise。若请求失败或元素不存在，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeChildren",
+      "field": "description",
+      "sourceHash": "sha256:8ffa4a51f93e658fa9be44db827729a0985b5dc42156009247b5f90e19afeb2f",
+      "text": "列出此资产元素树中指定节点的子节点。未提供键时，列出根节点。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeChildren",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:2a4ef9f782e0502d8715f67a79f3b70e5a0bbda95b3e228257ccd57f5bea027f",
+      "text": "<code>options.nodeKey</code> 必须是字符串。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeChildren",
+      "field": "params/options.nodeKey/description",
+      "sourceHash": "sha256:76ef6b73ea455b9e9be663b050d82b08ee153ef4a172aeee07ca771879c73258",
+      "text": "接口返回的不透明节点键。省略此键可列出根节点。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeChildren",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeChildren",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:f15e3c25d8711e2f8c0d90b4b3442afa1f8d3270c592356e8ed661a2781e57a6",
+      "text": "兑现为子节点列表的 Promise。若请求失败或指定的节点键不存在，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeParents",
+      "field": "description",
+      "sourceHash": "sha256:05663d1914f18fcefb7c5cbbf784612173294139c478986fb9626b55dd95d28b",
+      "text": "通过 ion 的 <code>tree/parents</code> 接口获取此资产元素树中指定元素的祖先，路径从根节点一直到该元素。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeParents",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:f06136596745d666a923f33cbe15053d96329b07a5760cf8bfb68b5f7e13d74a",
+      "text": "<code>elementId</code> 必须是字符串。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeParents",
+      "field": "params/elementId/description",
+      "sourceHash": "sha256:350954924f42114b0b38562a3987e2161eace553dd8e2b75c03262784e2a6129",
+      "text": "以十进制字符串表示的元素 ID，例如 <code>\"3298534886898\"</code>。"
+    },
+    {
+      "id": "IonAssetElementService#getElementTreeParents",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:c35e5dcf713c5b34feb8a42f8370091bdc4df5f4f4c77b2c9d42a78fe413d716",
+      "text": "兑现为从根节点开始的路径的 Promise。若请求失败或路径不存在，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#getPropertyIndexStatus",
+      "field": "description",
+      "sourceHash": "sha256:7479df8a98533476f734d957c83d81b06f1898b9d2c7cee4abc66a62caa53cc6",
+      "text": "获取此资产的元素属性索引状态。"
+    },
+    {
+      "id": "IonAssetElementService#getPropertyIndexStatus",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:9300b1b77e5a6d9b088e5da9febd0a139fe3e1830bf16a3badc91f3dd0725ca5",
+      "text": "兑现为索引状态的 Promise。若请求失败或尚未请求为此资产建立索引，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#getPropertyIndexStatus",
+      "field": "see/0",
+      "sourceHash": "sha256:1d8fc6203af69584a3a793efc7e12514a56bf7ca15aa8078ba90cc92820c26ca",
+      "text": "各种可能的状态详见 ion REST API 文档 {@link https://cesium.com/learn/ion/rest-api/#operation/getAssetElementPropertyIndexStatus}。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "description",
+      "sourceHash": "sha256:37ce9c974aa01f288bbcf2a5c804c6f3f050bb6857514441b6dfc06deac6882a",
+      "text": "获取此资产的一页元素，可选择应用筛选条件。结果以不透明游标分页。将返回的 <code>continuationToken</code> 作为 <code>options.continuationToken</code> 传入，依次请求后续各页，直到其值为 <code>undefined</code>。每次请求须传入相同的 <code>filter</code> 和 <code>includeProperties</code>。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:0178706daf5cfc54db5212282b705a45742092d3860bea39469ac4fdab58737f",
+      "text": "<code>options.top</code> 必须是正整数。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:634f15829be37ad01954605b41599c48b17e493f09da6c6ba8f9938c77da78cd",
+      "text": "<code>options.continuationToken</code> 必须是字符串。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "exceptions/2/description",
+      "sourceHash": "sha256:7e13f5099b30dba43dc98a41ae61df643daa90f7574ef06fcd180bdcf8fc1f28",
+      "text": "<code>options.includeProperties</code> 必须是字符串数组。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "params/options.continuationToken/description",
+      "sourceHash": "sha256:51bb91d321ab3f49ffafa6c5641a691a63e5c3b4fe33545e07c0637df0b7274a",
+      "text": "上一次调用返回的令牌，用于获取下一页结果。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "params/options.filter/description",
+      "sourceHash": "sha256:b769c00f6e4219309c8de93ab6aec9437ced3515a74d9ff103b228846e4d8e85",
+      "text": "元素筛选条件。支持的结构见 ion REST API 文档中<a href=\"https://cesium.com/learn/ion/rest-api/#operation/getAssetElementsV1\">列出元素</a>的查询参数部分。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "params/options.includeProperties/description",
+      "sourceHash": "sha256:0e3742ef93163800b113baa4a7a910e01e2942553f8264136a8dcb5b0efea8b7",
+      "text": "随各元素返回的完整限定属性键。若省略此选项或传入空数组，返回的元素中不包含 <code>properties</code>。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "params/options.top/description",
+      "sourceHash": "sha256:42430a6c9995febbd0624ab1197de186986ce337076b96ca4784eb5b33935ad7",
+      "text": "每页最多返回的元素数量。"
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService#listElements",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:a7001feef73a7e5b7d9f6600abb5002544e9f8794a0f1ac2a3add7501a5b8688",
+      "text": "兑现为一页元素的 Promise。请求失败时，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "description",
+      "sourceHash": "sha256:f9456a161df15dc70a7d1b9e354085874246bb9cf4ee801c598fa552bb73e703",
+      "text": "获取此资产各元素包含的一页属性键及对应的属性类型。仅包含顶层的基本类型属性（字符串、数值和布尔值）。可将返回的键传给 {@link IonAssetElementService#listPropertyValues}。结果以不透明游标分页。将返回的 <code>continuationToken</code> 作为 <code>options.continuationToken</code> 传入，依次请求后续各页，直到其值为 <code>undefined</code>。"
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:0178706daf5cfc54db5212282b705a45742092d3860bea39469ac4fdab58737f",
+      "text": "<code>options.top</code> 必须是正整数。"
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:634f15829be37ad01954605b41599c48b17e493f09da6c6ba8f9938c77da78cd",
+      "text": "<code>options.continuationToken</code> 必须是字符串。"
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "params/options.continuationToken/description",
+      "sourceHash": "sha256:51bb91d321ab3f49ffafa6c5641a691a63e5c3b4fe33545e07c0637df0b7274a",
+      "text": "上一次调用返回的令牌，用于获取下一页结果。"
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "params/options.top/description",
+      "sourceHash": "sha256:9a62414361130294d3653dfaa2decaadb6aab4be592cc5ffa804e483684f0b71",
+      "text": "每页最多返回的属性数量。"
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService#listProperties",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:470a54a92ea3b2a9708465f6bdb0ed8d71ea61e0719af5b855b2de0f964203bb",
+      "text": "兑现为一页属性的 Promise。请求失败时，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "description",
+      "sourceHash": "sha256:5040a1f54dfb77e8ad91adddd088b67c73594770f22cc1f53cc218a9bc79d577",
+      "text": "对该资产所有元素的指定属性值去重后，获取其中一页。结果以不透明游标分页。将返回的 <code>continuationToken</code> 作为 <code>options.continuationToken</code> 传入，依次请求后续各页，直到其值为 <code>undefined</code>。每次请求须传入相同的 <code>propertyKey</code> 和 <code>type</code>。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:5757d30462b1beaff99fc118a3b3e540f81d7af3adc6ab2efb86f52a7192f6c9",
+      "text": "<code>options.propertyKey</code> 必须是字符串。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:fe40fbacaf1fb7f8f297f640dee0042091003c8945e070bb3f44742f4d107177",
+      "text": "<code>options.type</code> 必须为 <code>\"boolean\"</code>、<code>\"number\"</code> 或 <code>\"string\"</code>。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "exceptions/2/description",
+      "sourceHash": "sha256:0178706daf5cfc54db5212282b705a45742092d3860bea39469ac4fdab58737f",
+      "text": "<code>options.top</code> 必须是正整数。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "exceptions/3/description",
+      "sourceHash": "sha256:634f15829be37ad01954605b41599c48b17e493f09da6c6ba8f9938c77da78cd",
+      "text": "<code>options.continuationToken</code> 必须是字符串。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "params/options.continuationToken/description",
+      "sourceHash": "sha256:51bb91d321ab3f49ffafa6c5641a691a63e5c3b4fe33545e07c0637df0b7274a",
+      "text": "上一次调用返回的令牌，用于获取下一页结果。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "params/options.propertyKey/description",
+      "sourceHash": "sha256:9e27405f85ff8f6a50618558178959281932f64b8c58a15941f2db0423af2c48",
+      "text": "{@link IonAssetElementService#listProperties} 返回的属性键。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "params/options.top/description",
+      "sourceHash": "sha256:bc9a4b74b1cd316920a1ca71b66203252b17044ba804430900aa88e5927bd518",
+      "text": "每页最多返回的值的数量。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "params/options.type/description",
+      "sourceHash": "sha256:139014a363ce81e258dee4018e1b425e00c2b53d9753455b23841e2d1a1ff11f",
+      "text": "要获取的值的类型，可选 <code>\"boolean\"</code>、<code>\"number\"</code> 或 <code>\"string\"</code>。"
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonAssetElementService#listPropertyValues",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:145580402f1d27c6089fbad496e5f2e34ae1689894a1d3098e4176f99373b22a",
+      "text": "兑现为一页去重值的 Promise。请求失败时，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonChangeDetectionService.Change",
+      "field": "description",
+      "sourceHash": "sha256:5d9986debcd44362d8628545cb9b2fc0b0d7e705753f4561a707c66b9e316314",
+      "text": "变更检测报告中的一个条目。"
+    },
+    {
+      "id": "IonChangeDetectionService.Change",
+      "field": "properties/id/description",
+      "sourceHash": "sha256:6dd1f3721b65d21c1188144347b42376a5e3249e03fff2878cce2fb7e873caab",
+      "text": "发生变更的 BIM/CAD 实例的标识符。对于元素，此标识符与 {@link IonAssetElementService.getElementId} 返回的 ID 一致。"
+    },
+    {
+      "id": "IonChangeDetectionService.Change",
+      "field": "properties/operation/description",
+      "sourceHash": "sha256:0212e23c80ce36d843cd7edbd6300d82ce51953e49ced6d7d3c8652e4483ab66",
+      "text": "报告中的操作类型。"
+    },
+    {
+      "id": "IonChangeDetectionService.ChangePage",
+      "field": "description",
+      "sourceHash": "sha256:8b586034b1377e8748c20aa268876099f4903006ec9ff37099d7e7767dcea343",
+      "text": "{@link IonChangeDetectionService#listChanges} 返回的一页结果。"
+    },
+    {
+      "id": "IonChangeDetectionService.ChangePage",
+      "field": "properties/items/description",
+      "sourceHash": "sha256:d9912f1bb53c234afd9d6ea33315cd2c48c6306241742c6526785eb52055457b",
+      "text": "本页中的变更。"
+    },
+    {
+      "id": "IonChangeDetectionService.ChangePage",
+      "field": "properties/next/description",
+      "sourceHash": "sha256:810a98e72c8a83165c2876918045e3de2e5a41731cbafcee16177720f2ccec36",
+      "text": "下一页的相对 URL。没有更多结果时为 <code>undefined</code>。请将原值作为 <code>options.next</code> 传给 {@link IonChangeDetectionService#listChanges}。"
+    },
+    {
+      "id": "IonChangeDetectionService.fromAssetId",
+      "field": "description",
+      "sourceHash": "sha256:cbba3b9f2475df9d2ae41ff88ed987eaaabde6ca8cc4897e0747fd77e2e94b84",
+      "text": "为已生成的变更检测报告资产创建 {@link IonChangeDetectionService}。"
+    },
+    {
+      "id": "IonChangeDetectionService.fromAssetId",
+      "field": "params/assetId/description",
+      "sourceHash": "sha256:3724c02b75854e12601fbafb79f18e037347a367aedece228b9adedfe584fc70",
+      "text": "报告资产的 ion ID。请勿使用参与比较的两个资产的 ID。"
+    },
+    {
+      "id": "IonChangeDetectionService.fromAssetId",
+      "field": "params/options.accessToken/description",
+      "sourceHash": "sha256:5b5156f9f19064105d56566ed28fe1ef3b58c784f23398af0efc89217a91e606",
+      "text": "要使用的 ion 访问令牌。"
+    },
+    {
+      "id": "IonChangeDetectionService.fromAssetId",
+      "field": "params/options.server/description",
+      "sourceHash": "sha256:f33c7c0f073a2e338e624f3a2a20bcab1a3394f1d2170b02a19610b7fdd5f30b",
+      "text": "要使用的 ion API 服务器。"
+    },
+    {
+      "id": "IonChangeDetectionService.fromAssetId",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonChangeDetectionService.fromAssetId",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:bbe4febdc5124b7c2127f9b6a5e6f63e55b7af8f075df01a79823de5cf8bdb01",
+      "text": "兑现为该报告对应服务的 Promise。"
+    },
+    {
+      "id": "IonChangeDetectionService.Operation",
+      "field": "description",
+      "sourceHash": "sha256:c9cb017068edffa2acd39676271777b1f129c75278da5c8a533d8e4bde5e3781",
+      "text": "变更检测报告中的操作类型，取下列区分大小写的值之一。<ul><li><code>\"Inserted\"</code></li><li><code>\"Updated\"</code></li><li><code>\"Deleted\"</code></li></ul>"
+    },
+    {
+      "id": "IonChangeDetectionService",
+      "field": "classdesc",
+      "sourceHash": "sha256:2cd646e5daf0886584edc5c46a5aeea76cf5e2d31c506e7d7a31995da460add4",
+      "text": "分页读取已生成的 Cesium ion 变更检测报告资产。一般不直接实例化此对象，请使用 {@link IonChangeDetectionService.fromAssetId}。"
+    },
+    {
+      "id": "IonChangeDetectionService",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonChangeDetectionService",
+      "field": "params/options.assetId/description",
+      "sourceHash": "sha256:3386e9c6ca4fe1536b94ee347a5e29e64d35505b25f4595c83c5b73eb68ebc49",
+      "text": "ion 资产 ID。"
+    },
+    {
+      "id": "IonChangeDetectionService",
+      "field": "params/options.resource/description",
+      "sourceHash": "sha256:22f9a6c0e5804fad99b50751af6152927b76589416ee0ae961e1a382497043b8",
+      "text": "报告对应的分页 ion 资源。"
+    },
+    {
+      "id": "IonChangeDetectionService",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonChangeDetectionService",
+      "field": "see/1",
+      "sourceHash": "sha256:b555be3a0070d168f69e987240cf21710e7a129c2f58178b05db90789e5c28d9",
+      "text": "{@link https://cesium.com/learn/ion/rest-api/#operation/postAssetsCompare|比较资产（Cesium ion REST API）}"
+    },
+    {
+      "id": "IonChangeDetectionService#assetId",
+      "field": "description",
+      "sourceHash": "sha256:05a6c87f03388ca41c8fccfeb70acff3fff332cdf6943fd49f289f7b5c5d7905",
+      "text": "变更检测报告的 ion 资产 ID。请勿使用参与比较的两个资产的 ID。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "description",
+      "sourceHash": "sha256:702a8541098c510e7615b74790cbc6cce1cf6e32bbb14b1bec1c2e8ec62d5141",
+      "text": "获取报告中的一页变更，可选择应用筛选条件。结果通过链接分页。将返回的 <code>next</code> 作为 <code>options.next</code> 传入，依次请求后续各页，直到其值为 <code>undefined</code>。链接已包含首次请求的筛选条件，请勿再次提供 <code>options.filter</code>。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:bd55f0b704fba11ed59e51d4e7377db33b909b88dca20f63eaff9bf729ab6fe0",
+      "text": "<code>options.filter</code> 必须为 <code>\"Inserted\"</code>、<code>\"Updated\"</code> 或 <code>\"Deleted\"</code>。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:04d28d9cd203001b8eb165cbc802831f9e51738207d025d3eec40bb26c188d5a",
+      "text": "<code>options.next</code> 必须是字符串。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "exceptions/2/description",
+      "sourceHash": "sha256:5260104b5ab69f2feeca24b2256e81f8c05763c946ed9355938f31084f830209",
+      "text": "<code>options.next</code> 和 <code>options.filter</code> 不能同时使用。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "params/options.filter/description",
+      "sourceHash": "sha256:8e3a1784ea9becae40aefb5f979c05fad73fa9b176d646be4e96c5c542583312",
+      "text": "要包含的操作类型。省略时包含所有操作。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "params/options.next/description",
+      "sourceHash": "sha256:5ef551e3df1f058d98492c714af94b783b9a00a7a471c2aebc3fd4da3e68d9dc",
+      "text": "上一次调用返回的链接，用于获取下一页结果。"
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonChangeDetectionService#listChanges",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:5b022b95144213ec835c3deb9746aa31636f4917fed5bb8c10d21454c18af056",
+      "text": "兑现为一页变更的 Promise。请求失败时，Promise 会以 {@link RequestErrorEvent} 为由被拒绝。"
+    },
+    {
+      "id": "IonSnapGeometryType.ARC",
+      "field": "description",
+      "sourceHash": "sha256:c90e325aa05808a46f1fd31233a779d59d4f9d8c9a92c9bdd88a4eb7571997d8",
+      "text": "圆弧。"
+    },
+    {
+      "id": "IonSnapGeometryType.CURVE",
+      "field": "description",
+      "sourceHash": "sha256:d8b20476f8e022f75d06c59eb7d40486491591e28077a2f5abbbc6de43fff9c7",
+      "text": "曲线。"
+    },
+    {
+      "id": "IonSnapGeometryType.NONE",
+      "field": "description",
+      "sourceHash": "sha256:da45f7eb090403f50246f22fbac182793964af2b78f10b487fc96f633b156953",
+      "text": "无几何类型。"
+    },
+    {
+      "id": "IonSnapGeometryType.POINT",
+      "field": "description",
+      "sourceHash": "sha256:b0f8d6227e7ed7de15a215f82a4d6f6f19dab7e74881c67b3fc584be4488ad0b",
+      "text": "点。"
+    },
+    {
+      "id": "IonSnapGeometryType.SEGMENT",
+      "field": "description",
+      "sourceHash": "sha256:f6aa74b50d177cf6c8f13608dc5126b4e2e46e41f65cc49e227624f3b01edf82",
+      "text": "线段。"
+    },
+    {
+      "id": "IonSnapGeometryType.SURFACE",
+      "field": "description",
+      "sourceHash": "sha256:f3a2a88e189dab1edd9819dbdcc175d084a62481ecdbba8629aca4a136777ab5",
+      "text": "表面。<p>当 {@link IonSnapMode} 为 <code>NEAREST</code> 时，此值表示捕捉范围内没有边线，因而会跟踪光标下方的表面。捕捉点不会吸附到边线上。若捕捉到边线，将返回其他几何类型之一，并在 {@link IonSnapService.Result} 的 <code>curve</code> 字段中给出边线几何。跟踪表面时没有此字段。</p>"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "description",
+      "sourceHash": "sha256:e0891ab91809fdfc125a5820435d76c39503e42ea92c30d7b56470da852178e4",
+      "text": "捕捉命中的几何类型，由 {@link IonSnapService#snap} 在 {@link IonSnapService.Result} 的 <code>geometryType</code> 字段中返回。取值与 iTwin.js 的 {@link https://www.itwinjs.org/reference/core-frontend/locatingelements/hitgeomtype/|HitGeomType} 枚举一致。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "properties/ARC/description",
+      "sourceHash": "sha256:c90e325aa05808a46f1fd31233a779d59d4f9d8c9a92c9bdd88a4eb7571997d8",
+      "text": "圆弧。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "properties/CURVE/description",
+      "sourceHash": "sha256:d8b20476f8e022f75d06c59eb7d40486491591e28077a2f5abbbc6de43fff9c7",
+      "text": "曲线。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "properties/NONE/description",
+      "sourceHash": "sha256:da45f7eb090403f50246f22fbac182793964af2b78f10b487fc96f633b156953",
+      "text": "无几何类型。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "properties/POINT/description",
+      "sourceHash": "sha256:b0f8d6227e7ed7de15a215f82a4d6f6f19dab7e74881c67b3fc584be4488ad0b",
+      "text": "点。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "properties/SEGMENT/description",
+      "sourceHash": "sha256:f6aa74b50d177cf6c8f13608dc5126b4e2e46e41f65cc49e227624f3b01edf82",
+      "text": "线段。"
+    },
+    {
+      "id": "IonSnapGeometryType",
+      "field": "properties/SURFACE/description",
+      "sourceHash": "sha256:f3a2a88e189dab1edd9819dbdcc175d084a62481ecdbba8629aca4a136777ab5",
+      "text": "表面。<p>当 {@link IonSnapMode} 为 <code>NEAREST</code> 时，此值表示捕捉范围内没有边线，因而会跟踪光标下方的表面。捕捉点不会吸附到边线上。若捕捉到边线，将返回其他几何类型之一，并在 {@link IonSnapService.Result} 的 <code>curve</code> 字段中给出边线几何。跟踪表面时没有此字段。</p>"
+    },
+    {
+      "id": "IonSnapHeat.IN_RANGE",
+      "field": "description",
+      "sourceHash": "sha256:6b547b9dc174f5dff79c723433c5212a03b237d296e3611497c3d74477229289",
+      "text": "在视图空间中，捕捉点位于邻近参考点的捕捉范围内。"
+    },
+    {
+      "id": "IonSnapHeat.NONE",
+      "field": "description",
+      "sourceHash": "sha256:49d03f5612e5a558538ac6bef448bd1d2206abe77bfe4ca458669b3abb4c1787",
+      "text": "捕捉结果离光标较远。"
+    },
+    {
+      "id": "IonSnapHeat.NOT_IN_RANGE",
+      "field": "description",
+      "sourceHash": "sha256:dbe102932005507162d949b1f12a64040aa41daf07b2e3ee1f9d914b210c1601",
+      "text": "捕捉结果具有参考价值，但位于捕捉范围之外。"
+    },
+    {
+      "id": "IonSnapHeat",
+      "field": "description",
+      "sourceHash": "sha256:cf3099e68f8fd9ea06bca242cb00f135b595bc82197712e95b022058318ef77f",
+      "text": "捕捉结果与光标的接近程度，由 {@link IonSnapService#snap} 在 {@link IonSnapService.Result} 的 <code>heat</code> 字段中返回。取值与 iTwin.js 的 {@link https://www.itwinjs.org/reference/core-frontend/locatingelements/snapheat/|SnapHeat} 枚举一致。"
+    },
+    {
+      "id": "IonSnapHeat",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapHeat",
+      "field": "properties/IN_RANGE/description",
+      "sourceHash": "sha256:6b547b9dc174f5dff79c723433c5212a03b237d296e3611497c3d74477229289",
+      "text": "在视图空间中，捕捉点位于邻近参考点的捕捉范围内。"
+    },
+    {
+      "id": "IonSnapHeat",
+      "field": "properties/NONE/description",
+      "sourceHash": "sha256:49d03f5612e5a558538ac6bef448bd1d2206abe77bfe4ca458669b3abb4c1787",
+      "text": "捕捉结果离光标较远。"
+    },
+    {
+      "id": "IonSnapHeat",
+      "field": "properties/NOT_IN_RANGE/description",
+      "sourceHash": "sha256:dbe102932005507162d949b1f12a64040aa41daf07b2e3ee1f9d914b210c1601",
+      "text": "捕捉结果具有参考价值，但位于捕捉范围之外。"
+    },
+    {
+      "id": "IonSnapMode.CENTER",
+      "field": "description",
+      "sourceHash": "sha256:ae8982fae25fd8eb030c8e0d1a4f7cf22515b4fa138ae3a64f4a8b46df79719a",
+      "text": "对于有中心的元素（如圆和圆弧），捕捉到其中心。对于其他元素，可能捕捉到其质心。"
+    },
+    {
+      "id": "IonSnapMode.NEAREST_KEYPOINT",
+      "field": "description",
+      "sourceHash": "sha256:a0ec6fd341be9ba63104ee3914dc3db66276f90e29893d2641c156d2dc7a0975",
+      "text": "捕捉到元素中最接近光标的关键点。关键点由元素的几何类型和捕捉等分数决定。<p>对于线性元素，关键点沿每条线段等距分布。每条线段上的关键点数量比等分数多一，只有等分数为偶数时，中点才是关键点。ion API 目前不接受捕捉等分数参数，因此使用服务器的默认值。</p>"
+    },
+    {
+      "id": "IonSnapMode.NEAREST",
+      "field": "description",
+      "sourceHash": "sha256:4af6f21325a6cd36efafec2a6d49c954ccccecfc924611bc498659b95d7b236d",
+      "text": "捕捉到元素上最接近光标的点。当光标与边线的距离超出捕捉范围时，改为跟踪光标下方的表面。"
+    },
+    {
+      "id": "IonSnapMode",
+      "field": "description",
+      "sourceHash": "sha256:256fbf8dc6a9ad1a98bf323868da992e001ccff6f01fd0cdc67ea0c2bbd59450",
+      "text": "{@link IonSnapService#snap} 支持的捕捉模式。各模式的语义与 MicroStation 一致，详见 {@link https://docs.bentley.com/LiveContent/web/MicroStation%20Help-v27/en/GUID-77D54C0B-D6FF-13DA-5EC8-3196330F5244.html|MicroStation 文档}。"
+    },
+    {
+      "id": "IonSnapMode",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapMode",
+      "field": "properties/CENTER/description",
+      "sourceHash": "sha256:ae8982fae25fd8eb030c8e0d1a4f7cf22515b4fa138ae3a64f4a8b46df79719a",
+      "text": "对于有中心的元素（如圆和圆弧），捕捉到其中心。对于其他元素，可能捕捉到其质心。"
+    },
+    {
+      "id": "IonSnapMode",
+      "field": "properties/NEAREST_KEYPOINT/description",
+      "sourceHash": "sha256:a0ec6fd341be9ba63104ee3914dc3db66276f90e29893d2641c156d2dc7a0975",
+      "text": "捕捉到元素中最接近光标的关键点。关键点由元素的几何类型和捕捉等分数决定。<p>对于线性元素，关键点沿每条线段等距分布。每条线段上的关键点数量比等分数多一，只有等分数为偶数时，中点才是关键点。ion API 目前不接受捕捉等分数参数，因此使用服务器的默认值。</p>"
+    },
+    {
+      "id": "IonSnapMode",
+      "field": "properties/NEAREST/description",
+      "sourceHash": "sha256:4af6f21325a6cd36efafec2a6d49c954ccccecfc924611bc498659b95d7b236d",
+      "text": "捕捉到元素上最接近光标的点。当光标与边线的距离超出捕捉范围时，改为跟踪光标下方的表面。"
+    },
+    {
+      "id": "IonSnapParentGeometryType.MESH",
+      "field": "description",
+      "sourceHash": "sha256:f1fbab8a2c52d5799ddff79e3c994f47b7d1643a1947da2634a7dd2aa99e4247",
+      "text": "网格。"
+    },
+    {
+      "id": "IonSnapParentGeometryType.NONE",
+      "field": "description",
+      "sourceHash": "sha256:9d4878e76bae8bd411a89753583cb3d49a20c8c115e6cb81648982dd9bc259ec",
+      "text": "无父几何类型。"
+    },
+    {
+      "id": "IonSnapParentGeometryType.SHEET",
+      "field": "description",
+      "sourceHash": "sha256:3753ad467014ae4d26503b180cc2155f3006062467595b6885b79a227b17b33c",
+      "text": "薄片体。"
+    },
+    {
+      "id": "IonSnapParentGeometryType.SOLID",
+      "field": "description",
+      "sourceHash": "sha256:28b33718b11dd2113714e10199155b24aaaa9343b91a8b81c75cc57a0c0821e1",
+      "text": "实体。"
+    },
+    {
+      "id": "IonSnapParentGeometryType.TEXT",
+      "field": "description",
+      "sourceHash": "sha256:f06dce27b84e18ccb3c7e94a0679c279cd42027da23bcf1e1ca1f94e365ea420",
+      "text": "文本。"
+    },
+    {
+      "id": "IonSnapParentGeometryType.WIRE",
+      "field": "description",
+      "sourceHash": "sha256:d39d218b42798154bea159f55d3fb6e3ddf91b235e590bb0a1104ec4dc513b44",
+      "text": "线框体。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "description",
+      "sourceHash": "sha256:368ca076c72c448982fc401e56eddad5c18d017f73c8e2a93c1bcf82750d3fb0",
+      "text": "捕捉命中的父几何类型，由 {@link IonSnapService#snap} 在 {@link IonSnapService.Result} 的 <code>parentGeometryType</code> 字段中返回。取值与 iTwin.js 的 {@link https://www.itwinjs.org/reference/core-frontend/locatingelements/hitparentgeomtype/|HitParentGeomType} 枚举一致。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "properties/MESH/description",
+      "sourceHash": "sha256:f1fbab8a2c52d5799ddff79e3c994f47b7d1643a1947da2634a7dd2aa99e4247",
+      "text": "网格。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "properties/NONE/description",
+      "sourceHash": "sha256:9d4878e76bae8bd411a89753583cb3d49a20c8c115e6cb81648982dd9bc259ec",
+      "text": "无父几何类型。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "properties/SHEET/description",
+      "sourceHash": "sha256:3753ad467014ae4d26503b180cc2155f3006062467595b6885b79a227b17b33c",
+      "text": "薄片体。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "properties/SOLID/description",
+      "sourceHash": "sha256:28b33718b11dd2113714e10199155b24aaaa9343b91a8b81c75cc57a0c0821e1",
+      "text": "实体。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "properties/TEXT/description",
+      "sourceHash": "sha256:f06dce27b84e18ccb3c7e94a0679c279cd42027da23bcf1e1ca1f94e365ea420",
+      "text": "文本。"
+    },
+    {
+      "id": "IonSnapParentGeometryType",
+      "field": "properties/WIRE/description",
+      "sourceHash": "sha256:d39d218b42798154bea159f55d3fb6e3ddf91b235e590bb0a1104ec4dc513b44",
+      "text": "线框体。"
+    },
+    {
+      "id": "IonSnapService.DEFAULT_SNAP_APERTURE",
+      "field": "description",
+      "sourceHash": "sha256:ed102d1ea11766ead19b5978f8a0d1f7b9d259f31815462dea074a75b5bb6c94",
+      "text": "未提供 <code>options.snapAperture</code> 时，{@link IonSnapService#snap} 使用的默认捕捉容差，单位为世界坐标转视图坐标后输出空间中的 CSS 像素。这是此实现为 {@link SnapService} 定义的 <code>DEFAULT_SNAP_APERTURE</code>。"
+    },
+    {
+      "id": "IonSnapService.DEFAULT_SNAP_APERTURE",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "description",
+      "sourceHash": "sha256:b36033f72f001af06671a499846f2a5dd674efe918adffed33bc101ed7886ddf",
+      "text": "为指定的 ion 资产创建 {@link IonSnapService}，并通过 ion REST API 获取该资产的 ECEF 变换。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:48c483bfc1c73f7dc6b96c99801da19b4fef056612a2f99c7a99545f4dfe6071",
+      "text": "资产没有地理定位信息，无法根据当前视图正确捕捉。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "params/assetId/description",
+      "sourceHash": "sha256:8460e95b150aa15618495b12d49af7dde1738ac5bc953b66f7e6c89f0c987a0b",
+      "text": "基于 BIM/CAD 数据库模型的 3D Tiles 资产的 ion ID。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "params/options.accessToken/description",
+      "sourceHash": "sha256:5b5156f9f19064105d56566ed28fe1ef3b58c784f23398af0efc89217a91e606",
+      "text": "要使用的 ion 访问令牌。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "params/options.server/description",
+      "sourceHash": "sha256:f33c7c0f073a2e338e624f3a2a20bcab1a3394f1d2170b02a19610b7fdd5f30b",
+      "text": "要使用的 ion API 服务器。"
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonSnapService.fromAssetId",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:b8677e8ab9a8b81e55c376968c12861bc6f69c9fa05957e88c2b72b6d83e019a",
+      "text": "绑定到此资产的捕捉服务。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "description",
+      "sourceHash": "sha256:cc8a15044994b3cab6a08b6e41c3268527d0d0be57c85a9d11402d9d25000754",
+      "text": "{@link IonSnapService#snap} 成功捕捉的结果。在 {@link SnapService.Result} 的基础上增加 ion 特有的字段。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/curve/description",
+      "sourceHash": "sha256:25d329d8114f2841d02106d57389b0c2a63df9dbf8281647b3ed710b64a11f47",
+      "text": "捕捉点附近的曲线几何，曲线上的点用以度为单位的 WGS84 坐标对象表示。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/geometryType/description",
+      "sourceHash": "sha256:9a6a893ff6f0ff3b4e95ad49c61c3b08a9dc78bab67c5cffaa995f18ac50ed35",
+      "text": "捕捉到的几何类型。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/heat/description",
+      "sourceHash": "sha256:e0226f73276f83a5a400e8b383a84ffd8d2a84cb3bc5e4144489e64ed611ba71",
+      "text": "捕捉点与邻近参考点在视图空间中的接近程度。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/hitPoint/description",
+      "sourceHash": "sha256:05377fa13bebcf9695d64b4ae4c42f87bc49a346ecd33d23c5ee625b7295b461",
+      "text": "光标命中几何体的位置。在捕捉范围内时为边线上最近的点，否则为光标下方的表面点。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/normal/description",
+      "sourceHash": "sha256:5f66216e15921465510dd7be28c1071f6407052a87872f4319415e0ce7ac12ba",
+      "text": "捕捉点处的表面法线，以模型的局部笛卡尔坐标系表示。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/parentGeometryType/description",
+      "sourceHash": "sha256:4e429afc46b4b5c11ae8f3d5c5805a46887e8d1cd7cc5001dfb1da70a2f2d2e4",
+      "text": "捕捉到的父几何类型。"
+    },
+    {
+      "id": "IonSnapService.Result",
+      "field": "properties/snapPoint/description",
+      "sourceHash": "sha256:53aa2f7b065f88101f095e703627c4ceb18a92fb7f8d2051d1f9e0dad1225ade",
+      "text": "最终捕捉点。调用方应使用此点。"
+    },
+    {
+      "id": "IonSnapService",
+      "field": "classdesc",
+      "sourceHash": "sha256:5123da2e93d4368953cf7813defbef1b5ee68f1fd1d89bfb0fa04d1e71ad198e",
+      "text": "通过 ion REST API 的元素捕捉接口，对基于 BIM/CAD 数据库模型的 Cesium ion 3D Tiles 资产执行交互式几何捕捉。此类负责在源 BIM/CAD 数据库的参考系和随视图变化的屏幕空间像素坐标之间转换。每次捕捉时，都会根据 ion 资产的源参考系、相机变换和画布尺寸进行转换，确保像素捕捉范围、最近位置和表面跟踪等行为与当前视图一致。一般不直接实例化此对象，请使用 {@link IonSnapService.fromAssetId}。"
+    },
+    {
+      "id": "IonSnapService",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapService",
+      "field": "params/options.assetId/description",
+      "sourceHash": "sha256:3386e9c6ca4fe1536b94ee347a5e29e64d35505b25f4595c83c5b73eb68ebc49",
+      "text": "ion 资产 ID。"
+    },
+    {
+      "id": "IonSnapService",
+      "field": "params/options.ecefTransform/description",
+      "sourceHash": "sha256:474468700ad63e4e6d5c7233b4c5f88040f68dc26db074e422ae7465cd1e0693",
+      "text": "从源 BIM/CAD 数据库的局部参考系变换到世界固定参考系的 4 × 4 矩阵。"
+    },
+    {
+      "id": "IonSnapService",
+      "field": "params/options.resource/description",
+      "sourceHash": "sha256:d383f01299b749d58461aa90e3bc81f94eec2458fb01807d7548c92ecd68152d",
+      "text": "该资产的 ion API 资源。"
+    },
+    {
+      "id": "IonSnapService",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonSnapService#assetId",
+      "field": "description",
+      "sourceHash": "sha256:28ffd3d250d751be0443c34cbbb01db15d2e7da3946b74ac33c0c2b5b3b94480",
+      "text": "此捕捉服务操作的 ion 资产 ID。"
+    },
+    {
+      "id": "IonSnapService#ecefTransform",
+      "field": "description",
+      "sourceHash": "sha256:474468700ad63e4e6d5c7233b4c5f88040f68dc26db074e422ae7465cd1e0693",
+      "text": "从源 BIM/CAD 数据库的局部参考系变换到世界固定参考系的 4 × 4 矩阵。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "description",
+      "sourceHash": "sha256:6442eba783f986701304d023e9db8de49d7480db950b9ef10dff3674ed31b68c",
+      "text": "请求捕捉此资产中的一个元素。使用 <code>options.camera</code>、<code>options.canvasWidth</code> 和 <code>options.canvasHeight</code> 构造从世界空间到视图空间的变换矩阵，使按距离排序、像素捕捉范围和表面跟踪等捕捉行为与当前视图一致。仅支持三维视图，相机必须处于 {@link SceneMode.SCENE3D} 模式。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.camera/description",
+      "sourceHash": "sha256:6d0f4792aad4927e7dcabd91df6392ebd0e0b437f534c89138870dc2a4e12d9d",
+      "text": "定义当前视图的相机。必须处于 {@link SceneMode.SCENE3D} 模式。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.canvasHeight/description",
+      "sourceHash": "sha256:a5c26533e4208c14350f57605f1cdcaf5207096901d508e7e05bfdc44ac3d0fe",
+      "text": "画布高度，单位为 CSS 像素。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.canvasWidth/description",
+      "sourceHash": "sha256:e64b600ca324df3a86af213c3ebca251e645e178c5479d6bc6c2131c8ade412e",
+      "text": "画布宽度，单位为 CSS 像素。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.closePoint/description",
+      "sourceHash": "sha256:834886f55c69f7927edcb984335e25cab9a22038b35a581eb21eaffea500b1c2",
+      "text": "目标几何体附近的参考点，用于确定捕捉搜索的起始位置。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.elementId/description",
+      "sourceHash": "sha256:f4bcd6c05e6512ad01587b467749c51330180faefbd5706257c6fc6a234b4263",
+      "text": "要捕捉的元素 ID，以十六进制字符串表示，例如 <code>\"0x30000000df2\"</code>。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.snapAperture/description",
+      "sourceHash": "sha256:977f50d92c3df2bc56105e801b74e69049231618f294fec6ec5bdba70fb11c6d",
+      "text": "捕捉容差，单位为世界坐标转视图坐标后输出空间中的 CSS 像素。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.snapMode/description",
+      "sourceHash": "sha256:7eb2fad0d1c4b84dd0d6892549980330e3fb5e82da3a235783f4df060d560b53",
+      "text": "要执行的捕捉类型。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options.testPoint/description",
+      "sourceHash": "sha256:c7b244c336c71193a57707c262e6d3d46dabc0ca0bfbac7a424d4849fce966d4",
+      "text": "捕捉起点，通常为光标拾取的位置。"
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "IonSnapService#snap",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:9fdeb5c4b6af0ad26d64a26a25a8de32afc07d09d59beaf149a23dc02158be0a",
+      "text": "捕捉结果。找不到该元素或无法对其执行捕捉时，返回 <code>undefined</code>。"
+    },
+    {
+      "id": "SnapService.DEFAULT_SNAP_APERTURE",
+      "field": "description",
+      "sourceHash": "sha256:e96c4a10a830a66b408cab9cb4cd5286a268270a18f1aa9472aab38bf2fc504f",
+      "text": "未提供 <code>options.snapAperture</code> 时，{@link SnapService#snap} 使用的默认捕捉容差，单位为 CSS 像素。具体值由实现决定。"
+    },
+    {
+      "id": "SnapService.DEFAULT_SNAP_APERTURE",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "SnapService.Result",
+      "field": "description",
+      "sourceHash": "sha256:5fd01aa53353d72e275e9d00624002032f087d540f5342e491a8494e5a8a6c0d",
+      "text": "{@link SnapService#snap} 成功捕捉的结果。具体实现可返回此处列出的属性以外的其他属性。"
+    },
+    {
+      "id": "SnapService.Result",
+      "field": "properties/hitPoint/description",
+      "sourceHash": "sha256:05377fa13bebcf9695d64b4ae4c42f87bc49a346ecd33d23c5ee625b7295b461",
+      "text": "光标命中几何体的位置。在捕捉范围内时为边线上最近的点，否则为光标下方的表面点。"
+    },
+    {
+      "id": "SnapService.Result",
+      "field": "properties/snapPoint/description",
+      "sourceHash": "sha256:53aa2f7b065f88101f095e703627c4ceb18a92fb7f8d2051d1f9e0dad1225ade",
+      "text": "最终捕捉点。调用方应使用此点。"
+    },
+    {
+      "id": "SnapService",
+      "field": "classdesc",
+      "sourceHash": "sha256:cdf2e09ba19a802aa6a49f4d60a63d84a44481bd0b925abad6eeba4394d8f864",
+      "text": "通过外部服务对远程托管的源几何体执行捕捉，捕捉对象与场景中已加载的几何体相互独立。此类型仅用于描述接口，不应直接使用。"
+    },
+    {
+      "id": "SnapService",
+      "field": "experimental/0",
+      "sourceHash": "sha256:9206255c6a99ef4c298723c23e5dd57cfd83dac20010997a3837b49837813052",
+      "text": "此功能尚未定稿，可能不按 Cesium 标准弃用流程发生变化。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "description",
+      "sourceHash": "sha256:3cd693f7145a48ce4c3de2536437f30e5a229bd90b926db23b6d9c2907541301",
+      "text": "请求捕捉服务已知的几何体。相机和画布尺寸共同描述当前视图，使实现能够正确处理按距离排序、像素捕捉范围和表面跟踪等依赖视图的捕捉行为。具体实现还可接受此处列出的选项以外的其他选项。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.camera/description",
+      "sourceHash": "sha256:1987d051155308c64f2e675e036c7ff66a60ac889c0c99cf1de1fa505aed1bda",
+      "text": "定义当前视图的相机。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.canvasHeight/description",
+      "sourceHash": "sha256:a5c26533e4208c14350f57605f1cdcaf5207096901d508e7e05bfdc44ac3d0fe",
+      "text": "画布高度，单位为 CSS 像素。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.canvasWidth/description",
+      "sourceHash": "sha256:e64b600ca324df3a86af213c3ebca251e645e178c5479d6bc6c2131c8ade412e",
+      "text": "画布宽度，单位为 CSS 像素。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.closePoint/description",
+      "sourceHash": "sha256:834886f55c69f7927edcb984335e25cab9a22038b35a581eb21eaffea500b1c2",
+      "text": "目标几何体附近的参考点，用于确定捕捉搜索的起始位置。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.elementId/description",
+      "sourceHash": "sha256:95003e8cf265484693abf71a2c702a1e2af39e12142d13c0aa6420931b40e14a",
+      "text": "待捕捉几何体的标识符，由具体实现定义。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.snapAperture/description",
+      "sourceHash": "sha256:e98dd86a7d858edf30b2f1f2a6ab072a3c69c35a8c95c57662305521313c0987",
+      "text": "捕捉容差，单位为 CSS 像素。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options.testPoint/description",
+      "sourceHash": "sha256:c7b244c336c71193a57707c262e6d3d46dabc0ca0bfbac7a424d4849fce966d4",
+      "text": "捕捉起点，通常为光标拾取的位置。"
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "params/options/description",
+      "sourceHash": "sha256:2992bafbe33054468fe918876d1fb9532e9b51447616ac8ebcfd931a1f8e0f87",
+      "text": "包含以下属性的对象："
+    },
+    {
+      "id": "SnapService#snap",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:dabfe42e421474b1553ebfffc473f38dcb27f4e93fe231a2125da50128b69779",
+      "text": "捕捉结果。无法捕捉时为 <code>undefined</code>。"
+    }
+  ]
+}

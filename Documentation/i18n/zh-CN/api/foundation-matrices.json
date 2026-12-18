@@ -3460,7 +3460,7 @@
     },
     {
       "id": "Quaternion",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:ff260035b5399c0b1d316e99088eb696ea86d1b6ae817ca183b6d21f7cc3697a",
       "text": "用于表示三维空间旋转的一组四维坐标。"
     },
@@ -3535,6 +3535,12 @@
       "field": "description",
       "sourceHash": "sha256:4fece05e64eeab3db76b0f7d67923d562a7cd7d23b915fada4e2859da15f3dbb",
       "text": "W 分量。"
+    },
+    {
+      "id": "Matrix4.fromCamera",
+      "field": "deprecated",
+      "sourceHash": "sha256:cb535db64b585624973175fb01f2c297bfe766fc5e6efa8753143921e5cb0e10",
+      "text": "此方法已弃用，将在 Cesium 1.151 中移除。请改用 {@link Camera#viewMatrix}。"
     }
   ]
 }

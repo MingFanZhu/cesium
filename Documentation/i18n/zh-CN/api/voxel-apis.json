@@ -131,14 +131,14 @@
     {
       "id": "Cesium3DTilesVoxelProvider.fromUrl",
       "field": "exceptions/4/description",
-      "sourceHash": "sha256:a80250bd4c277686e395ec698683331529ee54201f4566aba0d54627d20cb130",
-      "text": "Cesium3DTilesVoxelProvider 仅支持 box、region 和 3DTILES_bounding_volume_cylinder。"
+      "sourceHash": "sha256:b561c85d4c3ff1854616bd8f8f27cce571a2ab56e19e26dad3a12b16796c05d1",
+      "text": "瓦片集不含任何体素元数据属性。"
     },
     {
       "id": "Cesium3DTilesVoxelProvider.fromUrl",
       "field": "params/url/description",
-      "sourceHash": "sha256:e117d9fb349f1084df5b45785e0dee873b4e664b9865ba6b070b97a87d834980",
-      "text": "tileset JSON 文件的 URL。"
+      "sourceHash": "sha256:081a208bb338b4e3c607c4885a6f9517f12d89c0ce1382fe327a9b8a2399a981",
+      "text": "瓦片集 JSON 文件的 URL，也可以是包含 <code>3DTILES_tileset</code> 和 <code>3DTILES_tileset_voxels</code> 扩展的 glTF JSON 文件的 URL。"
     },
     {
       "id": "Cesium3DTilesVoxelProvider.fromUrl",
@@ -859,6 +859,84 @@
       "field": "properties/ELLIPSOID/description",
       "sourceHash": "sha256:07e15f497ad4f361aecd26ce52673e6e711518ad2f66fefc79aa87bef6346cb7",
       "text": "椭球形。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "deprecated",
+      "sourceHash": "sha256:2b8c5d6af2ddb2bcaa43cd08efc5b9ac2637c19250b389d25c876c3aa42c3a27",
+      "text": "Cesium3DTilesVoxelProvider.fromGltf 已在 CesiumJS 1.148.1 中弃用，将在 1.152 中移除。请改用 {@link Cesium3DTilesVoxelProvider.fromUrl}。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "description",
+      "sourceHash": "sha256:398d0d31a058afa710c0bf608f53e3316179a9761c243de330f9b9cdac9eee03",
+      "text": "创建从以 glTF 格式存储的 3D Tiles 2.0 瓦片集获取体素数据的 {@link Cesium3DTilesVoxelProvider}。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "exceptions/0/description",
+      "sourceHash": "sha256:259ef4c7fea7fde013f6ba596ce28f0d698ea944708c75e07220e52d1affd286",
+      "text": "瓦片集必须包含 3DTILES_tileset_voxels 扩展。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "exceptions/1/description",
+      "sourceHash": "sha256:63639308ef82516c8b4ebae4b2be5006252e6b8c2cba372fb10764c1f835742d",
+      "text": "根瓦片必须使用隐式瓦片划分。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "exceptions/2/description",
+      "sourceHash": "sha256:0a2df87cb6794218dae01ff72b40e793c9725cd7a5b5446edef1e7ec58a1d11d",
+      "text": "瓦片集必须具有元数据模式。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "exceptions/3/description",
+      "sourceHash": "sha256:6379b908508280635bffb22b088ef1c8c695a3c02e41eb707cda3ebb3779b5df",
+      "text": "包围体仅支持盒形。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "params/url/description",
+      "sourceHash": "sha256:21586d657c310016e1e448e618ee03822ac6f9b3bb1763d5abc68a43385ff83f",
+      "text": "包含 <code>3DTILES_tileset</code> 和 <code>3DTILES_tileset_voxels</code> 扩展的 glTF 文件的 URL。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromGltf",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:a249dcf34fe4706f59c19a3a06d7d46454e97aa716d48996fdb795478f61707a",
+      "text": "创建的提供者。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromUrl",
+      "field": "exceptions/5/description",
+      "sourceHash": "sha256:17eade05256831ed96854b166a68eb25fa6568a5ab89cc7402ebe0cb3d84a54a",
+      "text": "不支持此体素元数据类型。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromUrl",
+      "field": "exceptions/6/description",
+      "sourceHash": "sha256:20df9d440583e6d5e27f4219a110d1c8897d606e2e0afcbff0386198ba66f6b5",
+      "text": "不支持此体素元数据分量类型。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromUrl",
+      "field": "exceptions/7/description",
+      "sourceHash": "sha256:a80250bd4c277686e395ec698683331529ee54201f4566aba0d54627d20cb130",
+      "text": "Cesium3DTilesVoxelProvider 仅支持 box、region 和 3DTILES_bounding_volume_cylinder。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromUrl",
+      "field": "exceptions/8/description",
+      "sourceHash": "sha256:259ef4c7fea7fde013f6ba596ce28f0d698ea944708c75e07220e52d1affd286",
+      "text": "瓦片集必须包含 3DTILES_tileset_voxels 扩展。"
+    },
+    {
+      "id": "Cesium3DTilesVoxelProvider.fromUrl",
+      "field": "exceptions/9/description",
+      "sourceHash": "sha256:29965ec148064b7143ee34beb3b001b733eed93b67820c754d3902e7006e97f7",
+      "text": "3D Tiles 2.0 瓦片集的包围体仅支持盒形。"
     }
   ]
 }

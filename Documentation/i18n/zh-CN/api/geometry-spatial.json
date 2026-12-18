@@ -245,8 +245,8 @@
     {
       "id": "AxisAlignedBoundingBox.intersectPlane",
       "field": "description",
-      "sourceHash": "sha256:ee036dd95c1feec0ea6990afe46bacc866d31dad766f64d322f232d7adde8d64",
-      "text": "判断包围盒位于平面的哪一侧。"
+      "sourceHash": "sha256:c3a31883c63fcd6abbe1bfc4a70ee4e3ded869e1f2fd943267e7fc49c1897ed0",
+      "text": "判断包围盒位于平面的哪一侧。若整个盒体位于平面法线指向的一侧，则返回 {@link Intersect.INSIDE}。若整个盒体位于相反一侧，则返回 {@link Intersect.OUTSIDE}。若盒体与平面相交，则返回 {@link Intersect.INTERSECTING}。"
     },
     {
       "id": "AxisAlignedBoundingBox.intersectPlane",
@@ -263,12 +263,12 @@
     {
       "id": "AxisAlignedBoundingBox.intersectPlane",
       "field": "returns/0/description",
-      "sourceHash": "sha256:94d6a1171612477ad1edb2963b700c348567837083dba14282176125f7c2a843",
-      "text": "若整个盒体位于平面法线指向的一侧，则为 {@link Intersect.INSIDE}；若整个盒体位于相反一侧，则为 {@link Intersect.OUTSIDE}；若盒体与平面相交，则为 {@link Intersect.INTERSECTING}。"
+      "sourceHash": "sha256:8edcdd3662f7391429b03755f6d1b4122bf57cfdf42bc2ca480a39cb645de79b",
+      "text": "包围盒相对于平面的位置。"
     },
     {
       "id": "AxisAlignedBoundingBox",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:2f3c1a0a8230b752aced05bf79ca08692bf1bf22bb1f2fd27eeb9ec5d76949fe",
       "text": "根据 x、y、z 各轴的最小和最大坐标点创建 AxisAlignedBoundingBox 实例。"
     },
@@ -341,8 +341,8 @@
     {
       "id": "AxisAlignedBoundingBox#intersectPlane",
       "field": "description",
-      "sourceHash": "sha256:ac985583d437f220a941a609e618abaf4c9e39ef33158c9c42d40f54be6e8e7d",
-      "text": "判断此包围盒位于平面的哪一侧。"
+      "sourceHash": "sha256:81a625875947380a5b9c8d5967fbb933bf1a3b803c36d38c4bbd2e654d593153",
+      "text": "判断此包围盒位于平面的哪一侧。若整个盒体位于平面法线指向的一侧，则返回 {@link Intersect.INSIDE}。若整个盒体位于相反一侧，则返回 {@link Intersect.OUTSIDE}。若盒体与平面相交，则返回 {@link Intersect.INTERSECTING}。"
     },
     {
       "id": "AxisAlignedBoundingBox#intersectPlane",
@@ -353,8 +353,8 @@
     {
       "id": "AxisAlignedBoundingBox#intersectPlane",
       "field": "returns/0/description",
-      "sourceHash": "sha256:94d6a1171612477ad1edb2963b700c348567837083dba14282176125f7c2a843",
-      "text": "若整个盒体位于平面法线指向的一侧，则为 {@link Intersect.INSIDE}；若整个盒体位于相反一侧，则为 {@link Intersect.OUTSIDE}；若盒体与平面相交，则为 {@link Intersect.INTERSECTING}。"
+      "sourceHash": "sha256:8edcdd3662f7391429b03755f6d1b4122bf57cfdf42bc2ca480a39cb645de79b",
+      "text": "包围盒相对于平面的位置。"
     },
     {
       "id": "AxisAlignedBoundingBox#maximum",
@@ -466,7 +466,7 @@
     },
     {
       "id": "CullingVolume",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:fe04f72214b340fb1a6cd613cd5f496541bc697281ee5e796eb96eb999d25605",
       "text": "由多个平面定义的剔除体。"
     },
@@ -520,7 +520,7 @@
     },
     {
       "id": "EllipsoidGeodesic",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:ced568ec6675f6033460c84364e2f69def62e934653f1f6a53f23d4c0ce5e730",
       "text": "初始化连接两个给定大地坐标点的椭球测地线。"
     },
@@ -694,7 +694,7 @@
     },
     {
       "id": "EllipsoidRhumbLine",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:e153dd6adb8526cb5e2d7e7c46c0821f2316074df592aceab136ac4b7b22eb3f",
       "text": "初始化连接两个给定大地坐标点的椭球恒向线。"
     },
@@ -910,7 +910,7 @@
     },
     {
       "id": "EllipsoidTangentPlane",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:2760ba08adfd0bd084904c441aded52d0505e2a2609066bd49398b9bf54b5b2b",
       "text": "在指定原点处与指定椭球相切的平面。如果原点不在椭球表面，则使用其在表面的投影；原点位于椭球中心时抛出异常。"
     },
@@ -1120,7 +1120,7 @@
     },
     {
       "id": "HeadingPitchRange",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:63a0e97c75b2d388a2fe585f21651dd8721e47b29f9ad2b2a0da7c791198b8d2",
       "text": "局部参考系中的航向角、俯仰角和距离参数。用于 Camera.lookAt 等相机接口时，航向从局部北方向向东方向增加；俯仰相对于局部 xy 平面，正值位于平面下方，负值位于平面上方。距离为到参考系中心的距离。"
     },
@@ -1183,12 +1183,6 @@
       "field": "properties/roll/description",
       "sourceHash": "sha256:e6692af63d20e9a33106ac0e63fef07ae48df2e4d61aebc006cc91ca987e6ece",
       "text": "翻滚角，单位为弧度。"
-    },
-    {
-      "id": "HilbertOrder",
-      "field": "description",
-      "sourceHash": "sha256:c907ca99fd47ff21dd1eed13cb64e171af0790bd9d04871bc6309d4af15a3903",
-      "text": "Hilbert 排序辅助函数。"
     },
     {
       "id": "Intersect.INSIDE",
@@ -1420,7 +1414,7 @@
     },
     {
       "id": "Interval",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:6804a5ecc614dfbaf6cd4c2f637e7f87a43907495b3de31d47cbc7b575e88f83",
       "text": "表示闭区间 [start, stop]。"
     },
@@ -1540,7 +1534,7 @@
     },
     {
       "id": "Occluder",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:36d74ccff580f75a0098fc8da08e304356441ebe97593e4fe8f7f1ff92f16089",
       "text": "根据对象位置、半径及相机位置创建 Occluder。可判断其他对象是否可见，或被遮挡体与相机位置共同定义的可见地平线遮挡。"
     },
@@ -1636,7 +1630,7 @@
     },
     {
       "id": "OrthographicFrustum",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:f34aae1745e6befc4a339b9eb4702cd9a98e2e28c2a47fb2fd1d0befbfb58e37",
       "text": "由六个平面定义的视锥。每个平面使用 {@link Cartesian4} 表示，x、y、z 分量定义单位法线，w 分量表示平面相对于原点或相机位置的距离。"
     },
@@ -1834,7 +1828,7 @@
     },
     {
       "id": "OrthographicOffCenterFrustum",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:f34aae1745e6befc4a339b9eb4702cd9a98e2e28c2a47fb2fd1d0befbfb58e37",
       "text": "由六个平面定义的视锥。每个平面使用 {@link Cartesian4} 表示，x、y、z 分量定义单位法线，w 分量表示平面相对于原点或相机位置的距离。"
     },
@@ -2074,7 +2068,7 @@
     },
     {
       "id": "PerspectiveFrustum",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:f34aae1745e6befc4a339b9eb4702cd9a98e2e28c2a47fb2fd1d0befbfb58e37",
       "text": "由六个平面定义的视锥。每个平面使用 {@link Cartesian4} 表示，x、y、z 分量定义单位法线，w 分量表示平面相对于原点或相机位置的距离。"
     },
@@ -2308,7 +2302,7 @@
     },
     {
       "id": "PerspectiveOffCenterFrustum",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:f34aae1745e6befc4a339b9eb4702cd9a98e2e28c2a47fb2fd1d0befbfb58e37",
       "text": "由六个平面定义的视锥。每个平面使用 {@link Cartesian4} 表示，x、y、z 分量定义单位法线，w 分量表示平面相对于原点或相机位置的距离。"
     },
@@ -2758,7 +2752,7 @@
     },
     {
       "id": "Spherical",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:b9c236cc52ac5f82674c7b220feaf5d9d089a9c6c8d5af227ad27df558945c26",
       "text": "一组三维曲线坐标。"
     },
@@ -2903,8 +2897,8 @@
     {
       "id": "Stereographic.fromCartesian",
       "field": "returns/0/description",
-      "sourceHash": "sha256:a3be4f932b141a96ef1f6df5d3f39ef5a7e5e4541eb2fc107a37e8b8df97bb23",
-      "text": "修改后的 result 参数；未提供时返回新的 Stereographic 实例。"
+      "sourceHash": "sha256:c8cc017f1eb626c82d6824fed813389e8357b40e65f4ef31f53a11c331eeb585",
+      "text": "修改后的 result 参数。若未提供此参数，则返回新的 Stereographic 实例。"
     },
     {
       "id": "Stereographic.fromCartesianArray",
@@ -2921,8 +2915,8 @@
     {
       "id": "Stereographic.fromCartesianArray",
       "field": "returns/0/description",
-      "sourceHash": "sha256:a3be4f932b141a96ef1f6df5d3f39ef5a7e5e4541eb2fc107a37e8b8df97bb23",
-      "text": "修改后的 result 参数；未提供时返回新的 Stereographic 实例。"
+      "sourceHash": "sha256:c8cc017f1eb626c82d6824fed813389e8357b40e65f4ef31f53a11c331eeb585",
+      "text": "修改后的 result 参数。若未提供此参数，则返回新的 Stereographic 实例。"
     },
     {
       "id": "Stereographic.HALF_UNIT_SPHERE",
@@ -2932,15 +2926,9 @@
     },
     {
       "id": "Stereographic",
-      "field": "description",
-      "sourceHash": "sha256:f652b68b44bd45758daeb474c5f26f859b7a0abaf5769353b9b986a8d8fef8c2",
-      "text": "表示极射赤平投影坐标中的点，可通过从一个极点将笛卡尔位置投影到另一极点处的切平面得到。此投影保持穿过投影中心的各大圆之间的相对方向关系。为在各处保持角度，它采用保角投影，将点投影到一个辅助球面。"
-    },
-    {
-      "id": "Stereographic",
       "field": "params/position/description",
-      "sourceHash": "sha256:628078321667265376c52a0969779898f8d2c76e5ce3bd5be2da5bc11cb7fdb5",
-      "text": "极射赤平投影坐标。"
+      "sourceHash": "sha256:2e356f1edddb741d046023ef9ca6c7a9bcb7204e34873aab6152714ce677b5a4",
+      "text": "球极平面坐标。"
     },
     {
       "id": "Stereographic",
@@ -2969,8 +2957,8 @@
     {
       "id": "Stereographic#getLatitude",
       "field": "params/ellipsoid/description",
-      "sourceHash": "sha256:aba0a0edb70acfd3df58d67d34591d7a9c1a2ee51c1782783dd33ad95d77ad3b",
-      "text": "用于计算纬度的椭球。"
+      "sourceHash": "sha256:c56642bf9ca8e796de45ef5641a6e257df8230104fccf2b65e6363d8e9bbf9e3",
+      "text": "用于计算纬度的椭球体。"
     },
     {
       "id": "Stereographic#getLatitude",
@@ -2998,7 +2986,7 @@
     },
     {
       "id": "TranslationRotationScale",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:8686fc2443e71f7c38de711b4cd36e16a2eddb0c46e9165fa5e192292fef85c3",
       "text": "由平移、旋转和缩放定义的仿射变换。"
     },
@@ -3091,6 +3079,12 @@
       "field": "properties/PARTIAL/description",
       "sourceHash": "sha256:6376a29a11edd45cd5cef6cc9f2bec630a25d72b4fa7a3eb72cabae6e4791716",
       "text": "表示对象部分可见，但并非全部可见。"
+    },
+    {
+      "id": "Stereographic",
+      "field": "classdesc",
+      "sourceHash": "sha256:918ae2150057f55bb9757c2bc8db9aa9906d88acf5cdadbc8add9935837cbaea",
+      "text": "表示球极平面坐标中的一个点。将笛卡尔坐标从球体的一极投影到另一极的切平面上，即可得到此坐标。球极平面投影能准确表示通过投影中心的所有大圆之间的相对方向。为了在各处保持角度，该投影采用保角投影，将点投影到任意球面上。"
     }
   ]
 }

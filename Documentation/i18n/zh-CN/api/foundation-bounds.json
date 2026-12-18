@@ -160,7 +160,7 @@
     },
     {
       "id": "BoundingRectangle",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:578cda665345b5aacb83e1ffa1653a95e37ee5ca3b8b0f174befcd7e6563b13a",
       "text": "由角点、宽度和高度定义的包围矩形。"
     },
@@ -635,8 +635,8 @@
     {
       "id": "BoundingSphere.intersectPlane",
       "field": "description",
-      "sourceHash": "sha256:5ef949653f2fc1ba5e18d0572cb5c199d612b9af0ea62c83c27ca29aa6b02b6a",
-      "text": "判断球体位于平面的哪一侧。"
+      "sourceHash": "sha256:2e3af71034716fd87f65aca81d94227ab8a9d46148355f240919c487dd0d059f",
+      "text": "判断球体位于平面的哪一侧。若整个球体位于平面法线指向的一侧，则返回 {@link Intersect.INSIDE}。若整个球体位于相反一侧，则返回 {@link Intersect.OUTSIDE}。若球体与平面相交，则返回 {@link Intersect.INTERSECTING}。"
     },
     {
       "id": "BoundingSphere.intersectPlane",
@@ -653,8 +653,8 @@
     {
       "id": "BoundingSphere.intersectPlane",
       "field": "returns/0/description",
-      "sourceHash": "sha256:7aaa2027b02cc2e07922559c83b8ddccce482b1deb50f54fb68b1cdc84a55074",
-      "text": "若整个球体位于平面法线指向的一侧，则为 {@link Intersect.INSIDE}；若整个球体位于相反一侧，则为 {@link Intersect.OUTSIDE}；若球体与平面相交，则为 {@link Intersect.INTERSECTING}。"
+      "sourceHash": "sha256:56dab8ad073799f09421a06070f5e9a189a925913419cebe155f70d064157c64",
+      "text": "球体相对于平面的位置。"
     },
     {
       "id": "BoundingSphere.isOccluded",
@@ -881,8 +881,8 @@
     {
       "id": "BoundingSphere#intersectPlane",
       "field": "description",
-      "sourceHash": "sha256:82b21e7f089a2752b7d944d25212bdb84d3ead14d799ad368d9d1f58acef7d31",
-      "text": "判断此球体位于平面的哪一侧。"
+      "sourceHash": "sha256:a1954195f4a18ec43f6fc81ecd2b297a10eb51382d852a44572a62ec91722803",
+      "text": "判断此球体位于平面的哪一侧。若整个球体位于平面法线指向的一侧，则返回 {@link Intersect.INSIDE}。若整个球体位于相反一侧，则返回 {@link Intersect.OUTSIDE}。若球体与平面相交，则返回 {@link Intersect.INTERSECTING}。"
     },
     {
       "id": "BoundingSphere#intersectPlane",
@@ -893,8 +893,8 @@
     {
       "id": "BoundingSphere#intersectPlane",
       "field": "returns/0/description",
-      "sourceHash": "sha256:7aaa2027b02cc2e07922559c83b8ddccce482b1deb50f54fb68b1cdc84a55074",
-      "text": "若整个球体位于平面法线指向的一侧，则为 {@link Intersect.INSIDE}；若整个球体位于相反一侧，则为 {@link Intersect.OUTSIDE}；若球体与平面相交，则为 {@link Intersect.INTERSECTING}。"
+      "sourceHash": "sha256:56dab8ad073799f09421a06070f5e9a189a925913419cebe155f70d064157c64",
+      "text": "球体相对于平面的位置。"
     },
     {
       "id": "BoundingSphere#isOccluded",
@@ -1541,8 +1541,8 @@
     {
       "id": "OrientedBoundingBox.intersectPlane",
       "field": "description",
-      "sourceHash": "sha256:53d8127003cd62cd3e53c3fe429123768a226d441f16cae68a7f513098840519",
-      "text": "判断定向包围盒位于平面的哪一侧。"
+      "sourceHash": "sha256:d43b3e28f131b08c74273a08bfa11a49bcb545e3df71a58231bbf3dda03ffd33",
+      "text": "判断定向包围盒位于平面的哪一侧。若整个盒体位于平面法线指向的一侧，则返回 {@link Intersect.INSIDE}。若整个盒体位于相反一侧，则返回 {@link Intersect.OUTSIDE}。若盒体与平面相交，则返回 {@link Intersect.INTERSECTING}。"
     },
     {
       "id": "OrientedBoundingBox.intersectPlane",
@@ -1559,8 +1559,8 @@
     {
       "id": "OrientedBoundingBox.intersectPlane",
       "field": "returns/0/description",
-      "sourceHash": "sha256:94d6a1171612477ad1edb2963b700c348567837083dba14282176125f7c2a843",
-      "text": "若整个盒体位于平面法线指向的一侧，则为 {@link Intersect.INSIDE}；若整个盒体位于相反一侧，则为 {@link Intersect.OUTSIDE}；若盒体与平面相交，则为 {@link Intersect.INTERSECTING}。"
+      "sourceHash": "sha256:8edcdd3662f7391429b03755f6d1b4122bf57cfdf42bc2ca480a39cb645de79b",
+      "text": "包围盒相对于平面的位置。"
     },
     {
       "id": "OrientedBoundingBox.isOccluded",
@@ -1594,7 +1594,7 @@
     },
     {
       "id": "OrientedBoundingBox",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:327dd1a0c084050bd4fe5592551275f05c4fe84672ca567b475c51f70ccecf3b",
       "text": "创建 OrientedBoundingBox 实例。对象的定向包围盒是封闭、凸的长方体，在许多情况下比 {@link BoundingSphere} 或 {@link AxisAlignedBoundingBox} 提供更紧密的包围体。"
     },
@@ -1727,8 +1727,8 @@
     {
       "id": "OrientedBoundingBox#intersectPlane",
       "field": "description",
-      "sourceHash": "sha256:53d8127003cd62cd3e53c3fe429123768a226d441f16cae68a7f513098840519",
-      "text": "判断定向包围盒位于平面的哪一侧。"
+      "sourceHash": "sha256:d43b3e28f131b08c74273a08bfa11a49bcb545e3df71a58231bbf3dda03ffd33",
+      "text": "判断定向包围盒位于平面的哪一侧。若整个盒体位于平面法线指向的一侧，则返回 {@link Intersect.INSIDE}。若整个盒体位于相反一侧，则返回 {@link Intersect.OUTSIDE}。若盒体与平面相交，则返回 {@link Intersect.INTERSECTING}。"
     },
     {
       "id": "OrientedBoundingBox#intersectPlane",
@@ -1739,8 +1739,8 @@
     {
       "id": "OrientedBoundingBox#intersectPlane",
       "field": "returns/0/description",
-      "sourceHash": "sha256:94d6a1171612477ad1edb2963b700c348567837083dba14282176125f7c2a843",
-      "text": "若整个盒体位于平面法线指向的一侧，则为 {@link Intersect.INSIDE}；若整个盒体位于相反一侧，则为 {@link Intersect.OUTSIDE}；若盒体与平面相交，则为 {@link Intersect.INTERSECTING}。"
+      "sourceHash": "sha256:8edcdd3662f7391429b03755f6d1b4122bf57cfdf42bc2ca480a39cb645de79b",
+      "text": "包围盒相对于平面的位置。"
     },
     {
       "id": "OrientedBoundingBox#isOccluded",
@@ -1948,7 +1948,7 @@
     },
     {
       "id": "Plane",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:65e0ff9d093f9430d241b7ea2900a4510af04b3f8a609ac8ff424f7d4a73b600",
       "text": "以 Hessian 标准式定义的平面：<pre>\rax + by + cz + d = 0\r</pre>其中 (a, b, c) 为平面的 <code>normal</code>，d 为有符号 <code>distance</code>，(x, y, z) 为平面上的任意点。"
     },
@@ -2059,6 +2059,258 @@
       "field": "description",
       "sourceHash": "sha256:616bdd11e325fc0fdbd56f47e6b16c4f425b08b2af8e9281a7217c1245ea975b",
       "text": "射线原点。"
+    },
+    {
+      "id": "EllipsoidalOccluder",
+      "field": "classdesc",
+      "sourceHash": "sha256:7dd96e02ba3107f8479cc1b06528198a2afaf381e865e9f12247488501fce95a",
+      "text": "根据 {@link Ellipsoid} 和相机位置确定可见地平线，判断其他对象是否可见或被地平线遮挡。假定椭球体的中心位于坐标系原点。此类采用博客文章 {@link https://cesium.com/blog/2013/04/25/Horizon-culling/|地平线剔除} 中介绍的算法。"
+    },
+    {
+      "id": "EllipsoidalOccluder",
+      "field": "params/cameraPosition/description",
+      "sourceHash": "sha256:38cc1bb95177e70b0d5230ca09cc09c809f1ca6d693e84b1997a808858665222",
+      "text": "观察者或相机的坐标。若未指定此参数，必须先设置 {@link EllipsoidalOccluder#cameraPosition} 才能测试可见性。"
+    },
+    {
+      "id": "EllipsoidalOccluder",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:0958edb183410afd94e20705a19aa72c15d49acd0b7ee3e17068484f8206ba33",
+      "text": "用作遮挡体的椭球体。"
+    },
+    {
+      "id": "EllipsoidalOccluder#cameraPosition",
+      "field": "description",
+      "sourceHash": "sha256:09659e0a94e8e7082e9e6048b2936970ec5e269db2f469aab17b5fac83d196c5",
+      "text": "获取或设置相机的位置。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPoint",
+      "field": "description",
+      "sourceHash": "sha256:828fa48938747c0accfc0811498d4f118d1a8ea3690f026fe2debd5b6d7b985c",
+      "text": "根据一组位置计算地平线剔除点。若该点位于地平线以下，则所有位置必定位于地平线以下。返回的点以椭球体缩放空间表示，可传给 {@link EllipsoidalOccluder#isScaledSpacePointVisible}。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPoint",
+      "field": "params/directionToPoint/description",
+      "sourceHash": "sha256:f2cd87210f124cc817d9c5e828afab528de39ea50fdad624dfbb1f98645396a0",
+      "text": "计算出的点所在的方向。建议使用从椭球体中心指向这组位置的包围球球心的方向。方向向量无须归一化。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPoint",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:808993793bbb5f7624b3479091bc59c13a62df0cc3da56e4cc35c9f2b3429344",
+      "text": "用于计算地平线剔除点的一组位置。这些位置必须在以椭球体中心为原点且坐标轴与椭球体各轴对齐的参考系中表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPoint",
+      "field": "params/result/description",
+      "sourceHash": "sha256:40d7f22e16fa9093b0d301f42839d974371d2390e59bc4e5ba7a6657b92c51a7",
+      "text": "用于存储结果的现有实例，可避免分配新实例。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPoint",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:22fefe61860bafed296d68687924155efc775ac1cadb718ff0e89f5c8e7ce224",
+      "text": "计算出的地平线剔除点，以椭球体缩放空间表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromRectangle",
+      "field": "description",
+      "sourceHash": "sha256:33a91d48ea2317f2aa0c62c13de8aed64b90abf2d14c81be518894b18b79f854",
+      "text": "计算矩形的地平线剔除点。若该点位于地平线以下，则贴合椭球面的整个矩形必定位于地平线以下。返回的点以椭球体缩放空间表示，可传给 {@link EllipsoidalOccluder#isScaledSpacePointVisible}。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromRectangle",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:09121215e361105f2a51f2be7aaa8cc408294036a70ad72ba9cbb6fc11779fb7",
+      "text": "定义矩形的椭球体。此椭球体可以与当前实例用于遮挡测试的椭球体不同。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromRectangle",
+      "field": "params/rectangle/description",
+      "sourceHash": "sha256:6caffbed7f85f83edb0bc3d2a965b58158cd8e1afcd59fb24c1a7bd5f576760c",
+      "text": "要计算地平线剔除点的矩形。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromRectangle",
+      "field": "params/result/description",
+      "sourceHash": "sha256:40d7f22e16fa9093b0d301f42839d974371d2390e59bc4e5ba7a6657b92c51a7",
+      "text": "用于存储结果的现有实例，可避免分配新实例。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromRectangle",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:22fefe61860bafed296d68687924155efc775ac1cadb718ff0e89f5c8e7ce224",
+      "text": "计算出的地平线剔除点，以椭球体缩放空间表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVertices",
+      "field": "description",
+      "sourceHash": "sha256:828fa48938747c0accfc0811498d4f118d1a8ea3690f026fe2debd5b6d7b985c",
+      "text": "根据一组位置计算地平线剔除点。若该点位于地平线以下，则所有位置必定位于地平线以下。返回的点以椭球体缩放空间表示，可传给 {@link EllipsoidalOccluder#isScaledSpacePointVisible}。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVertices",
+      "field": "params/directionToPoint/description",
+      "sourceHash": "sha256:f2cd87210f124cc817d9c5e828afab528de39ea50fdad624dfbb1f98645396a0",
+      "text": "计算出的点所在的方向。建议使用从椭球体中心指向这组位置的包围球球心的方向。方向向量无须归一化。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVertices",
+      "field": "params/result/description",
+      "sourceHash": "sha256:40d7f22e16fa9093b0d301f42839d974371d2390e59bc4e5ba7a6657b92c51a7",
+      "text": "用于存储结果的现有实例，可避免分配新实例。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVertices",
+      "field": "params/vertices/description",
+      "sourceHash": "sha256:6af24afdb2ac23ccb5b9fa0f7337e1156265ac41d81bb53803ea60abda951d1d",
+      "text": "用于计算地平线剔除点的一组顶点。顶点位置必须在以椭球体中心为原点且坐标轴与椭球体各轴对齐的参考系中表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVertices",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:22fefe61860bafed296d68687924155efc775ac1cadb718ff0e89f5c8e7ce224",
+      "text": "计算出的地平线剔除点，以椭球体缩放空间表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid",
+      "field": "description",
+      "sourceHash": "sha256:254a7654a3783373643dc671b58d40964188d16e9c56d0ec48ba02be210b1930",
+      "text": "与 {@link EllipsoidalOccluder#computeHorizonCullingPointFromVertices} 类似。若最低点位于椭球面以下，则按最小高度缩小椭球体，并相对于缩小后的椭球体计算剔除点。返回的点位于可能已缩小的椭球体的缩放空间中，可传给 {@link EllipsoidalOccluder#isScaledSpacePointVisiblePossiblyUnderEllipsoid}。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid",
+      "field": "params/directionToPoint/description",
+      "sourceHash": "sha256:f2cd87210f124cc817d9c5e828afab528de39ea50fdad624dfbb1f98645396a0",
+      "text": "计算出的点所在的方向。建议使用从椭球体中心指向这组位置的包围球球心的方向。方向向量无须归一化。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid",
+      "field": "params/minimumHeight/description",
+      "sourceHash": "sha256:8c2130bf9be58b7779789da3aa5af5356d7553019fb91924f8668817398174cb",
+      "text": "所有顶点的最小高度。未定义此值时，假定所有顶点均位于椭球面上方。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid",
+      "field": "params/result/description",
+      "sourceHash": "sha256:40d7f22e16fa9093b0d301f42839d974371d2390e59bc4e5ba7a6657b92c51a7",
+      "text": "用于存储结果的现有实例，可避免分配新实例。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid",
+      "field": "params/vertices/description",
+      "sourceHash": "sha256:fe6f5653a93b4be025057a01273cdbc0fb670de4489ca6b59c1e4e1dd8c44f03",
+      "text": "用于计算地平线剔除点的一组顶点。顶点位置必须在以椭球体中心为原点且坐标轴与椭球体各轴对齐的参考系中表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:c30dc87a022a32e54959efedc1f7638cef5c7e6531165adff75a593db64ee633",
+      "text": "计算出的地平线剔除点，以可能已缩小的椭球体的缩放空间表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid",
+      "field": "description",
+      "sourceHash": "sha256:eb09de48648ba7a21c918f5a373d9dd3d7ebd9b7d721e8478c3d08cca76d3baf",
+      "text": "与 {@link EllipsoidalOccluder#computeHorizonCullingPoint} 类似。若最低点位于椭球面以下，则按最小高度缩小椭球体，并相对于缩小后的椭球体计算剔除点。返回的点位于可能已缩小的椭球体的缩放空间中，可传给 {@link EllipsoidalOccluder#isScaledSpacePointVisiblePossiblyUnderEllipsoid}。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid",
+      "field": "params/directionToPoint/description",
+      "sourceHash": "sha256:f2cd87210f124cc817d9c5e828afab528de39ea50fdad624dfbb1f98645396a0",
+      "text": "计算出的点所在的方向。建议使用从椭球体中心指向这组位置的包围球球心的方向。方向向量无须归一化。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid",
+      "field": "params/minimumHeight/description",
+      "sourceHash": "sha256:cd5fada343c50d45c2b85d3a4d9f793127ddacfa0a6d094338f18ba611fe4a97",
+      "text": "所有位置的最小高度。未定义此值时，假定所有位置均位于椭球面上方。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid",
+      "field": "params/positions/description",
+      "sourceHash": "sha256:808993793bbb5f7624b3479091bc59c13a62df0cc3da56e4cc35c9f2b3429344",
+      "text": "用于计算地平线剔除点的一组位置。这些位置必须在以椭球体中心为原点且坐标轴与椭球体各轴对齐的参考系中表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid",
+      "field": "params/result/description",
+      "sourceHash": "sha256:40d7f22e16fa9093b0d301f42839d974371d2390e59bc4e5ba7a6657b92c51a7",
+      "text": "用于存储结果的现有实例，可避免分配新实例。"
+    },
+    {
+      "id": "EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:c30dc87a022a32e54959efedc1f7638cef5c7e6531165adff75a593db64ee633",
+      "text": "计算出的地平线剔除点，以可能已缩小的椭球体的缩放空间表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#ellipsoid",
+      "field": "description",
+      "sourceHash": "sha256:55546243faabb3f4e89444f17da254e5c61d18dcd6cd8e9de51a7c0b899da781",
+      "text": "获取用作遮挡体的椭球体。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isPointVisible",
+      "field": "description",
+      "sourceHash": "sha256:876295acab4f37eab5ca61311fd80e456c378561c4cc397e1e9c4da6d017c55e",
+      "text": "判断点 <code>occludee</code> 是否被遮挡体挡住。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isPointVisible",
+      "field": "params/occludee/description",
+      "sourceHash": "sha256:b57dd81499a9d060814a24486e9b4e83b4a491f8a6319c190a34bcfcd384c79a",
+      "text": "要测试可见性的点。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isPointVisible",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:4043105dfeff9207f72fc8d57dfe994f830b8354fc868c961d544f800ace92ca",
+      "text": "被遮挡对象可见时为 <code>true</code>，否则为 <code>false</code>。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isScaledSpacePointVisible",
+      "field": "description",
+      "sourceHash": "sha256:51b1e4620f5d5721f2c0211624e1b7e4bbbd4d7743c8131f9e1bc411e8d1efbb",
+      "text": "判断以椭球体缩放空间表示的点是否被遮挡体挡住。要将与椭球体对齐的坐标系中的笛卡尔位置 X、Y、Z 转换到缩放空间，请调用 {@link Ellipsoid#transformPositionToScaledSpace}。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isScaledSpacePointVisible",
+      "field": "params/occludeeScaledSpacePosition/description",
+      "sourceHash": "sha256:2fc4fe83733f38b34028e804dc76b8fc46d0768cdb5d8335ec91bd8b9cd0e3ae",
+      "text": "在缩放空间中表示的待测点。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isScaledSpacePointVisible",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:4043105dfeff9207f72fc8d57dfe994f830b8354fc868c961d544f800ace92ca",
+      "text": "被遮挡对象可见时为 <code>true</code>，否则为 <code>false</code>。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isScaledSpacePointVisiblePossiblyUnderEllipsoid",
+      "field": "description",
+      "sourceHash": "sha256:a64ef944089e3f53fe759f53cef5dd69e849f7c508a5ede2989cb64a29185737",
+      "text": "与 {@link EllipsoidalOccluder#isScaledSpacePointVisible} 类似。若最低点位于椭球面以下，则按最小高度缩小椭球体后再进行测试。适用于 {@link EllipsoidalOccluder#computeHorizonCullingPointPossiblyUnderEllipsoid} 或 {@link EllipsoidalOccluder#computeHorizonCullingPointFromVerticesPossiblyUnderEllipsoid} 生成的点。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isScaledSpacePointVisiblePossiblyUnderEllipsoid",
+      "field": "params/occludeeScaledSpacePosition/description",
+      "sourceHash": "sha256:e4a5221ff042e41f471a396bd6a438a431028da115e0d7c85310e4f330501744",
+      "text": "要测试可见性的点，以可能已缩小的椭球体的缩放空间表示。"
+    },
+    {
+      "id": "EllipsoidalOccluder#isScaledSpacePointVisiblePossiblyUnderEllipsoid",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:4043105dfeff9207f72fc8d57dfe994f830b8354fc868c961d544f800ace92ca",
+      "text": "被遮挡对象可见时为 <code>true</code>，否则为 <code>false</code>。"
+    },
+    {
+      "id": "IntersectionTests.rayAxisAlignedBoundingBox",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:faad3ec40060596bd939ec18ce08e84e56e9a74a86a3f629022a52637629ad9e",
+      "text": "修改后的 result 参数。若无交点，则返回 undefined。"
     }
   ]
 }

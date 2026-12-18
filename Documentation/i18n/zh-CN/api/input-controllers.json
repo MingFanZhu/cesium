@@ -1783,6 +1783,12 @@
       "field": "params/options/description",
       "sourceHash": "sha256:a1276bf1e607da41b425d949cf1e50bf1cc3c6abe6a5bfd9b24ca712a59a461f",
       "text": "控制器配置选项。"
+    },
+    {
+      "id": "SceneSnapResult",
+      "field": "properties/surfacePosition/description",
+      "sourceHash": "sha256:2c3f9663666c1fe86768a8c3c516d0475e3b13748f1fc54fc32cef93230c2261",
+      "text": "同一对象上距捕捉点最近的表面片元的世界空间位置。捕捉表面时，该位置等于 <code>position</code>。捕捉边线时，该点位于对象的面上而非轮廓上。若搜索区域内没有此对象的可见表面片元，则为 <code>undefined</code>。"
     }
   ]
 }

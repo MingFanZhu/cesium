@@ -290,7 +290,6 @@ const roots = new Set([
   "HeadingPitchRollValues",
   "HermitePolynomialApproximation",
   "HermiteSpline",
-  "HilbertOrder",
   "I3SGeometry",
   "IndexDatatype",
   "InterpolationAlgorithm",
@@ -475,7 +474,6 @@ const roots = new Set([
   "Proxy",
   "queryToObject",
   "Queue",
-  "removeExtension",
   "RequestErrorEvent",
   "RuntimeError",
   "srgbToLinear",
@@ -618,15 +616,44 @@ const roots = new Set([
   "VoxelPrimitive",
   "VoxelProvider",
   "VoxelShapeType",
+  "AttributeCompression",
+  "AttributeType",
+  "BufferPolygonCollectionOptions",
+  "BufferPrimitiveCollectionOptions",
+  "CameraLike",
+  "CircleVectorPrimitive",
+  "CircleVectorPrimitiveOptions",
+  "ElementService",
+  "EllipsoidalOccluder",
+  "FeatureLayer",
+  "FeatureLayerCollection",
+  "FeatureLayerProvider",
+  "GeoJsonFeatureLayerProvider",
+  "GeoJsonPrimitiveConstructorOptions",
+  "GeometryOffsetAttribute",
+  "InterpolationType",
+  "IonAssetElementService",
+  "IonChangeDetectionService",
+  "IonSnapGeometryType",
+  "IonSnapHeat",
+  "IonSnapMode",
+  "IonSnapParentGeometryType",
+  "IonSnapService",
+  "KmlFeatureData",
+  "LocalFrameAxis",
+  "LocalFrameToFixedFrame",
+  "PolygonPipeline",
+  "PolylinePipeline",
+  "SnapService",
+  "TimeConstants",
+  "VectorPrimitive",
+  "VectorPrimitiveOptions",
+  "VerticalExaggeration",
 ]);
 
 test("reviewed native API roots have complete source-bound prose translations", () => {
-  const selected = report.units.filter((unit) =>
-    roots.has(unit.id.split(/[.#~]/, 1)[0]),
-  );
-  assert.ok(selected.length > 1400);
   const visited = new Set();
-  for (const unit of selected) {
+  for (const unit of report.units) {
     visited.add(unit.id.split(/[.#~]/, 1)[0]);
     assert.equal(unit.status, "translated", `${unit.id} ${unit.field}`);
   }
@@ -880,7 +907,7 @@ test("geometric prose preserves packing, winding, parameter time and verified li
     lookup.get("ComponentDatatype.DOUBLE").description,
     /WebGL 不支持此类型/,
   );
-  assert.match(lookup.get("BoxGeometry").description, /最小和最大坐标/);
+  assert.match(lookup.get("BoxGeometry").classdesc, /最小和最大坐标/);
   assert.match(
     lookup.get("EllipsoidRhumbLine").exceptions[0].description,
     /对跖位置/,
@@ -889,7 +916,7 @@ test("geometric prose preserves packing, winding, parameter time and verified li
     lookup.get("HeadingPitchRange").classdesc,
     /正值位于平面下方，负值位于平面上方/,
   );
-  assert.match(lookup.get("QuaternionSpline").description, /不保证.*连续性/);
+  assert.match(lookup.get("QuaternionSpline").classdesc, /不保证.*连续性/);
   assert.match(
     lookup.get("HermiteSpline.createC1").description,
     /入切向量与出切向量相同/,

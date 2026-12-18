@@ -82,7 +82,7 @@
     },
     {
       "id": "EventHelper",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:60a0499ab9b17ae29952664b0c84375509521c0688d3346199f602e96b2f652b",
       "text": "简化常见事件管理模式的辅助对象：向多个事件添加监听器，之后在销毁等操作中一次性移除。"
     },

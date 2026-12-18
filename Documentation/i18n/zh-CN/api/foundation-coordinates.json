@@ -3034,7 +3034,7 @@
     },
     {
       "id": "HeadingPitchRoll",
-      "field": "description",
+      "field": "classdesc",
       "sourceHash": "sha256:6503520a94282f1049b44638870ba6ae4bc171dfb809e68f33c3454ca32732d9",
       "text": "以方位角、俯仰角和横滚角表示的旋转。方位角绕 z 轴负方向旋转，俯仰角绕 y 轴负方向旋转，横滚角绕 x 轴正方向旋转。"
     },
@@ -4077,30 +4077,6 @@
       "text": "修改后的 result 参数；未提供时返回新建的 Matrix4 实例。"
     },
     {
-      "id": "Transforms.LocalFrameToFixedFrame",
-      "field": "description",
-      "sourceHash": "sha256:a83257437fb942b86e4ea61f688ff7e1ebc9c1e15f1ae137062cba57e6d1ca1d",
-      "text": "计算从以给定原点为中心的参考坐标系，到给定椭球固定参考坐标系的 4x4 变换矩阵。"
-    },
-    {
-      "id": "Transforms.LocalFrameToFixedFrame",
-      "field": "params/ellipsoid/description",
-      "sourceHash": "sha256:02bbb79485804b625aca95faa8030b5d598ac20d36480a4efbf3c7609c0742d9",
-      "text": "变换所使用固定参考坐标系对应的椭球。"
-    },
-    {
-      "id": "Transforms.LocalFrameToFixedFrame",
-      "field": "params/origin/description",
-      "sourceHash": "sha256:d0ebc55d186e16f26a9fb247e4f8d767a6824e9773951631ab3889c2142458ae",
-      "text": "局部参考坐标系的中心点。"
-    },
-    {
-      "id": "Transforms.LocalFrameToFixedFrame",
-      "field": "returns/0/description",
-      "sourceHash": "sha256:66e7158304e522d89b07174d60c4f07ebc69bc3d013f30aedff2d0977bc53a8c",
-      "text": "修改后的 result 参数；未提供时返回新建的 Matrix4 实例。"
-    },
-    {
       "id": "Transforms.localFrameToFixedFrameGenerator",
       "field": "description",
       "sourceHash": "sha256:a2f6b9a14851e7b6f0c75907bb588f8ba7bdff2c690e4e309fd814f6fee24a48",
@@ -4279,6 +4255,42 @@
       "field": "description",
       "sourceHash": "sha256:5d52b7668bcb819720e8c7f92c022b1f54fc0d91764681e39518ea3bfdc353be",
       "text": "包含将位置变换到不同参考坐标系的函数。"
+    },
+    {
+      "id": "LocalFrameAxis",
+      "field": "description",
+      "sourceHash": "sha256:b5daa8361f4c54f50998b344ab0d0a5f7b73cabffb4e200c4952222e67960ffa",
+      "text": "以椭球面上的点为原点的局部参考系中的轴名称，可选 'east'、'north'、'up'、'west'、'south' 或 'down'。"
+    },
+    {
+      "id": "LocalFrameToFixedFrame",
+      "field": "description",
+      "sourceHash": "sha256:a83257437fb942b86e4ea61f688ff7e1ebc9c1e15f1ae137062cba57e6d1ca1d",
+      "text": "计算从以给定原点为中心的参考坐标系，到给定椭球固定参考坐标系的 4x4 变换矩阵。"
+    },
+    {
+      "id": "LocalFrameToFixedFrame",
+      "field": "params/ellipsoid/description",
+      "sourceHash": "sha256:02bbb79485804b625aca95faa8030b5d598ac20d36480a4efbf3c7609c0742d9",
+      "text": "变换所使用固定参考坐标系对应的椭球。"
+    },
+    {
+      "id": "LocalFrameToFixedFrame",
+      "field": "params/origin/description",
+      "sourceHash": "sha256:d0ebc55d186e16f26a9fb247e4f8d767a6824e9773951631ab3889c2142458ae",
+      "text": "局部参考坐标系的中心点。"
+    },
+    {
+      "id": "LocalFrameToFixedFrame",
+      "field": "params/result/description",
+      "sourceHash": "sha256:dbe84b1e72dad370c84e29e61867f52524399070e63bf16a62fb3b14c4736c9a",
+      "text": "用于存储结果的对象。"
+    },
+    {
+      "id": "LocalFrameToFixedFrame",
+      "field": "returns/0/description",
+      "sourceHash": "sha256:66e7158304e522d89b07174d60c4f07ebc69bc3d013f30aedff2d0977bc53a8c",
+      "text": "修改后的 result 参数；未提供时返回新建的 Matrix4 实例。"
     }
   ]
 }
