@@ -47,8 +47,54 @@ const publicEngine = [
   "SceneGISPlanarPolylineVolumeGeometry",
   "SceneGISPlanarPrimitive",
   "SceneGISPlanarGroundPrimitive",
+  "SceneGIS3DTilesVoxelizer",
+  "SceneGISAutoExposure",
+  "SceneGISColorGrading",
+  "SceneGISFluidPrimitive",
+  "SceneGISGaussianPagedPrimitive",
+  "SceneGISGaussianSegmentedPrimitive",
+  "SceneGISGpuParticleSystem",
+  "SceneGISLightCollection",
+  "SceneGISModelFlatten",
+  "SceneGISPointLight",
+  "SceneGISRainLensStage",
+  "SceneGISRectAreaLight",
+  "SceneGISReflectionProbe",
+  "SceneGISReflectionProbeCollection",
+  "SceneGISS3MLayer",
+  "SceneGISScreenSpaceIndirectLighting",
+  "SceneGISScreenSpaceReflections",
+  "SceneGISShaderPreparation",
+  "SceneGISSnowLensStage",
+  "SceneGISSpecularAntialiasing",
+  "SceneGISSpotLight",
+  "SceneGISStripLight",
+  "SceneGISSurfaceWeather",
+  "SceneGISTemporalAntialiasing",
+  "SceneGISTextureUnitInspector",
+  "SceneGISVectorTile",
+  "SceneGISVectorTileCoordinates",
+  "SceneGISVectorTileLayer",
+  "SceneGISVectorTileSource",
+  "SceneGISVectorTileStyle",
+  "SceneGISVideoProjection",
+  "SceneGISViewshed",
+  "SceneGISVoxelizer",
+  "SceneGISWaterSurface",
+  "SceneGISWeather",
+  "SceneGISWindFieldSampling",
+  "SceneGISWindObstacleMask",
+  "SceneGISWindSimulation",
+  "SceneGISWindVisualization",
+  "SceneGISWindWaves",
 ];
-const namespaceEngine = ["SceneGISPlanarTerrainSampler"];
+const namespaceEngine = [
+  "SceneGISPlanarTerrainSampler",
+  "SceneGISShaderPreparation",
+  "SceneGISVectorTile",
+  "SceneGISWindFieldSampling",
+  "SceneGISWindObstacleMask",
+];
 const callableEngine = publicEngine.filter(
   (name) => !namespaceEngine.includes(name),
 );
@@ -656,8 +702,7 @@ function extract(archive, destination) {
   );
 }
 
-function linkLocalDependencies(nodeModules) {
-  const sourceRoot = path.join(repo, "node_modules");
+function linkLocalDependencies(nodeModules, sourceRoot) {
   for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name === ".bin") {
       continue;
@@ -670,7 +715,7 @@ function linkLocalDependencies(nodeModules) {
       })) {
         if (
           entry.name === "@cesium" &&
-          (scoped.name === "engine" || scoped.name === "widgets")
+          ["core", "engine", "widgets"].includes(scoped.name)
         ) {
           continue;
         }
@@ -696,7 +741,7 @@ function assertDeclarations(file, expected) {
     assert.match(
       declarations,
       new RegExp(
-        name === "SceneGISPlanarTerrainSampler"
+        namespaceEngine.includes(name)
           ? `(?:namespace|const) ${name}\\b`
           : `(?:class|function|interface) ${name}\\b`,
         "u",
@@ -738,10 +783,14 @@ function consumerSource(moduleSyntax) {
   if (moduleSyntax === "esm") {
     return `
 import assert from "node:assert/strict";
+import * as core from "@cesium/core";
 import * as engine from "@cesium/engine";
 import * as widgets from "@cesium/widgets";
 import * as root from "cesium";
 const publicSceneGIS = (module) => Object.keys(module).filter((name) => name.startsWith("SceneGIS") && !name.startsWith("_")).sort();
+assert.equal(root.Cartesian3, core.Cartesian3);
+assert.equal(root.PixelFormat, core.PixelFormat);
+assert.equal(core.PixelFormat.isColorFormat(core.PixelFormat.RG), true);
 assert.equal(typeof widgets.Viewer, "function");
 assert.equal(typeof root.Viewer, "function");
 assert.deepEqual(publicSceneGIS(engine), ${enginePublic});
@@ -785,9 +834,9 @@ assert.equal(globeEffects.enabled, false);
 assert.equal(globeEffects.showAtmosphere, true);
 assert.equal(globeEffects.showAerialPerspective, true);
 assert.equal(globeEffects.showHeightFog, true);
-assert.equal(globeEffects.backgroundRadianceScale, 4.0);
+assert.equal(globeEffects.backgroundRadianceScale, 2.5);
 assert.equal(globeEffects.aerialRadianceScale, 1.0);
-assert.equal(globeEffects.surfaceRadianceScale, 10.0);
+assert.equal(globeEffects.surfaceRadianceScale, 1.2);
 assert.equal(globeEffects.heightFogDensity, 0.000008);
 assert.equal(globeEffects.heightFogHeightFalloff, 0.0002);
 assert.equal(globeEffects.heightFogBaseHeight, 0.0);
@@ -802,7 +851,7 @@ assert.equal(globeEffects.showCrepuscularRays, true);
 assert.equal(globeEffects.showBloom, true);
 assert.equal(globeEffects.showLensFlare, true);
 assert.equal(globeEffects.showMoonlight, true);
-assert.equal(globeEffects.showMoonShadows, true);
+assert.equal("showMoonShadows" in globeEffects, false);
 assert.equal(globeEffects.moonlightIntensity, 1.0);
 assert.equal(globeEffects.bloomThreshold, 10.0);
 assert.equal(globeEffects.bloomIntensity, 0.005);
@@ -836,7 +885,6 @@ globeEffects.showCrepuscularRays = false;
 globeEffects.showBloom = false;
 globeEffects.showLensFlare = false;
 globeEffects.showMoonlight = false;
-globeEffects.showMoonShadows = false;
 globeEffects.moonlightIntensity = 2.0;
 globeEffects.bloomThreshold = 12.0;
 globeEffects.bloomIntensity = 0.1;
@@ -869,7 +917,6 @@ assert.equal(globeEffects.showCrepuscularRays, false);
 assert.equal(globeEffects.showBloom, false);
 assert.equal(globeEffects.showLensFlare, false);
 assert.equal(globeEffects.showMoonlight, false);
-assert.equal(globeEffects.showMoonShadows, false);
 assert.equal(globeEffects.moonlightIntensity, 2.0);
 assert.equal(globeEffects.bloomThreshold, 12.0);
 assert.equal(globeEffects.bloomIntensity, 0.1);
@@ -899,7 +946,7 @@ const provider = {
   tileWidth: 1,
   tileHeight: 1,
   hasAlphaChannel: true,
-  errorEvent: new engine.Event(),
+  errorEvent: new core.Event(),
   credit: undefined,
   requestImage: () => undefined,
 };
@@ -913,7 +960,7 @@ assert.equal(layer.colorToAlpha, undefined);
 assert.equal(layer.colorToAlphaThreshold, 0.004);
 layer.brightness = 0.5;
 assert.equal(layer.brightness, 0.5);
-const target = new engine.Color(0.1, 0.2, 0.3, 0.9);
+const target = new core.Color(0.1, 0.2, 0.3, 0.9);
 layer.colorToAlpha = target;
 target.red = 0.9;
 assert.equal(layer.colorToAlpha.red, 0.1);
@@ -922,8 +969,8 @@ returnedTarget.green = 0.9;
 assert.equal(layer.colorToAlpha.green, 0.2);
   layer.destroy();
   assert.equal(layer.isDestroyed(), true);
-  const sunInput = new engine.Cartesian3(1, 2, 3);
-  const moonInput = new engine.Cartesian3(-1, 1, 0.5);
+  const sunInput = new core.Cartesian3(1, 2, 3);
+  const moonInput = new core.Cartesian3(-1, 1, 0.5);
   const environment = new engine.SceneGISPlanarEnvironment({
     world,
     sunDirection: sunInput,
@@ -944,7 +991,7 @@ assert.equal(layer.colorToAlpha.green, 0.2);
   assert.equal(environment.atmosphereFadeHeight, 1000000);
   assert.equal(environment.skyBox, undefined);
   const zenithColor = environment.atmosphereZenithColor;
-  environment.atmosphereZenithColor = new engine.Color(0.2, 0.3, 0.4, 0.5);
+  environment.atmosphereZenithColor = new core.Color(0.2, 0.3, 0.4, 0.5);
   zenithColor.red = 99;
   assert.equal(environment.atmosphereZenithColor.red, 0.2);
   const skyFaces = {
@@ -962,7 +1009,7 @@ assert.equal(layer.colorToAlpha.green, 0.2);
   environment.skyBox = planarSkyBox;
   assert.equal(environment.skyBox, planarSkyBox);
   const installedMoonColor = environment.moonColor;
-  environment.moonColor = new engine.Color(0.5, 0.6, 0.7, 0.8);
+  environment.moonColor = new core.Color(0.5, 0.6, 0.7, 0.8);
   installedMoonColor.red = 0;
   assert.equal(environment.moonColor.red, 0.5);
   environment.showSun = true;
@@ -987,11 +1034,11 @@ assert.equal(layer.colorToAlpha.green, 0.2);
   const astronomicalScene = {
     world,
     mode: engine.SceneMode.SCENE3D,
-    light: new engine.DirectionalLight({ direction: engine.Cartesian3.UNIT_Z }),
+    light: new engine.DirectionalLight({ direction: core.Cartesian3.UNIT_Z }),
     requestRender() {},
     isDestroyed: () => false,
   };
-  const sunColor = new engine.Color(0.25, 0.5, 0.75, 1);
+  const sunColor = new core.Color(0.25, 0.5, 0.75, 1);
   environment.sunColor = sunColor;
   sunColor.red = 99;
   assert.equal(environment.sunColor.red, 0.25);
@@ -1002,7 +1049,7 @@ assert.equal(layer.colorToAlpha.green, 0.2);
   assert.equal(world.environment, environment);
   environment.firstUpdate(
     astronomicalScene,
-    engine.JulianDate.fromIso8601("2026-03-20T12:00:00Z"),
+    core.JulianDate.fromIso8601("2026-03-20T12:00:00Z"),
   );
   assert.equal(environment.effectiveSunDirection.z > 0.99, true);
   assert.equal(environment.effectiveMoonDirection.z > 0.9, true);
@@ -1049,9 +1096,9 @@ for (const name of ${softPrivateWidgets}) assert.notEqual(root[name], undefined,
 const effects = new root.SceneGISEnvironmentEffects({ mode: "globe" });
 assert.equal(effects.mode, "globe");
 assert.equal(effects.enabled, false);
-assert.equal(effects.backgroundRadianceScale, 4.0);
+assert.equal(effects.backgroundRadianceScale, 2.5);
 assert.equal(effects.aerialRadianceScale, 1.0);
-assert.equal(effects.surfaceRadianceScale, 10.0);
+assert.equal(effects.surfaceRadianceScale, 1.2);
 assert.equal(effects.showHeightFog, true);
 assert.equal(effects.heightFogDensity, 0.000008);
 assert.equal(effects.heightFogHeightFalloff, 0.0002);
@@ -1067,7 +1114,7 @@ assert.equal(effects.showCrepuscularRays, true);
 assert.equal(effects.showBloom, true);
 assert.equal(effects.showLensFlare, true);
 assert.equal(effects.showMoonlight, true);
-assert.equal(effects.showMoonShadows, true);
+assert.equal("showMoonShadows" in effects, false);
 assert.equal(effects.moonlightIntensity, 1.0);
 assert.equal(effects.bloomThreshold, 10.0);
 assert.equal(effects.bloomIntensity, 0.005);
@@ -1275,9 +1322,9 @@ function verifyDocumentation(engineDirectory) {
     );
   }
   for (const exceptionText of [
-    "The direction mode is not",
-    "An origin is not undefined or a finite value",
-    "Astronomical mode does not define both origin longitude and origin latitude",
+    "方向模式不是",
+    "原点不是 undefined，或不是位于闭区间经纬度范围内的有限值。",
+    "星历模式未同时定义原点经度和纬度。",
   ]) {
     assert.match(environmentDocumentation, new RegExp(exceptionText, "u"));
   }
@@ -1289,11 +1336,11 @@ function verifyDocumentation(engineDirectory) {
     "utf8",
   );
   for (const exceptionText of [
-    'The assigned value is not <code>"manual"</code> or <code>"astronomical"</code>.',
-    "Astronomical mode is selected without both origin longitude and origin latitude.",
-    "The assigned value is neither undefined nor a finite number in <code>[-PI, PI]</code>.",
-    "The assigned value is neither undefined nor a finite number in <code>[-PI/2, PI/2]</code>.",
-    "The value is undefined while astronomical mode is active.",
+    "赋值不是 <code>\"manual\"</code> 或 <code>\"astronomical\"</code>。",
+    "已选择星历模式，但缺少原点经度或纬度。",
+    "赋值既不是 undefined，也不是 <code>[-PI, PI]</code> 内的有限数。",
+    "赋值既不是 undefined，也不是 <code>[-PI/2, PI/2]</code> 内的有限数。",
+    "星历模式启用时此值为 undefined。",
   ]) {
     assert.ok(
       environmentSource.includes(exceptionText),
@@ -1396,9 +1443,15 @@ function verifyTrackingSources(engineDirectory, widgetsDirectory) {
 }
 
 async function verify() {
+  const coreArchive = pack("packages/core");
   const engineArchive = pack("packages/engine");
   const widgetsArchive = pack("packages/widgets");
   const rootArchive = pack(".");
+  assertArchive(coreArchive, [
+    "package/index.js",
+    "package/index.d.ts",
+    "package/Source/PixelFormat.js",
+  ]);
   assertArchive(engineArchive, [
     "package/index.js",
     "package/index.d.ts",
@@ -1433,13 +1486,24 @@ async function verify() {
 
   const nodeModules = path.join(temporaryRoot, "node_modules");
   fs.mkdirSync(nodeModules);
-  linkLocalDependencies(nodeModules);
+  linkLocalDependencies(nodeModules, path.join(repo, "node_modules"));
+  const coreDirectory = path.join(nodeModules, "@cesium/core");
   const engineDirectory = path.join(nodeModules, "@cesium/engine");
   const widgetsDirectory = path.join(nodeModules, "@cesium/widgets");
   const rootDirectory = path.join(nodeModules, "cesium");
+  extract(coreArchive, coreDirectory);
   extract(engineArchive, engineDirectory);
   extract(widgetsArchive, widgetsDirectory);
   extract(rootArchive, rootDirectory);
+  // Preserve the installed workspace layout when npm keeps dependencies local.
+  for (const workspace of ["core", "engine", "widgets"]) {
+    const source = path.join(repo, "packages", workspace, "node_modules");
+    if (fs.existsSync(source)) {
+      const destination = path.join(nodeModules, "@cesium", workspace, "node_modules");
+      fs.mkdirSync(destination);
+      linkLocalDependencies(destination, source);
+    }
+  }
   verifyBrunetonDelivery(
     path.join(
       engineDirectory,
@@ -1512,8 +1576,7 @@ async function verify() {
     assert.match(declarations, /showClouds: boolean;/u);
     assert.match(declarations, /showMoonlight\?: boolean;/u);
     assert.match(declarations, /showMoonlight: boolean;/u);
-    assert.match(declarations, /showMoonShadows\?: boolean;/u);
-    assert.match(declarations, /showMoonShadows: boolean;/u);
+    assert.doesNotMatch(declarations, /\bshowMoonShadows\??:/u);
     assert.match(declarations, /moonlightIntensity\?: number;/u);
     assert.match(declarations, /moonlightIntensity: number;/u);
     assert.match(declarations, /cloudQuality\?: string;/u);
