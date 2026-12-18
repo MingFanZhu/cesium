@@ -1475,8 +1475,8 @@
     {
       "id": "CesiumWidget#terrainProvider",
       "field": "description",
-      "sourceHash": "sha256:84adfdd09110fce100d0673344254184bc801f6a218333166fb8a5a02a7669ca",
-      "text": "为地球提供表面几何体的地形提供者。"
+      "sourceHash": "sha256:fc0cf288fcf2353e702e11e4684d5aeb0aef908c97be78f384b76637c0e03238",
+      "text": "当前场景的地形提供者，负责为球面世界（Globe）或平面世界提供地表几何数据。"
     },
     {
       "id": "CesiumWidget#trackedEntity",
@@ -2927,8 +2927,8 @@
     {
       "id": "Scene#terrainProvider",
       "field": "description",
-      "sourceHash": "sha256:84adfdd09110fce100d0673344254184bc801f6a218333166fb8a5a02a7669ca",
-      "text": "为地球提供表面几何体的地形提供者。"
+      "sourceHash": "sha256:fc0cf288fcf2353e702e11e4684d5aeb0aef908c97be78f384b76637c0e03238",
+      "text": "当前场景的地形提供者，负责为球面世界（Globe）或平面世界提供地表几何数据。"
     },
     {
       "id": "Scene#terrainProviderChanged",
@@ -3695,8 +3695,8 @@
     {
       "id": "Viewer#terrainProvider",
       "field": "description",
-      "sourceHash": "sha256:84adfdd09110fce100d0673344254184bc801f6a218333166fb8a5a02a7669ca",
-      "text": "为地球提供表面几何体的地形提供者。"
+      "sourceHash": "sha256:fc0cf288fcf2353e702e11e4684d5aeb0aef908c97be78f384b76637c0e03238",
+      "text": "当前场景的地形提供者，负责为球面世界（Globe）或平面世界提供地表几何数据。"
     },
     {
       "id": "Viewer#terrainShadows",
