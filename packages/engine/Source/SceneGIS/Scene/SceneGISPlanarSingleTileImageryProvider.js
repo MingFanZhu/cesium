@@ -6,19 +6,19 @@ import SceneGISPlanarUrlTemplateImageryProvider from "./SceneGISPlanarUrlTemplat
 /**
  * 将单张图像映射到整个平面世界。图像像素宽高比可以不同于正方形世界；更高地形层级通过标准祖先纹理变换采样这张零级图像。
  *
- * @alias SceneGISPlanarSingleTileImageryProvider
  * @extends SceneGISPlanarUrlTemplateImageryProvider
- *
- * @param {object} options 初始化选项。
- * @param {string|Resource} options.url 图像 URL 或 Resource。
- * @param {SceneGISPlanarTilingScheme} options.tilingScheme 标准切片方案。
- * @param {number} options.tileWidth 图像原始宽度，单位为像素。
- * @param {number} options.tileHeight 图像原始高度，单位为像素。
- * @param {boolean} [options.hasAlphaChannel=true] 图像是否具有 alpha。
- * @param {Credit|string} [options.credit] 署名。
- * @exception {DeveloperError} 尺寸、URL 或切片方案无效。
  */
 class SceneGISPlanarSingleTileImageryProvider extends SceneGISPlanarUrlTemplateImageryProvider {
+  /**
+   * @param {object} options 初始化选项。
+   * @param {string|Resource} options.url 图像 URL 或 Resource。
+   * @param {SceneGISPlanarTilingScheme} options.tilingScheme 标准切片方案。
+   * @param {number} options.tileWidth 图像原始宽度，单位为像素。
+   * @param {number} options.tileHeight 图像原始高度，单位为像素。
+   * @param {boolean} [options.hasAlphaChannel=true] 图像是否具有 alpha。
+   * @param {Credit|string} [options.credit] 署名。
+   * @exception {DeveloperError} 尺寸、URL 或切片方案无效。
+   */
   constructor(options = {}) {
     if (options.coverageExtent !== undefined) {
       throw new DeveloperError(

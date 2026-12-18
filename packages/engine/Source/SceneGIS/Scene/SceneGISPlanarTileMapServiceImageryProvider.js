@@ -32,23 +32,23 @@ function matches(actual, expected, scale) {
 /**
  * 在标准平面格网中加载 TMS 金字塔。使用 fromUrl 读取并校验 tilemapresource.xml；同步构造函数则使用显式尺寸和层级配置，以及标准 z/x/y.extension 路径。服务行号向北递增，公开地址仍采用西北原点的 XYZ。
  *
- * @alias SceneGISPlanarTileMapServiceImageryProvider
  * @extends SceneGISPlanarUrlTemplateImageryProvider
- *
- * @param {object} options 初始化选项。
- * @param {string|Resource} options.url TMS 目录。
- * @param {SceneGISPlanarTilingScheme} options.tilingScheme 世界的标准切片方案。
- * @param {string} [options.fileExtension="png"] 图像文件扩展名，不含点号。
- * @param {SceneGISPlanarExtent} [options.coverageExtent] 世界米制覆盖范围，不改变瓦片地址。
- * @param {number} [options.minimumLevel=0] 可用最低标准层级。
- * @param {number} [options.maximumLevel] 可用最高层级。
- * @param {number} [options.tileWidth=256] 图像宽度，单位为像素。
- * @param {number} [options.tileHeight=options.tileWidth] 图像高度，单位为像素。
- * @param {boolean} [options.hasAlphaChannel=true] 影像是否具有 alpha。
- * @param {Credit|string} [options.credit] 署名。
- * @exception {DeveloperError} 选项无效。
  */
 class SceneGISPlanarTileMapServiceImageryProvider extends SceneGISPlanarUrlTemplateImageryProvider {
+  /**
+   * @param {object} options 初始化选项。
+   * @param {string|Resource} options.url TMS 目录。
+   * @param {SceneGISPlanarTilingScheme} options.tilingScheme 世界的标准切片方案。
+   * @param {string} [options.fileExtension="png"] 图像文件扩展名，不含点号。
+   * @param {SceneGISPlanarExtent} [options.coverageExtent] 世界米制覆盖范围，不改变瓦片地址。
+   * @param {number} [options.minimumLevel=0] 可用最低标准层级。
+   * @param {number} [options.maximumLevel] 可用最高层级。
+   * @param {number} [options.tileWidth=256] 图像宽度，单位为像素。
+   * @param {number} [options.tileHeight=options.tileWidth] 图像高度，单位为像素。
+   * @param {boolean} [options.hasAlphaChannel=true] 影像是否具有 alpha。
+   * @param {Credit|string} [options.credit] 署名。
+   * @exception {DeveloperError} 选项无效。
+   */
   constructor(options = {}) {
     if (!(typeof options.url === "string" || options.url instanceof Resource)) {
       throw new DeveloperError("options.url must be a string or Resource.");

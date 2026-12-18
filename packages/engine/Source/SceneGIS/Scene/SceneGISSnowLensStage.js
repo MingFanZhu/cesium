@@ -17,15 +17,8 @@ function range(value, name, minimum, maximum) {
  *
  * 随包的灰度冰晶纹理提供霜花图案，首次启用时加载，随原生阶段释放。首次编译期间请求渲染，准备完成后自动显示。没有动画、深度、历史或碰撞通道。这是艺术化磨砂玻璃覆盖，不是结晶生长模拟。不修改雨、地表覆盖、光照、曝光、相机或粒子系统。
  *
- * @alias SceneGISSnowLensStage
  * @extends PostProcessStage
- * @param {object} options 配置。
- * @param {Scene} options.scene 接收此阶段的存活 Scene。
- * @param {string} [options.name] 唯一的原生后处理阶段名称。
- * @param {boolean} [options.enabled=false] 是否执行效果。
- * @param {number} [options.intensity=0.5] 霜冻不透明度，范围 [0,1]；0 不改变输入。
- * @param {number} [options.coverage=0.4] 从屏幕边缘向内延伸的范围，取值 [0,1]；0 不改变输入，1 达到中心。
- * @exception {DeveloperError} 配置违反文档范围或 Scene 所有权。
+ *
  * @example
  * const lens = scene.postProcessStages.add(new Cesium.SceneGISSnowLensStage({
  *   scene, enabled: true, intensity: 0.7, coverage: 0.4
@@ -34,6 +27,15 @@ function range(value, name, minimum, maximum) {
  * scene.postProcessStages.remove(lens);
  */
 class SceneGISSnowLensStage extends PostProcessStage {
+  /**
+   * @param {object} options 配置。
+   * @param {Scene} options.scene 接收此阶段的存活 Scene。
+   * @param {string} [options.name] 唯一的原生后处理阶段名称。
+   * @param {boolean} [options.enabled=false] 是否执行效果。
+   * @param {number} [options.intensity=0.5] 霜冻不透明度，范围 [0,1]；0 不改变输入。
+   * @param {number} [options.coverage=0.4] 从屏幕边缘向内延伸的范围，取值 [0,1]；0 不改变输入，1 达到中心。
+   * @exception {DeveloperError} 配置违反文档范围或 Scene 所有权。
+   */
   constructor(options = {}) {
     const scene = options.scene;
     if (

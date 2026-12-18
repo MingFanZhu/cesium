@@ -17,16 +17,8 @@ function range(value, name, minimum, maximum) {
  *
  * 动画遵循 Scene 时间，冻结时雨滴冻结，时间回退具有确定性。随包提供的 256x256 雨滴折射/高度精灵定义液滴轮廓。原生图像 uniform 在首次启用时加载，并拥有纹理生命周期；后处理缓存拥有输出帧缓冲。用可见场景颜色近似广角反射，不另捕获场景。弯月面只有轻微衰减，没有固定白色高光。首次编译期间请求渲染，准备完成后自动显示。不使用历史或碰撞通道。这是艺术化镜头效果，不是镜头液体模拟。
  *
- * @alias SceneGISRainLensStage
  * @extends PostProcessStage
- * @param {object} options 配置。
- * @param {Scene} options.scene 接收此阶段的存活 Scene。
- * @param {string} [options.name] 唯一的原生后处理阶段名称。
- * @param {boolean} [options.enabled=false] 是否执行效果。
- * @param {number} [options.intensity=0.5] 液滴覆盖度，范围 [0,1]；0 不改变输入。
- * @param {number} [options.dropletSize=36] 液滴尺寸，单位为绘制缓冲区像素，范围 [8,128]。
- * @param {number} [options.distortion=12] 最大折射倍率，单位为像素，范围 [0,40]。
- * @exception {DeveloperError} 配置违反文档范围或 Scene 所有权。
+ *
  * @example
  * const lens = scene.postProcessStages.add(new Cesium.SceneGISRainLensStage({
  *   scene, enabled: true, intensity: 0.7
@@ -35,6 +27,16 @@ function range(value, name, minimum, maximum) {
  * scene.postProcessStages.remove(lens);
  */
 class SceneGISRainLensStage extends PostProcessStage {
+  /**
+   * @param {object} options 配置。
+   * @param {Scene} options.scene 接收此阶段的存活 Scene。
+   * @param {string} [options.name] 唯一的原生后处理阶段名称。
+   * @param {boolean} [options.enabled=false] 是否执行效果。
+   * @param {number} [options.intensity=0.5] 液滴覆盖度，范围 [0,1]；0 不改变输入。
+   * @param {number} [options.dropletSize=36] 液滴尺寸，单位为绘制缓冲区像素，范围 [8,128]。
+   * @param {number} [options.distortion=12] 最大折射倍率，单位为像素，范围 [0,40]。
+   * @exception {DeveloperError} 配置违反文档范围或 Scene 所有权。
+   */
   constructor(options = {}) {
     const scene = options.scene;
     if (

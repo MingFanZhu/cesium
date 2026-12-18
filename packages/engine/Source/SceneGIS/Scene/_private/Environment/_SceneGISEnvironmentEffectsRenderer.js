@@ -371,8 +371,12 @@ function canUsePagedColorRange(renderer, command) {
   );
 }
 
-// SGP-0008 executes the returned command. Both pending effects and empty
-// instance ranges must bypass Context.draw (zero instances draw once).
+/**
+ * SGP-0008 executes the returned command. Both pending effects and empty
+ * instance ranges must bypass Context.draw (zero instances draw once).
+ * @extends DrawCommand
+ * @private
+ */
 class EmptyForwardCommand extends DrawCommand {
   execute() {}
 }

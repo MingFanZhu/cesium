@@ -226,7 +226,11 @@ function removePrimitive(collection, primitive) {
   }
 }
 
-// Automatic light markers have no feature identity and must leave GIS picking to the scene.
+/**
+ * Automatic light markers have no feature identity and must leave GIS picking to the scene.
+ * @extends PointPrimitiveCollection
+ * @private
+ */
 class EmitterPoints extends PointPrimitiveCollection {
   update(frameState) {
     if (frameState.passes.render && !frameState.passes.pick) {

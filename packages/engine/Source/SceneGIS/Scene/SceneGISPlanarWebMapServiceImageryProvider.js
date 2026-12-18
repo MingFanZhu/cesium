@@ -5,26 +5,7 @@ import SceneGISPlanarUrlTemplateImageryProvider from "./SceneGISPlanarUrlTemplat
 /**
  * 按平面瓦片范围加载 WMS GetMap 图像。坐标以米为单位，按配置的 CRS 发送，不执行投影或重投影。任意 CRS 标识不隐含坐标轴定义，因此 WMS 1.3.0 轴顺序须显式配置。
  *
- * @alias SceneGISPlanarWebMapServiceImageryProvider
  * @extends SceneGISPlanarUrlTemplateImageryProvider
- *
- * @param {object} options 初始化选项。
- * @param {string|Resource} options.url WMS 服务端点。
- * @param {string} options.layers 以逗号分隔的图层名。
- * @param {SceneGISPlanarTilingScheme} options.tilingScheme 世界的标准切片方案。
- * @param {object} [options.parameters] WMS 参数，包含 version、styles、format、transparent 和 time。
- * @param {string} [options.crs] WMS 1.3.0 CRS，默认 coordinateSystem.crs。
- * @param {string} [options.srs] WMS 1.1.1 SRS，默认 coordinateSystem.crs。
- * @param {"xy"|"yx"} [options.axisOrder="xy"] WMS 1.3.0 BBOX 轴顺序，WMS 1.1.1 始终使用 XY。
- * @param {SceneGISPlanarExtent} [options.coverageExtent] 世界米制覆盖范围，不改变瓦片地址。
- * @param {number} [options.minimumLevel=0] 可用最低标准层级。
- * @param {number} [options.maximumLevel] 可用最高层级。
- * @param {number} [options.tileWidth=256] 图像宽度，单位为像素。
- * @param {number} [options.tileHeight=options.tileWidth] 图像高度，单位为像素。
- * @param {string|string[]} [options.subdomains="abc"] URL 子域。
- * @param {boolean} [options.hasAlphaChannel=true] 影像是否具有 alpha。
- * @param {Credit|string} [options.credit] 署名。
- * @exception {DeveloperError} 图层、CRS、版本或轴顺序无效。
  *
  * @example
  * world.imageryLayers.addImageryProvider(new SceneGISPlanarWebMapServiceImageryProvider({
@@ -34,6 +15,25 @@ import SceneGISPlanarUrlTemplateImageryProvider from "./SceneGISPlanarUrlTemplat
  * }));
  */
 class SceneGISPlanarWebMapServiceImageryProvider extends SceneGISPlanarUrlTemplateImageryProvider {
+  /**
+   * @param {object} options 初始化选项。
+   * @param {string|Resource} options.url WMS 服务端点。
+   * @param {string} options.layers 以逗号分隔的图层名。
+   * @param {SceneGISPlanarTilingScheme} options.tilingScheme 世界的标准切片方案。
+   * @param {object} [options.parameters] WMS 参数，包含 version、styles、format、transparent 和 time。
+   * @param {string} [options.crs] WMS 1.3.0 CRS，默认 coordinateSystem.crs。
+   * @param {string} [options.srs] WMS 1.1.1 SRS，默认 coordinateSystem.crs。
+   * @param {"xy"|"yx"} [options.axisOrder="xy"] WMS 1.3.0 BBOX 轴顺序，WMS 1.1.1 始终使用 XY。
+   * @param {SceneGISPlanarExtent} [options.coverageExtent] 世界米制覆盖范围，不改变瓦片地址。
+   * @param {number} [options.minimumLevel=0] 可用最低标准层级。
+   * @param {number} [options.maximumLevel] 可用最高层级。
+   * @param {number} [options.tileWidth=256] 图像宽度，单位为像素。
+   * @param {number} [options.tileHeight=options.tileWidth] 图像高度，单位为像素。
+   * @param {string|string[]} [options.subdomains="abc"] URL 子域。
+   * @param {boolean} [options.hasAlphaChannel=true] 影像是否具有 alpha。
+   * @param {Credit|string} [options.credit] 署名。
+   * @exception {DeveloperError} 图层、CRS、版本或轴顺序无效。
+   */
   constructor(options = {}) {
     if (typeof options.layers !== "string" || options.layers.length === 0) {
       throw new DeveloperError("options.layers must be a non-empty string.");

@@ -31,27 +31,7 @@ function copyDimensions(value) {
 /**
  * 在平面世界中通过 KVP 或 REST 资源模板加载 WMTS 影像。所选矩阵集须匹配世界的单根、北侧原点四叉树。矩阵标签将标准层级映射到服务标识，不进行 CRS 转换。
  *
- * @alias SceneGISPlanarWebMapTileServiceImageryProvider
  * @extends SceneGISPlanarUrlTemplateImageryProvider
- *
- * @param {object} options 初始化选项。
- * @param {string|Resource} options.url WMTS 端点或 REST 模板。
- * @param {SceneGISPlanarTilingScheme} options.tilingScheme 世界的标准切片方案。
- * @param {string} options.layer WMTS 图层标识。
- * @param {string} options.style WMTS 样式标识。
- * @param {string} options.tileMatrixSetID 瓦片矩阵集标识。
- * @param {string[]} [options.tileMatrixLabels] 按标准层级索引的矩阵标识。
- * @param {string} [options.format="image/jpeg"] 图像 MIME 类型。
- * @param {object} [options.dimensions] 静态维度名称和值；赋予新对象可重新加载瓦片。
- * @param {SceneGISPlanarExtent} [options.coverageExtent] 世界米制覆盖范围，不改变瓦片地址。
- * @param {number} [options.minimumLevel=0] 可用最低标准层级。
- * @param {number} [options.maximumLevel] 最高层级，默认最后一个标签或 maximumSafeLevel。
- * @param {number} [options.tileWidth=256] 图像宽度，单位为像素。
- * @param {number} [options.tileHeight=options.tileWidth] 图像高度，单位为像素。
- * @param {string|string[]} [options.subdomains="abc"] URL 子域。
- * @param {boolean} [options.hasAlphaChannel=true] 影像是否具有 alpha。
- * @param {Credit|string} [options.credit] 署名。
- * @exception {DeveloperError} 缺少必需选项或层级映射无效。
  *
  * @example
  * const provider = new SceneGISPlanarWebMapTileServiceImageryProvider({
@@ -61,6 +41,26 @@ function copyDimensions(value) {
  * world.imageryLayers.addImageryProvider(provider);
  */
 class SceneGISPlanarWebMapTileServiceImageryProvider extends SceneGISPlanarUrlTemplateImageryProvider {
+  /**
+   * @param {object} options 初始化选项。
+   * @param {string|Resource} options.url WMTS 端点或 REST 模板。
+   * @param {SceneGISPlanarTilingScheme} options.tilingScheme 世界的标准切片方案。
+   * @param {string} options.layer WMTS 图层标识。
+   * @param {string} options.style WMTS 样式标识。
+   * @param {string} options.tileMatrixSetID 瓦片矩阵集标识。
+   * @param {string[]} [options.tileMatrixLabels] 按标准层级索引的矩阵标识。
+   * @param {string} [options.format="image/jpeg"] 图像 MIME 类型。
+   * @param {object} [options.dimensions] 静态维度名称和值；赋予新对象可重新加载瓦片。
+   * @param {SceneGISPlanarExtent} [options.coverageExtent] 世界米制覆盖范围，不改变瓦片地址。
+   * @param {number} [options.minimumLevel=0] 可用最低标准层级。
+   * @param {number} [options.maximumLevel] 最高层级，默认最后一个标签或 maximumSafeLevel。
+   * @param {number} [options.tileWidth=256] 图像宽度，单位为像素。
+   * @param {number} [options.tileHeight=options.tileWidth] 图像高度，单位为像素。
+   * @param {string|string[]} [options.subdomains="abc"] URL 子域。
+   * @param {boolean} [options.hasAlphaChannel=true] 影像是否具有 alpha。
+   * @param {Credit|string} [options.credit] 署名。
+   * @exception {DeveloperError} 缺少必需选项或层级映射无效。
+   */
   constructor(options = {}) {
     for (const key of ["layer", "style", "tileMatrixSetID"]) {
       if (

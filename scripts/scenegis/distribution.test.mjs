@@ -164,7 +164,11 @@ void [scene, world, viewer, VERSION, I3SLayer, Panorama];
 globalThis.SCENEGIS_BASE_URL = "/vendor/SceneGIS/";
 const position = new SceneGIS.Cartesian3(1, 2, 3);
 const options: SceneGIS.Viewer.ConstructorOptions = { baseLayer: false };
-void [position, options, SceneGIS.VERSION];
+declare const world: SceneGIS.SceneGISWorld;
+const loaded: boolean = world.tilesLoaded;
+// @ts-expect-error Only the world implementation updates tile readiness.
+world.tilesLoaded = true;
+void [position, options, loaded, SceneGIS.VERSION];
 `,
     );
     const program = ts.createProgram(

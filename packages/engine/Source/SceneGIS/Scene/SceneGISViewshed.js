@@ -10,28 +10,8 @@ import fragmentShader from "../../Shaders/SceneGIS/Viewshed/SceneGISViewshed.js"
  *
  * 不透明和 alpha 掩码的显式源，以及可选 World 地形可遮挡；地形裙边、注记、分类与透明介质不遮挡。瓦片选择使用观察者视图，与 Scene 共享已加载几何。覆盖等待或失败时保持原画面。analysisReady 表示观察者覆盖，继承的 ready 仅表示后处理资源。精度受分辨率和源 LOD 限制，不是精确几何查询。不支持随相机缩放的模型（minimumPixelSize）、冻结瓦片遍历或立体渲染。此首版分析 API 为实验性。
  *
- * @alias SceneGISViewshed
  * @extends PostProcessStage
- * @param {object} options 配置。
- * @param {Scene} options.scene 存活的 SCENE3D Scene。
- * @param {Globe|SceneGISWorld} options.world 挂载到 scene 的精确 World。
- * @param {Cartesian3} options.position 观察者位置，单位为 World 米。
- * @param {Cartesian3} options.direction 观察者前向方向。
- * @param {Cartesian3} options.up 观察者向上方向，不得与 direction 平行。
- * @param {number} [options.distance=1000] 最大径向距离，单位为米。
- * @param {number} [options.near=0.5] 近裁剪距离，单位为米。
- * @param {number} [options.horizontalAngle=Math.PI/2] 水平角，单位为弧度，介于 0 和 PI 之间。
- * @param {number} [options.verticalAngle=Math.PI/3] 竖直角，单位为弧度，介于 0 和 PI 之间。
- * @param {number} [options.resolution=1024] 正方形观察者深度图尺寸。
- * @param {Array<Model|Cesium3DTileset|SceneGISS3MLayer|Primitive|SceneGISPlanarPrimitive>} [options.sources=[]] 借用 scene.primitives 中的显式遮挡物。
- * @param {boolean} [options.terrain=true] 包含绑定 World 的表面。
- * @param {number} [options.depthBias=0.1] 观察者深度比较容差，单位为米。
- * @param {Color} [options.visibleColor=Color.GREEN] 可见覆盖色与不透明度。
- * @param {Color} [options.hiddenColor=Color.RED] 被遮挡覆盖色与不透明度。
- * @param {boolean} [options.enabled=true] 是否选择、捕获并显示。
- * @param {boolean} [options.showFrustum=false] 独立于 enabled 显示观察者范围轮廓。
- * @param {string} [options.name] 唯一的原生后处理阶段名称。
- * @exception {DeveloperError} 几何无效、源不支持或 Scene/World 不匹配。
+ *
  * @example
  * const analysis = scene.postProcessStages.add(new Cesium.SceneGISViewshed({
  *   scene, world: scene.world, position, direction, up,
@@ -42,6 +22,28 @@ import fragmentShader from "../../Shaders/SceneGIS/Viewshed/SceneGISViewshed.js"
  * scene.postProcessStages.remove(analysis);
  */
 class SceneGISViewshed extends PostProcessStage {
+  /**
+   * @param {object} options 配置。
+   * @param {Scene} options.scene 存活的 SCENE3D Scene。
+   * @param {Globe|SceneGISWorld} options.world 挂载到 scene 的精确 World。
+   * @param {Cartesian3} options.position 观察者位置，单位为 World 米。
+   * @param {Cartesian3} options.direction 观察者前向方向。
+   * @param {Cartesian3} options.up 观察者向上方向，不得与 direction 平行。
+   * @param {number} [options.distance=1000] 最大径向距离，单位为米。
+   * @param {number} [options.near=0.5] 近裁剪距离，单位为米。
+   * @param {number} [options.horizontalAngle=Math.PI/2] 水平角，单位为弧度，介于 0 和 PI 之间。
+   * @param {number} [options.verticalAngle=Math.PI/3] 竖直角，单位为弧度，介于 0 和 PI 之间。
+   * @param {number} [options.resolution=1024] 正方形观察者深度图尺寸。
+   * @param {Array<Model|Cesium3DTileset|SceneGISS3MLayer|Primitive|SceneGISPlanarPrimitive>} [options.sources=[]] 借用 scene.primitives 中的显式遮挡物。
+   * @param {boolean} [options.terrain=true] 包含绑定 World 的表面。
+   * @param {number} [options.depthBias=0.1] 观察者深度比较容差，单位为米。
+   * @param {Color} [options.visibleColor=Color.GREEN] 可见覆盖色与不透明度。
+   * @param {Color} [options.hiddenColor=Color.RED] 被遮挡覆盖色与不透明度。
+   * @param {boolean} [options.enabled=true] 是否选择、捕获并显示。
+   * @param {boolean} [options.showFrustum=false] 独立于 enabled 显示观察者范围轮廓。
+   * @param {string} [options.name] 唯一的原生后处理阶段名称。
+   * @exception {DeveloperError} 几何无效、源不支持或 Scene/World 不匹配。
+   */
   constructor(options = {}) {
     const state = Observer.create(options);
     state.visible = Color.clone(
