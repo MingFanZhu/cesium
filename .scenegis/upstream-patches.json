@@ -384,7 +384,7 @@
       ],
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISViewshedSpec.js",
-        "packages/engine/Specs/SceneGIS/Scene/SceneGISViewshedDepthSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISObserverDepthSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISGaussianVideoProjectionSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0176-observer-viewshed.md",
