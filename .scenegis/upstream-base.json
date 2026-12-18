@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "repository": "CesiumGS/cesium",
-  "tag": "1.148",
-  "commit": "8c60ed312a1935a2fc6e22b6dcd1d6449bb8916c"
+  "tag": "1.148.1",
+  "commit": "04544f78de646f72e4c1420523e7d79d7a8888fa"
 }
