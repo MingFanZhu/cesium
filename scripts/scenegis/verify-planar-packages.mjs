@@ -12,6 +12,7 @@ const repo = path.resolve(process.cwd());
 const temporaryRoot = fs.mkdtempSync(
   path.join(os.tmpdir(), "scenegis-package-smoke-"),
 );
+const workspaces = ["core", "gltf", "engine", "widgets"];
 const publicEngine = [
   "SceneGISEnvironmentEffects",
   "SceneGISWorld",
@@ -715,7 +716,7 @@ function linkLocalDependencies(nodeModules, sourceRoot) {
       })) {
         if (
           entry.name === "@cesium" &&
-          ["core", "engine", "widgets"].includes(scoped.name)
+          workspaces.includes(scoped.name)
         ) {
           continue;
         }
@@ -784,11 +785,15 @@ function consumerSource(moduleSyntax) {
     return `
 import assert from "node:assert/strict";
 import * as core from "@cesium/core";
+import * as gltf from "@cesium/gltf";
 import * as engine from "@cesium/engine";
 import * as widgets from "@cesium/widgets";
 import * as root from "cesium";
 const publicSceneGIS = (module) => Object.keys(module).filter((name) => name.startsWith("SceneGIS") && !name.startsWith("_")).sort();
 assert.equal(root.Cartesian3, core.Cartesian3);
+assert.equal(root.getNodeTransform, gltf.getNodeTransform);
+assert.equal(root.parseGlb, gltf.parseGlb);
+assert.deepEqual(gltf.getNodeTransform({translation: [4, 5, 6]}).slice(12), [4, 5, 6, 1]);
 assert.equal(root.PixelFormat, core.PixelFormat);
 assert.equal(core.PixelFormat.isColorFormat(core.PixelFormat.RG), true);
 assert.equal(typeof widgets.Viewer, "function");
@@ -1444,6 +1449,7 @@ function verifyTrackingSources(engineDirectory, widgetsDirectory) {
 
 async function verify() {
   const coreArchive = pack("packages/core");
+  const gltfArchive = pack("packages/gltf");
   const engineArchive = pack("packages/engine");
   const widgetsArchive = pack("packages/widgets");
   const rootArchive = pack(".");
@@ -1451,6 +1457,12 @@ async function verify() {
     "package/index.js",
     "package/index.d.ts",
     "package/Source/PixelFormat.js",
+  ]);
+  assertArchive(gltfArchive, [
+    "package/index.js",
+    "package/index.d.ts",
+    "package/Source/getNodeTransform.js",
+    "package/Source/parseGlb.js",
   ]);
   assertArchive(engineArchive, [
     "package/index.js",
@@ -1488,15 +1500,27 @@ async function verify() {
   fs.mkdirSync(nodeModules);
   linkLocalDependencies(nodeModules, path.join(repo, "node_modules"));
   const coreDirectory = path.join(nodeModules, "@cesium/core");
+  const gltfDirectory = path.join(nodeModules, "@cesium/gltf");
   const engineDirectory = path.join(nodeModules, "@cesium/engine");
   const widgetsDirectory = path.join(nodeModules, "@cesium/widgets");
   const rootDirectory = path.join(nodeModules, "cesium");
   extract(coreArchive, coreDirectory);
+  extract(gltfArchive, gltfDirectory);
   extract(engineArchive, engineDirectory);
   extract(widgetsArchive, widgetsDirectory);
   extract(rootArchive, rootDirectory);
+  const enginePackage = JSON.parse(
+    fs.readFileSync(path.join(engineDirectory, "package.json"), "utf8"),
+  );
+  assert.ok(enginePackage.dependencies.earcut, "Vector tile geometry imports earcut directly");
+  const decoder = "ThirdParty/draco_decoder.wasm";
+  const prepared = fs.readFileSync(path.join(engineDirectory, "Source", decoder));
+  assert.ok(
+    prepared.equals(fs.readFileSync(path.join(rootDirectory, "Build/Cesium", decoder))),
+    "The release and engine must ship the same prepared Draco decoder",
+  );
   // Preserve the installed workspace layout when npm keeps dependencies local.
-  for (const workspace of ["core", "engine", "widgets"]) {
+  for (const workspace of workspaces) {
     const source = path.join(repo, "packages", workspace, "node_modules");
     if (fs.existsSync(source)) {
       const destination = path.join(nodeModules, "@cesium", workspace, "node_modules");

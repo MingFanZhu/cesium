@@ -303,6 +303,7 @@ Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
   /**
    * 接受与网格 3D Tiles 相同的压平配置。修改后随新的排序在正常渲染帧生效。
    * 配置由调用方持有，可赋值 undefined 解除。
+   * @memberof SceneGISGaussianSegmentedPrimitive.prototype
    * @type {SceneGISModelFlatten|undefined}
    * @exception {DeveloperError} 传入其它类型的自定义着色器。
    */
@@ -322,6 +323,7 @@ Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
   /**
    * 对片元施加剖切的平面集合。平面定义在图元的有效源坐标系中，集合的 modelMatrix 叠加在该坐标系上。
    * 图元在集合被移除、替换或图元销毁时销毁集合。
+   * @memberof SceneGISGaussianSegmentedPrimitive.prototype
    * @type {ClippingPlaneCollection|undefined}
    */
   clippingPlanes: {
@@ -338,6 +340,7 @@ Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
   /**
    * 以世界坐标定义的多边形裁剪集合。平面世界使用绝对米制 XY，球面世界使用 ECEF。
    * 图元在集合被移除、替换或图元销毁时销毁集合。
+   * @memberof SceneGISGaussianSegmentedPrimitive.prototype
    * @type {ClippingPolygonCollection|undefined}
    */
   clippingPolygons: {

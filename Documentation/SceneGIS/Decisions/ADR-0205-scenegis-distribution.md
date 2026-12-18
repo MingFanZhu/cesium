@@ -43,18 +43,18 @@ custom tags. SDK consumers use the package ESM and metadata only.
 
 ## Verification and upgrade boundary
 
-Since Cesium 1.146 the branded build runs core, engine and widgets in dependency
-order. Type and documentation discovery use the original core symbols, excluding
-the deprecated engine compatibility modules as the combined build does.
-SGP-0073 stays in the root bundler. SGP-0074 follows `copyFiles` into
-`scripts/build-utilities.js`. Installed checks use all three workspace tarballs
-alongside the root package.
+As of Cesium 1.147 the branded build runs core, gltf, engine and widgets in
+dependency order. Type and documentation discovery follow the same four workspaces.
+Use original core symbols, skip deprecated engine compatibility modules and
+keep internal glTF helpers out of the public documentation. Installed checks
+use all four workspace tarballs alongside the root package. SGP-0073 stays
+in the root bundler and SGP-0074 follows `copyFiles` in `scripts/build-utilities.js`.
 
-Cesium 1.146 parses the core compatibility list with LF-only section separators.
-On CRLF checkouts this produces invalid engine declarations and stops both type
-and branded builds. SGP-0081 applies the separator fix from upstream #13936 in
-`gulpfile.js` until the shared reader lands in 1.147. Check that declaration
-aliases match shipped compatibility modules before retiring this patch.
+Cesium 1.146 parsed the core compatibility list with LF-only section separators.
+SGP-0081 backported the separator fix for CRLF checkouts. Retired in 1.147 after
+upstream #13936 introduced the shared `readNeedsShimList` reader. On Windows all
+149 declaration aliases matched the shipped compatibility modules. Keep the
+equivalence test independent of the number of modules in future releases.
 
 Retain native build, release and type checks. Verify exported public declaration values,
 both globals/module imports, actual Worker/WASM/images at root and nested mounts, both

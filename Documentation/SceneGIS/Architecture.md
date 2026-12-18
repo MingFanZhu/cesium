@@ -9,8 +9,8 @@
 官方基线的机器可读来源是 [upstream-base.json](../../.scenegis/upstream-base.json)：
 
 - 上游仓库：`CesiumGS/cesium`
-- 上游版本：`1.146`
-- 上游提交：`b8d3a36fe98a3e432eb89253c95d5f20e605e0f1`
+- 上游版本：`1.147`
+- 上游提交：`2aaf1daa6b9be58fb087fdc9f05f2f4d7ee37a87`
 - 产品开发分支：`scenegis/develop`
 
 远程与分支模型：
@@ -187,6 +187,8 @@ Jasmine 测试保留在各 workspace 的 `Specs/SceneGIS/`。既有 `packages/sa
 
 各工作区由自己的 `scripts/build.js` 指定源码范围，[共享构建工具](../../scripts/build-utilities.js)按文件 basename 生成工作区入口。
 [根构建器](../../scripts/build.js)合成扁平 API，目录不会形成命名空间。根入口使用 core 的真实定义，排除 engine 的弃用代理。
+原生组合包和 SceneGIS 品牌包按 core、gltf、engine、widgets 的依赖顺序构建。
+`@cesium/gltf` 承载上游 glTF 处理工具，组合包的公开文档和声明继续过滤 `@internal`。
 SceneGIS 扩展仍由 engine 和 widgets 承载。使用迁入 core 的原生模块时从 `@cesium/core` 具名导入，避免经由 engine 的兼容代理取得第二个对象。
 
 SceneGIS 当前采用以下策略：

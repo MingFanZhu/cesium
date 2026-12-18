@@ -7,7 +7,7 @@ export async function getDistributionSymbols() {
   const names = new Set(["VERSION"]);
   const aliases = new Map();
   const sources = new Map();
-  for (const workspace of ["core", "engine", "widgets"]) {
+  for (const workspace of ["core", "gltf", "engine", "widgets"]) {
     const filename = `packages/${workspace}/index.js`;
     const file = ts.createSourceFile(
       filename,

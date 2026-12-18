@@ -398,7 +398,7 @@ const roots = new Set([
   "HomeButton",
   "HomeButtonViewModel",
   "HybridScreenSpacePanCameraController",
-  "I3sBslExplorerViewModel",
+  "I3SBuildingSceneLayerExplorerViewModel",
   "I3SBuildingSceneLayerExplorer",
   "InfoBox",
   "InfoBoxViewModel",
@@ -886,7 +886,7 @@ test("geometric prose preserves packing, winding, parameter time and verified li
     /对跖位置/,
   );
   assert.match(
-    lookup.get("HeadingPitchRange").description,
+    lookup.get("HeadingPitchRange").classdesc,
     /正值位于平面下方，负值位于平面上方/,
   );
   assert.match(lookup.get("QuaternionSpline").description, /不保证.*连续性/);

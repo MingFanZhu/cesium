@@ -4,7 +4,7 @@
     {
       "id": "SGP-0081",
       "title": "Honor Windows section breaks when generating deprecated core declarations",
-      "status": "active",
+      "status": "retired",
       "reason": "Cesium 1.146 reads past NEEDS SHIM on CRLF checkouts and emits invalid TypeScript declarations for the EXCLUDED sections. Match the section separator in upstream PR #13936.",
       "risk": "low",
       "files": [
@@ -17,7 +17,7 @@
         "scripts/scenegis/distribution.test.mjs"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0205-scenegis-distribution.md",
-      "removalCondition": "Retire at Cesium 1.147 once the native reader handles CRLF and the engine declaration aliases match the shipped compatibility modules."
+      "removalCondition": "Retired in 1.147. Upstream #13936 supplies a CRLF-aware shared reader. All 149 compatibility aliases matched the shipped modules on Windows."
     },
     {
       "id": "SGP-0080",
@@ -1070,15 +1070,15 @@
     },
     {
       "id": "SGP-0011",
-      "title": "Declare the independent vector-tile style frontend dependency",
+      "title": "Declare direct SceneGIS vector tile dependencies in the engine",
       "status": "active",
-      "reason": "SceneGIS vector tiles require an independently versioned style validator and expression frontend, separate from Cesium experimental MVT support.",
+      "reason": "SceneGIS vector tiles use an independent style frontend and directly import earcut for fill and extrusion triangulation (ADR-0059). Cesium 1.147 moved its earcut dependency to core.",
       "risk": "medium",
       "files": [
         {
           "path": "packages/engine/package.json",
           "markerMode": "manifest-only",
-          "reason": "JSON dependency declarations and license-generator input cannot contain paired comments."
+          "reason": "The JSON list cannot contain paired comments. Keep the style frontend and earcut together in this manifest-only entry. The native license inventory already includes earcut 3.0.2."
         },
         {
           "path": "ThirdParty.extra.json",
@@ -1087,10 +1087,12 @@
         }
       ],
       "tests": [
-        "packages/engine/Specs/SceneGIS/Core/SceneGISVectorTileStyleSpec.js"
+        "packages/engine/Specs/SceneGIS/Core/SceneGISVectorTileStyleSpec.js",
+        "packages/engine/Specs/SceneGIS/Core/_private/_SceneGISVectorTileGeometrySpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISVectorExtrusionSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0058-vector-tile-frontend-contract.md",
-      "removalCondition": "Retire if the independent style frontend dependency is removed or upstream declares the exact required dependency and delivery metadata."
+      "removalCondition": "Review each dependency separately. Remove the local earcut declaration if the engine stops importing it or upstream declares it directly again. Remove the style dependency and license entry when unused or supplied upstream. Retire after both differences disappear."
     },
     {
       "id": "SGP-0012",
@@ -1690,7 +1692,7 @@
     {
       "id": "SGP-0061",
       "title": "Keep Draco Node filesystem imports external in browser workers",
-      "status": "active",
+      "status": "retired",
       "reason": "Draco 1.5.9 uses require('node:fs') in its guarded Node branch. The native browser worker bundler only excludes bare fs and path, so fresh installs allowed by the existing dependency range fail during buildEngine. Extend only the confirmed external name without changing the browser platform or decoder.",
       "risk": "low",
       "files": [
@@ -1703,7 +1705,7 @@
         "scripts/scenegis/draco-worker-build.test.mjs"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0171-draco-worker-node-fs-build.md",
-      "removalCondition": "The upstream worker bundler accepts Draco's guarded node:fs import, or the dependency no longer includes that Node branch."
+      "removalCondition": "Retired in 1.147. Upstream PR #13937 pins draco3d to 1.5.7. Its decoder requires only fs and path and passed both native worker builds and real WASM decoding without the node:fs exception."
     },
     {
       "id": "SGP-0062",

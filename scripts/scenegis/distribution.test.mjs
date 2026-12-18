@@ -75,6 +75,7 @@ test("delivered public declaration values exist in the single ESM entry", async 
     "Scene",
     "ImageryLayer",
     "I3SLayer",
+    "IonAssetElementService",
     "Panorama",
     "VERSION",
     "Viewer",

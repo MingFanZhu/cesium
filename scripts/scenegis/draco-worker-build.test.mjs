@@ -35,7 +35,6 @@ test("browser worker builds keep Node imports dormant and decode real Draco data
 if (typeof process === "object" && process.versions?.node) {
   require("fs");
   require("path");
-  require("node:fs");
   throw new Error("The browser worker entered a Node-only branch.");
 }
 `,
@@ -67,7 +66,11 @@ self.decodeFixture = async (wasmBinary, bytes) => {
 `,
     );
     const wasm = new Uint8Array(
-      await readFile(path.join(dracoRoot, "draco_decoder.wasm")),
+      await readFile(
+        process.env.SCENEGIS_DRACO_ROOT
+          ? path.join(dracoRoot, "draco_decoder.wasm")
+          : path.join(repository, "packages/engine/Source/ThirdParty/draco_decoder.wasm"),
+      ),
     );
     const bytes = new Int8Array(
       await readFile(path.join(dracoRoot, "bunny.drc")),

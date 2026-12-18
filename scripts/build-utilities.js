@@ -491,9 +491,7 @@ export async function bundleWorkers(options) {
   const workers = globSync("packages/engine/Source/Workers/*.js");
   const workerConfig = defaultESBuildOptions();
   workerConfig.bundle = true;
-  // SCENEGIS_PATCH_BEGIN SGP-0061: Draco keeps node:fs inside its Node-only branch.
-  workerConfig.external = ["fs", "path", "node:fs"];
-  // SCENEGIS_PATCH_END SGP-0061
+  workerConfig.external = ["fs", "path"];
 
   if (options.iife) {
     let contents = ``;
