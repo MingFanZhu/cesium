@@ -30,6 +30,7 @@ import {
   destroyObject,
 } from "@cesium/core";
 import TerrainQuantization from "../Core/TerrainQuantization.js";
+import VectorProvider from "../Core/VectorProvider.js";
 import Buffer from "../Renderer/Buffer.js";
 import BufferUsage from "../Renderer/BufferUsage.js";
 import ContextLimits from "../Renderer/ContextLimits.js";
@@ -69,7 +70,7 @@ import sceneGISGlobeMaterial from "../SceneGIS/Scene/_private/_SceneGISGlobeMate
 /** @import TerrainMesh from "../Core/TerrainMesh.js"; */
 /** @import TerrainProvider from "../Core/TerrainProvider.js"; */
 /** @import TilingScheme from "../Core/TilingScheme.js"; */
-/** @import VectorProvider, { VectorTileData } from "../Core/VectorProvider.js"; */
+/** @import { VectorTileData } from "../Core/VectorProvider.js"; */
 /** @import { GlobeSurfaceShaderSetOptions } from "./GlobeSurfaceShaderSet.js"; */
 
 /**
@@ -2734,6 +2735,7 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
     maxTextures -= 3;
   }
 
+  maxTextures -= VectorProvider.getTextureCount(surfaceTile.vectorData);
   maxTextures -= globeTranslucencyState.numberOfTextureUniforms;
   // SCENEGIS_PATCH_BEGIN SGP-0051: Reserve surface and companion-transparency samplers before imagery batching.
   maxTextures = sceneGISGlobeMaterial(
@@ -2746,6 +2748,8 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
     frameState,
   );
   // SCENEGIS_PATCH_END SGP-0051
+
+  maxTextures = Math.max(maxTextures, 1);
 
   const mesh = surfaceTile.renderedMesh;
   let rtc = mesh.center;
@@ -3288,6 +3292,9 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
     // trim texture array to the used length so we don't end up using old textures
     // which might get destroyed eventually
     uniformMapProperties.dayTextures.length = numberOfDayTextures;
+    // Vectors draw over all imagery, so only the final blended pass applies them.
+    const applyVectors =
+      imageryIndex >= imageryLen && surfaceTile.vectorData?.show === true;
     uniformMapProperties.waterMask = waterMaskTexture;
     Cartesian4.clone(
       waterMaskTranslationAndScale,
@@ -3375,6 +3382,7 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
     surfaceShaderSetOptions.colorToAlpha = applyColorToAlpha;
     surfaceShaderSetOptions.showUndergroundColor = showUndergroundColor;
     surfaceShaderSetOptions.translucent = translucent;
+    surfaceShaderSetOptions.applyVectors = applyVectors;
 
     let count = surfaceTile.renderedMesh.indices.length;
     if (!showSkirts) {
@@ -3385,7 +3393,7 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
       surfaceShaderSetOptions,
     );
     // Draped vectors are picked through the surface; zero elsewhere keeps the globe unpickable.
-    command.pickId = surfaceTile.vectorData?.show
+    command.pickId = applyVectors
       ? "vectorPickColorOver(vec4(0.0))"
       : undefined;
     command.castShadows = castShadows;
