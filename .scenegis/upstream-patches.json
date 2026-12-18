@@ -2,6 +2,25 @@
   "schemaVersion": 1,
   "patches": [
     {
+      "id": "SGP-0083",
+      "title": "Complete the shared Gaussian worker initialization in the load spec",
+      "status": "active",
+      "reason": "The load test reaches tile readiness before the shared splat processors have finished loading WASM. The next test clears pending requests and leaves both native and deferred Gaussian tests with a cached cancellation. Let the first primitive finish sorting before teardown.",
+      "risk": "low",
+      "files": [
+        {
+          "path": "packages/engine/Specs/Scene/GaussianSplatPrimitiveSpec.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "packages/engine/Specs/Scene/GaussianSplatPrimitiveSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGaussianSpec.js"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md",
+      "removalCondition": "Remove when native Gaussian tests finish shared processor initialization or isolate request cleanup so a later test cannot cancel the shared WASM request."
+    },
+    {
       "id": "SGP-0082",
       "title": "Check TypeScript references before restoring API Extractor names",
       "status": "active",

@@ -93,6 +93,13 @@ describe(
 
       expect(tile.content).toBeDefined();
       expect(tile.content instanceof GaussianSplat3DTileContent).toBe(true);
+
+      // SCENEGIS_PATCH_BEGIN SGP-0083: Finish shared WASM loading before the next scheduler reset.
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return tileset.gaussianSplatPrimitive.isStable;
+      });
+      // SCENEGIS_PATCH_END SGP-0083
     });
 
     it("loads a Gaussian splats tileset and toggles visibility", async function () {

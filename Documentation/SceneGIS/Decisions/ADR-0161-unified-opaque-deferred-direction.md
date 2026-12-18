@@ -597,6 +597,8 @@ the owned shader is released with the deferred renderer.
 
 GaussianSplat3DTileContent creates a shared GaussianSplatPrimitive on its tileset; single-tile unload must not destroy that shared renderer. SGP-0054 makes tileset destruction invoke the existing primitive destroy before clearing its ownership reference, including collection removal and Scene teardown. Already destroyed private primitives remain removable without a second destroy. This repairs the existing deterministic resource-release contract; it adds no rendering pass, resource budget, API or alternate opaque pipeline.
 
+SGP-0083 isolates the native load spec from the next request scheduler reset. Tile readiness can precede shared worker initialization. The spec renders until the splat primitive reports stable before teardown. This test-only change leaves runtime loading, cancellation and destruction unchanged.
+
 ## Native CustomShader material contract
 
 P4f qualifies the existing Model / Cesium3DTileset CustomShader API. Both
