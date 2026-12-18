@@ -1,4 +1,5 @@
-import { RuntimeError, ShaderProgram } from "../../../index.js";
+import { RuntimeError } from "@cesium/core";
+import { ShaderProgram } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
 

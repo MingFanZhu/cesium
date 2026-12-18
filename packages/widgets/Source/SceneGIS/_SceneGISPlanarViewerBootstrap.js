@@ -1,5 +1,5 @@
+import { DeveloperError } from "@cesium/core";
 import {
-  DeveloperError,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

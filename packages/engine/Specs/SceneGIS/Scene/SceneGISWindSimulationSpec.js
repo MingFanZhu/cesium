@@ -1,8 +1,7 @@
+import { Cartesian3, JulianDate } from "@cesium/core";
 import {
-  Cartesian3,
   ContextLimits,
   Framebuffer,
-  JulianDate,
   SceneGISWindSimulation,
   _SceneGISShaderPreparation as ShaderPreparation,
   _SceneGISWindModel as model,

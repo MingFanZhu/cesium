@@ -2,7 +2,7 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import DeveloperError from "../../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 
 const INVALID_INDEX = 0xffffffff;
 

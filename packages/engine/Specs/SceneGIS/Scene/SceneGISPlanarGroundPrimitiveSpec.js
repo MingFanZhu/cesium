@@ -5,6 +5,8 @@ import {
   ColorGeometryInstanceAttribute,
   ComponentDatatype,
   Event,
+} from "@cesium/core";
+import {
   HeightReference,
   Material,
   Pass,

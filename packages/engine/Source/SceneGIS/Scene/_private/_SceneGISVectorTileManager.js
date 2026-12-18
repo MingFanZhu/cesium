@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import SceneGISVectorTileSource from "../../Core/SceneGISVectorTileSource.js";
 import renderCover from "../../Core/_private/_SceneGISVectorTileRenderCover.js";
 import TileRenderer from "./_SceneGISVectorTileRenderer.js";

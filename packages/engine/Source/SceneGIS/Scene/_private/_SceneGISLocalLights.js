@@ -1,7 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import combine from "../../../Core/combine.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import { Cartesian3, DeveloperError, Matrix4, combine } from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Pass from "../../../Renderer/Pass.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

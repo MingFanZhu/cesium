@@ -5,10 +5,12 @@ import {
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
-  FramebufferManager,
   GeometryInstance,
   Matrix4,
   OrthographicFrustum,
+} from "@cesium/core";
+import {
+  FramebufferManager,
   PerInstanceColorAppearance,
   Primitive,
   RenderState,

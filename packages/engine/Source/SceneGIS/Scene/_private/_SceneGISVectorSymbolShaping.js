@@ -1,4 +1,4 @@
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import IconFit from "../../Core/_private/_SceneGISVectorIconFit.js";
 
 function scaled(shape, scale, assets) {

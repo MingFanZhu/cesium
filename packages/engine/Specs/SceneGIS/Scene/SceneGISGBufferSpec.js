@@ -1,21 +1,23 @@
 import textureReadbackSource from "./textureReadbackSource.js";
 import {
-  _SceneGISGBuffer as GBuffer,
   BoxGeometry,
   Cartesian2,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  Matrix4,
+  OrthographicFrustum,
+  PixelDatatype,
+} from "@cesium/core";
+import {
+  _SceneGISGBuffer as GBuffer,
   CustomShader,
   FramebufferManager,
-  GeometryInstance,
   ImageBasedLighting,
   LightingModel,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   PerInstanceColorAppearance,
-  PixelDatatype,
   Primitive,
   SceneGISScreenSpaceReflections,
 } from "../../../index.js";

@@ -2,7 +2,7 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import DeveloperError from "../../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import { PAGE_ALIGNMENT } from "../../../Core/_private/Gaussian/_SceneGISGaussianFormatsConstants.js";
 
 const providerStates = new WeakMap();

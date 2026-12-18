@@ -6,7 +6,7 @@ import {
   SceneGISPlanarWebMapTileServiceImageryProvider,
   Resource,
 } from "../../../../index.js";
-import Event from "../../../../Source/Core/Event.js";
+import { Event } from "@cesium/core";
 import TileProviderError from "../../../../Source/Core/TileProviderError.js";
 import SceneGISPlanarImagery from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarImagery.js";
 

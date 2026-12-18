@@ -1,15 +1,17 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Color from "../../../Core/Color.js";
-import combine from "../../../Core/combine.js";
-import Intersect from "../../../Core/Intersect.js";
-import Interval from "../../../Core/Interval.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Color,
+  Intersect,
+  Interval,
+  PixelDatatype,
+  combine,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import DepthFunction from "../../../Scene/DepthFunction.js";

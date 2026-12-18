@@ -5,11 +5,13 @@ import {
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
-  Framebuffer,
   GeometryInstance,
-  Globe,
   JulianDate,
   Matrix4,
+} from "@cesium/core";
+import {
+  Framebuffer,
+  Globe,
   PerInstanceColorAppearance,
   Primitive,
   SceneGISGpuParticleSystem,

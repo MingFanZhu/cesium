@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import Request from "../../../Core/Request.js";
 import RequestType from "../../../Core/RequestType.js";
 import VectorBatch from "./_SceneGISVectorTileBatch.js";

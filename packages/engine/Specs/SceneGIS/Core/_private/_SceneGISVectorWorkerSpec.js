@@ -1,5 +1,5 @@
 import TaskProcessor from "../../../../Source/Core/TaskProcessor.js";
-import RuntimeError from "../../../../Source/Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import Tile from "../../../../Source/SceneGIS/Core/SceneGISVectorTile.js";
 import Style from "../../../../Source/SceneGIS/Core/SceneGISVectorTileStyle.js";
 import Pool from "../../../../Source/SceneGIS/Core/_private/_SceneGISVectorWorkerPool.js";

@@ -1,9 +1,7 @@
+import { Cartesian3, Color, JulianDate } from "@cesium/core";
 import {
-  Cartesian3,
-  Color,
   DirectionalLight,
   SunLight,
-  JulianDate,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarEnvironment,
   SceneGISPlanarExtent,

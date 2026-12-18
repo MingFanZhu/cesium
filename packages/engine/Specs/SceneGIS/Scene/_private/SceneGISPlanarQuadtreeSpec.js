@@ -1,4 +1,5 @@
 import {
+  BoundingSphere,
   Cartesian3,
   Cartesian4,
   CullingVolume,
@@ -7,11 +8,12 @@ import {
   OrthographicOffCenterFrustum,
   PerspectiveFrustum,
   PerspectiveOffCenterFrustum,
+} from "@cesium/core";
+import {
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarTilingScheme,
 } from "../../../../index.js";
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
 import SceneGISPlanarQuadtree from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarQuadtree.js";
 
 describe("SceneGIS/Scene/SceneGISPlanarQuadtree", function () {

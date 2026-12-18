@@ -1,12 +1,5 @@
-import {
-  Color,
-  PixelDatatype,
-  PixelFormat,
-  SceneGISAutoExposure,
-  Texture,
-  Tonemapper,
-  RuntimeError,
-} from "../../../index.js";
+import { Color, PixelDatatype, PixelFormat, RuntimeError } from "@cesium/core";
+import { SceneGISAutoExposure, Texture, Tonemapper } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";
 

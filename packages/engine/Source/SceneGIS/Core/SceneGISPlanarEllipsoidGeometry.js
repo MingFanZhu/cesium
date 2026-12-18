@@ -1,8 +1,10 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import EllipsoidGeometry from "../../Core/EllipsoidGeometry.js";
-import VertexFormat from "../../Core/VertexFormat.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  DeveloperError,
+  EllipsoidGeometry,
+  VertexFormat,
+} from "@cesium/core";
 
 function clonePositiveCartesian3(value, name) {
   if (

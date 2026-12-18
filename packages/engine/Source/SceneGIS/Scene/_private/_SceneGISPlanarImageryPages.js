@@ -1,5 +1,4 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
+import { Cartesian2, PixelDatatype } from "@cesium/core";
 import Texture2DArray from "../../Renderer/_SceneGISTexture2DArray.js";
 import TextureLayerCopy from "../../Renderer/_private/_SceneGISTextureLayerCopy.js";
 

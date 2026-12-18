@@ -5,8 +5,10 @@ import {
   ColorGeometryInstanceAttribute,
   GeometryInstance,
   Matrix4,
-  PerInstanceColorAppearance,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  PerInstanceColorAppearance,
   PostProcessStage,
   Primitive,
   SceneGISPlanarCoordinateSystem,

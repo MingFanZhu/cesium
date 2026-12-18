@@ -1,6 +1,4 @@
-import defined from "../../Core/defined.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError, defined, destroyObject } from "@cesium/core";
 import ShaderDestination from "../../Renderer/ShaderDestination.js";
 import LightingModel from "../../Scene/Model/LightingModel.js";
 import shader from "../../Shaders/SceneGIS/Antialiasing/SceneGISSpecularAntialiasing.js";

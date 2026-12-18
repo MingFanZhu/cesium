@@ -2,7 +2,7 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import DeveloperError from "../../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import GaussianFlattenMath from "./_SceneGISGaussianFlattenMath.js";
 import { computeSegmentedAtlasPageFootprint } from "./_SceneGISGaussianSegmentedAssetPageOwnership.js";
 

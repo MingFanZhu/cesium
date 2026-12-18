@@ -2,10 +2,12 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
-  Globe,
-  Matrix4,
   HeadingPitchRange,
+  Matrix4,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  Globe,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarTilingScheme,
   SceneGISPlanarExtent,

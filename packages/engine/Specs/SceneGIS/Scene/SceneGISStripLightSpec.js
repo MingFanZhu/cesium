@@ -1,10 +1,5 @@
-import {
-  Cartesian3,
-  Color,
-  Matrix4,
-  SceneGISLightCollection,
-  SceneGISStripLight,
-} from "../../../index.js";
+import { Cartesian3, Color, Matrix4 } from "@cesium/core";
+import { SceneGISLightCollection, SceneGISStripLight } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 
 describe("SceneGIS/Scene/SceneGISStripLight", function () {

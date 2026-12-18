@@ -1,8 +1,5 @@
 import {
-  _SceneGISVectorTileBatchResources as Resources,
-  _SceneGISVectorTileStroke as stroke,
   BoundingSphere,
-  Buffer,
   Color,
   ColorGeometryInstanceAttribute,
   ComponentDatatype,
@@ -11,6 +8,11 @@ import {
   GeometryInstance,
   IndexDatatype,
   PrimitiveType,
+} from "@cesium/core";
+import {
+  _SceneGISVectorTileBatchResources as Resources,
+  _SceneGISVectorTileStroke as stroke,
+  Buffer,
   ShaderProgram,
   Texture,
 } from "../../../../index.js";

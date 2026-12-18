@@ -360,6 +360,9 @@ RG8/RG16F/RG32F, but isColorFormat omits RG. SGP-0052 corrects that classificati
 and qualifies real mixed RG32F/RGBA16F rendering. This allocates no scene resource
 and does not approve a multi-frustum attachment layout or a larger device budget.
 
+In Cesium 1.146, SGP-0052 follows PixelFormat to `packages/core/Source/PixelFormat.js`.
+The installed core package must supply the same RG validation as the combined build.
+
 The proposed transitional mixed-Globe scheduler is superseded before implementation.
 The previously reproduced forward imagery/local-light sampler overflow remains a
 recorded defect, but repairing that old path is not a prerequisite to replacing

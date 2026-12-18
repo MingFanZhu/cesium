@@ -170,6 +170,10 @@ DataSource position、Entity clamping、tracking 或 flight 已与 planar CRS �
 
 ### 影像组装与 Sandcastle
 
+Cesium 1.146 将图库加入类型检查。SGP-0002 在官方 `terrain` 示例中通过
+`viewer.scene.globe.terrainProvider` 取得当前球面地形，供两个珠峰采样按钮使用。
+保留 `Viewer.terrainProvider` 的双世界类型，平面 provider 不支持原生球面采样。
+
 P6 不建立通用平面 base-layer/provider picker。自定义平面坐标系的 CRS、extent、canonical
 tiling scheme 和服务 coverage 都属于应用配置；仅凭 provider 名称不能安全匹配。应用必须
 先创建 world，再用 `world.tilingScheme` 创建 provider/layer，并显式加入

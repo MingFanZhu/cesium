@@ -1,7 +1,9 @@
-import defined from "../../Core/defined.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  DeveloperError,
+  RuntimeError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import ContextLimits from "../../Renderer/ContextLimits.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import Renderer from "./_private/_SceneGISTemporalAntialiasing.js";

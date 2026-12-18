@@ -1,5 +1,4 @@
-import combine from "../../../Core/combine.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError, combine } from "@cesium/core";
 import DeferredModelBindings from "./_SceneGISDeferredModelBindings.js";
 
 function groupKey(info, edl) {

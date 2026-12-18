@@ -1,8 +1,8 @@
+import { RuntimeError } from "@cesium/core";
 import {
   CesiumTerrainProvider,
   Request,
   Resource,
-  RuntimeError,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarHeightmapTerrainData,

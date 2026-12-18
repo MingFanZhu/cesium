@@ -1,7 +1,4 @@
-import Check from "../../Core/Check.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
 
 function checkFiniteNumber(name, value) {
   Check.typeOf.number(name, value);

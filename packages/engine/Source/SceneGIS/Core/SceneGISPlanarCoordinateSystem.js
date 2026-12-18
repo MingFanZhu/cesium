@@ -1,5 +1,4 @@
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import { DeveloperError, Frozen } from "@cesium/core";
 import SceneGISPlanarExtent from "./SceneGISPlanarExtent.js";
 
 /**

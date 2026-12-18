@@ -1,8 +1,10 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix3 from "../../Core/Matrix3.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  Matrix3,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import shader from "../../Shaders/SceneGIS/SceneGISColorGradingStage.js";
 
 const rgbToXyz = new Matrix3(

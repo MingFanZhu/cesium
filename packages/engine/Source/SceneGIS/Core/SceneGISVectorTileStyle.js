@@ -8,8 +8,7 @@ import {
   normalizePropertyExpression,
   validateStyleMin,
 } from "@maplibre/maplibre-gl-style-spec";
-import Color from "../../Core/Color.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { Color, DeveloperError } from "@cesium/core";
 import State from "./_private/_SceneGISVectorState.js";
 
 const profile = {

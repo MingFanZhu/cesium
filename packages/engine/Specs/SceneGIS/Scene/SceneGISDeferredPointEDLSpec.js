@@ -1,20 +1,23 @@
 import {
+  BoxGeometry,
   Cartesian2,
   Cartesian3,
-  Cesium3DTileStyle,
-  BoxGeometry,
-  ClippingPlane,
-  ClippingPlaneCollection,
   Clock,
   Color,
   ColorGeometryInstanceAttribute,
-  ContextLimits,
-  DirectionalLight,
   GeometryInstance,
   HeadingPitchRange,
   JulianDate,
   Matrix4,
   OrthographicFrustum,
+  TimeIntervalCollection,
+} from "@cesium/core";
+import {
+  Cesium3DTileStyle,
+  ClippingPlane,
+  ClippingPlaneCollection,
+  ContextLimits,
+  DirectionalLight,
   PointCloud,
   PointCloudEyeDomeLighting,
   PerInstanceColorAppearance,
@@ -24,7 +27,6 @@ import {
   SceneGISTemporalAntialiasing,
   SceneGISTextureUnitInspector,
   TimeDynamicPointCloud,
-  TimeIntervalCollection,
 } from "../../../index.js";
 import Cesium3DTilesTester from "../../../../../Specs/Cesium3DTilesTester.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

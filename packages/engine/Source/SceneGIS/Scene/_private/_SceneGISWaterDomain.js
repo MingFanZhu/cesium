@@ -1,6 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
+import { DeveloperError, PixelDatatype, PixelFormat } from "@cesium/core";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 

@@ -1,6 +1,5 @@
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError, RuntimeError } from "@cesium/core";
 import Resource from "../../Core/Resource.js";
-import RuntimeError from "../../Core/RuntimeError.js";
 import SceneGISPlanarExtent from "../Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarTilingScheme from "../Core/SceneGISPlanarTilingScheme.js";
 import SceneGISPlanarUrlTemplateImageryProvider from "./SceneGISPlanarUrlTemplateImageryProvider.js";

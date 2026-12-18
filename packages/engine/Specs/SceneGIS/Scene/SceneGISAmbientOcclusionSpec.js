@@ -1,18 +1,22 @@
 import {
-  Cartesian3,
+  BoxGeometry,
   Cartesian2,
-  ClippingPlane,
-  ClippingPlaneCollection,
+  Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  Matrix4,
+  OrthographicFrustum,
+} from "@cesium/core";
+import {
+  ClippingPlane,
+  ClippingPlaneCollection,
   CustomShader,
   UniformType,
   DirectionalLight,
   Globe,
   ImageBasedLighting,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   PerInstanceColorAppearance,
   Resource,
   SceneGISPlanarBoxGeometry,
@@ -24,8 +28,6 @@ import {
   ShadowMode,
   Transforms,
   Primitive,
-  GeometryInstance,
-  BoxGeometry,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";

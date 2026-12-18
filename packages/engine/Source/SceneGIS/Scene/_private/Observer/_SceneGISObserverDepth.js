@@ -1,6 +1,4 @@
-import BoundingRectangle from "../../../../Core/BoundingRectangle.js";
-import destroyObject from "../../../../Core/destroyObject.js";
-import Intersect from "../../../../Core/Intersect.js";
+import { BoundingRectangle, Intersect, destroyObject } from "@cesium/core";
 import ClearCommand from "../../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../../Renderer/FramebufferManager.js";
 import Pass from "../../../../Renderer/Pass.js";

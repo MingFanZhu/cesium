@@ -1,15 +1,17 @@
 import {
   BoundingSphere,
-  BoundingSphereState,
   Cartesian3,
-  CesiumWidget,
   Color,
-  CustomDataSource,
-  Entity,
-  EntityCollection,
   Event,
   HeadingPitchRange,
   OrthographicFrustum,
+} from "@cesium/core";
+import {
+  BoundingSphereState,
+  CesiumWidget,
+  CustomDataSource,
+  Entity,
+  EntityCollection,
   PointGraphics,
   SceneGISPlanarCameraController,
   SceneGISPlanarCoordinateSystem,

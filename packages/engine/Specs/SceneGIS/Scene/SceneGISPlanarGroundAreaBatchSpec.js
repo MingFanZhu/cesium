@@ -1,4 +1,5 @@
-import { Cartesian3, SceneGISPlanarPolygonGeometry } from "../../../index.js";
+import { Cartesian3 } from "@cesium/core";
+import { SceneGISPlanarPolygonGeometry } from "../../../index.js";
 import planAreas from "../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarGroundAreaBatch.js";
 
 describe("SceneGIS/Scene/SceneGISPlanarGroundAreaBatch", function () {

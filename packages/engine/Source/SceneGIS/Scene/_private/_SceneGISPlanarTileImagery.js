@@ -1,4 +1,4 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
+import { Cartesian4 } from "@cesium/core";
 import Loader from "./_SceneGISPlanarImageryLoader.js";
 const { State } = Loader;
 

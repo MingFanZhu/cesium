@@ -1,9 +1,11 @@
-import DeveloperError from "../../Core/DeveloperError.js";
-import destroyObject from "../../Core/destroyObject.js";
+import {
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  destroyObject,
+} from "@cesium/core";
 import ContextLimits from "../../Renderer/ContextLimits.js";
 import Framebuffer from "../../Renderer/Framebuffer.js";
-import PixelFormat from "../../Core/PixelFormat.js";
-import PixelDatatype from "../../Renderer/PixelDatatype.js";
 import Sampler from "../../Renderer/Sampler.js";
 import Texture from "../../Renderer/Texture.js";
 import Texture2DArray from "./_SceneGISTexture2DArray.js";

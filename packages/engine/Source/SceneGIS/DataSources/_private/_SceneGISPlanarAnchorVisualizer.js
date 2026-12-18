@@ -1,11 +1,14 @@
-import AssociativeArray from "../../../Core/AssociativeArray.js";
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
+import {
+  AssociativeArray,
+  BoundingRectangle,
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  Color,
+  DeveloperError,
+  destroyObject,
+} from "@cesium/core";
 import BoundingSphereState from "../../../DataSources/BoundingSphereState.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Color from "../../../Core/Color.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
 import EntityCluster from "../../../DataSources/EntityCluster.js";
 import EntityCollection from "../../../DataSources/EntityCollection.js";
 import HeightReference from "../../../Scene/HeightReference.js";
@@ -14,7 +17,6 @@ import LabelStyle from "../../../Scene/LabelStyle.js";
 import Property from "../../../DataSources/Property.js";
 import SplitDirection from "../../../Scene/SplitDirection.js";
 import VerticalOrigin from "../../../Scene/VerticalOrigin.js";
-import destroyObject from "../../../Core/destroyObject.js";
 import SceneGISPlanarPositionResolver from "./_SceneGISPlanarPositionResolver.js";
 import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 

@@ -1,8 +1,5 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import { Cartesian2, Cartesian3, DeveloperError, Matrix4 } from "@cesium/core";
 import PointPrimitive from "../../../Scene/PointPrimitive.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
 import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 
 const scratchOffset = new Cartesian3();

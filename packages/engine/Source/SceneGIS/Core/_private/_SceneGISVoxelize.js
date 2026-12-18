@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { Cartesian3, Matrix4, RuntimeError } from "@cesium/core";
 
 // Flood maximal x runs. Mark before pushing so each exterior run has
 // exactly one stack entry, including where multiple boundary faces meet.

@@ -1,4 +1,5 @@
-import { Credit, Matrix3, SceneGISPlanarSkyBox } from "../../../index.js";
+import { Matrix3 } from "@cesium/core";
+import { Credit, SceneGISPlanarSkyBox } from "../../../index.js";
 
 describe("SceneGIS/Scene/SceneGISPlanarSkyBox", function () {
   function sources(Source = Object) {

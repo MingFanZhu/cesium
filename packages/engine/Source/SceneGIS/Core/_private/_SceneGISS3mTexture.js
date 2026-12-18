@@ -1,5 +1,5 @@
 import { deflate } from "pako";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 
 // BC color/alpha reconstruction adapted from SuperMap's DXTTextureDecode.js.
 // Unlike that decoder, retain every image row and always output RGBA8.

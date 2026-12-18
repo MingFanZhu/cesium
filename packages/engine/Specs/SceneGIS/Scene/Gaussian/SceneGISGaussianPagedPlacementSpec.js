@@ -1,8 +1,5 @@
+import { BoundingSphere, Cartesian3, Matrix3, Matrix4 } from "@cesium/core";
 import {
-  BoundingSphere,
-  Cartesian3,
-  Matrix3,
-  Matrix4,
   SceneGISGaussianPagedPrimitive,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

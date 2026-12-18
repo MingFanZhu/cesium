@@ -1227,7 +1227,11 @@ function processEngineSource(definitionsPath, source) {
 function readCoreReExportShimNames() {
   const candidatesPath = "scripts/core-reexport-shim-candidates.txt";
   const text = readFileSync(candidatesPath, "utf-8");
-  const section = text.split("\n\n").find((s) => s.startsWith("NEEDS SHIM"));
+  // SCENEGIS_PATCH_BEGIN SGP-0081: Stop at the first blank line on CRLF checkouts.
+  const section = text
+    .split(/\r?\n\r?\n/)
+    .find((s) => s.startsWith("NEEDS SHIM"));
+  // SCENEGIS_PATCH_END SGP-0081
   if (!section) {
     throw new Error(
       `Could not find a "NEEDS SHIM" section in ${candidatesPath}`,

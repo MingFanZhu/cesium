@@ -1,6 +1,4 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Intersect from "../../../Core/Intersect.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import { Cartesian4, Intersect, Matrix4 } from "@cesium/core";
 import ShaderDestination from "../../../Renderer/ShaderDestination.js";
 import clippingFS from "../../../Shaders/SceneGIS/PlanarSurface/SceneGISPlanarClippingFS.js";
 import clippingVS from "../../../Shaders/SceneGIS/PlanarSurface/SceneGISPlanarModelClippingVS.js";

@@ -1,6 +1,4 @@
-import Cartesian2 from "../../../Source/Core/Cartesian2.js";
-import Cartesian3 from "../../../Source/Core/Cartesian3.js";
-import CornerType from "../../../Source/Core/CornerType.js";
+import { Cartesian2, Cartesian3, CornerType } from "@cesium/core";
 import SceneGISPlanarPolylineVolumeGeometry from "../../../Source/SceneGIS/Core/SceneGISPlanarPolylineVolumeGeometry.js";
 
 const square = [

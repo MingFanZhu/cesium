@@ -1,6 +1,8 @@
-import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
-import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
+import {
+  Color,
+  ColorGeometryInstanceAttribute,
+  DistanceDisplayCondition,
+} from "@cesium/core";
 import SceneGISPlanarDistanceDisplayCondition from "./_SceneGISPlanarDistanceDisplayCondition.js";
 import ColorMaterialProperty from "../../../DataSources/ColorMaterialProperty.js";
 import MaterialProperty from "../../../DataSources/MaterialProperty.js";

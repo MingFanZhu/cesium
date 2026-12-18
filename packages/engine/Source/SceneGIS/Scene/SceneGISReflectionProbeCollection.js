@@ -1,6 +1,4 @@
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import { DeveloperError, RuntimeError, destroyObject } from "@cesium/core";
 import Model from "../../Scene/Model/Model.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import SceneGISReflectionProbe from "./SceneGISReflectionProbe.js";

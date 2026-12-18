@@ -10,7 +10,7 @@ import { clearTimeout, setTimeout } from "node:timers";
 import { fileURLToPath, URL } from "node:url";
 import vm from "node:vm";
 
-const require = createRequire(import.meta.url);
+const require = createRequire(new URL("../../packages/engine/package.json", import.meta.url));
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const dracoRoot = process.env.SCENEGIS_DRACO_ROOT
   ? path.resolve(process.env.SCENEGIS_DRACO_ROOT)
@@ -73,7 +73,7 @@ self.decodeFixture = async (wasmBinary, bytes) => {
       await readFile(path.join(dracoRoot, "bunny.drc")),
     );
     process.chdir(fixture);
-    const { bundleWorkers } = await import("../build.js");
+    const { bundleWorkers } = await import("../build-utilities.js");
     let expected;
     for (const iife of [false, true]) {
       await bundleWorkers({

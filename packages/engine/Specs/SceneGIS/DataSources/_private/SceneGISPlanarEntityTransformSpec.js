@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
-import Quaternion from "../../../../Source/Core/Quaternion.js";
+import { Cartesian3, Matrix4, Quaternion } from "@cesium/core";
 import SceneGISPlanarEntityTransform from "../../../../Source/SceneGIS/DataSources/_private/_SceneGISPlanarEntityTransform.js";
 
 describe("SceneGIS/DataSources/_private/SceneGISPlanarEntityTransform", function () {

@@ -1,10 +1,13 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  BoundingRectangle,
+  BoundingSphere,
+  Cartesian2,
+  ComponentDatatype,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import BlendingState from "../../../Scene/BlendingState.js";
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
@@ -12,7 +15,6 @@ import ContextLimits from "../../../Renderer/ContextLimits.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../Renderer/ShaderProgram.js";

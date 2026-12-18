@@ -2,12 +2,17 @@ import {
   Cartesian2,
   Cartesian3,
   CoplanarPolygonGeometry,
+  JulianDate,
+  Matrix4,
+  OrthographicFrustum,
+  PolygonHierarchy,
+  PrimitiveType,
+  VertexFormat,
+} from "@cesium/core";
+import {
   ClearCommand,
   DrawCommand,
   Framebuffer,
-  Matrix4,
-  OrthographicFrustum,
-  PrimitiveType,
   Sampler,
   ShaderProgram,
   ShaderSource,
@@ -15,10 +20,7 @@ import {
   TextureMinificationFilter,
   TextureWrap,
   VertexArray,
-  JulianDate,
-  PolygonHierarchy,
   SceneGISWindWaves,
-  VertexFormat,
 } from "../../../index.js";
 import waterVertex from "../../../Source/Shaders/SceneGIS/Water/SceneGISWaterVS.js";
 import createFrameState from "../../../../../Specs/createFrameState.js";

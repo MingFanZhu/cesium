@@ -2,11 +2,13 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import defined from "../../../../Core/defined.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
+import {
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  defined,
+} from "@cesium/core";
 import TaskProcessor from "../../../../Core/TaskProcessor.js";
-import PixelFormat from "../../../../Core/PixelFormat.js";
-import PixelDatatype from "../../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../../Renderer/Sampler.js";
 import Texture from "../../../../Renderer/Texture.js";
 

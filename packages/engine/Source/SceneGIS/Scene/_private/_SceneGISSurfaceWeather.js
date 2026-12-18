@@ -1,10 +1,12 @@
 import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import JulianDate from "../../../Core/JulianDate.js";
-import combine from "../../../Core/combine.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  DeveloperError,
+  JulianDate,
+  combine,
+} from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Pass from "../../../Renderer/Pass.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

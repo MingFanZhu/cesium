@@ -1,18 +1,20 @@
-import ArcType from "../../../../Source/Core/ArcType.js";
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  ArcType,
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  JulianDate,
+  PolygonHierarchy,
+  TimeInterval,
+  TimeIntervalCollection,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
 import CallbackProperty from "../../../../Source/DataSources/CallbackProperty.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
 import ColorMaterialProperty from "../../../../Source/DataSources/ColorMaterialProperty.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
 import HeightReference from "../../../../Source/Scene/HeightReference.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
 import PolygonGraphics from "../../../../Source/DataSources/PolygonGraphics.js";
-import PolygonHierarchy from "../../../../Source/Core/PolygonHierarchy.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";
-import TimeInterval from "../../../../Source/Core/TimeInterval.js";
-import TimeIntervalCollection from "../../../../Source/Core/TimeIntervalCollection.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";
 import SceneGISPlanarPolygonGeometry from "../../../../Source/SceneGIS/Core/SceneGISPlanarPolygonGeometry.js";

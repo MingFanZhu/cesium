@@ -1,4 +1,4 @@
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import buildModuleUrl from "../../Core/buildModuleUrl.js";
 import Texture from "../../Renderer/Texture.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";

@@ -1,9 +1,11 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import ComponentDatatype from "../../Core/ComponentDatatype.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import GeometryInstance from "../../Core/GeometryInstance.js";
-import destroyObject from "../../Core/destroyObject.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  ComponentDatatype,
+  DeveloperError,
+  GeometryInstance,
+  destroyObject,
+} from "@cesium/core";
 import Appearance from "../../Scene/Appearance.js";
 import MaterialAppearance from "../../Scene/MaterialAppearance.js";
 import Material from "../../Scene/Material.js";

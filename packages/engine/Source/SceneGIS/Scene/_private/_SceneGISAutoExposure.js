@@ -1,9 +1,11 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import getTimestamp from "../../../Core/getTimestamp.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  BoundingRectangle,
+  Cartesian2,
+  PixelDatatype,
+  RuntimeError,
+  getTimestamp,
+} from "@cesium/core";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import luminance from "../../../Shaders/SceneGIS/AutoExposure/SceneGISExposureLuminance.js";
 import histogram from "../../../Shaders/SceneGIS/AutoExposure/SceneGISExposureHistogram.js";

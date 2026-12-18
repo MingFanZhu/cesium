@@ -1,5 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { Cartesian3, DeveloperError } from "@cesium/core";
 import HeightReference from "../../../Scene/HeightReference.js";
 import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 

@@ -1,9 +1,8 @@
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { PixelDatatype, PixelFormat } from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import TextureMinificationFilter from "../../../Renderer/TextureMinificationFilter.js";

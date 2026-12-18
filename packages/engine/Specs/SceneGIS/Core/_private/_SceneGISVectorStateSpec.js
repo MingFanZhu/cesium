@@ -1,4 +1,5 @@
-import { Color, SceneGISVectorTileStyle } from "../../../../index.js";
+import { Color } from "@cesium/core";
+import { SceneGISVectorTileStyle } from "../../../../index.js";
 import State from "../../../../Source/SceneGIS/Core/_private/_SceneGISVectorState.js";
 
 describe("SceneGIS/Core/SceneGISVectorState", function () {

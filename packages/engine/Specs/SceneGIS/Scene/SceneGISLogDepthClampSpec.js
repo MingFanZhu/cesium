@@ -1,7 +1,7 @@
+import { PerspectiveFrustum } from "@cesium/core";
 import {
   ClearCommand,
   DerivedCommand,
-  PerspectiveFrustum,
   ShaderProgram,
   ShaderSource,
 } from "../../../index.js";

@@ -1,5 +1,4 @@
-import RuntimeError from "../../../../Core/RuntimeError.js";
-import destroyObject from "../../../../Core/destroyObject.js";
+import { RuntimeError, destroyObject } from "@cesium/core";
 import Sampler from "../../../../Renderer/Sampler.js";
 import Texture from "../../../../Renderer/Texture.js";
 import TextureMinificationFilter from "../../../../Renderer/TextureMinificationFilter.js";

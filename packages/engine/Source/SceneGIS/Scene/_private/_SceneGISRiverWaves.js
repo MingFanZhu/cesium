@@ -1,8 +1,10 @@
-import destroyObject from "../../../Core/destroyObject.js";
-import JulianDate from "../../../Core/JulianDate.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  JulianDate,
+  PixelDatatype,
+  PixelFormat,
+  destroyObject,
+} from "@cesium/core";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import riverSpectrum from "./_SceneGISRiverSpectrum.js";
 import WaveFFT from "./_SceneGISWaveFFT.js";
 

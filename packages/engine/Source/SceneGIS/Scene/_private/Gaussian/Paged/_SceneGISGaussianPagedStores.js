@@ -1,4 +1,4 @@
-import RuntimeError from "../../../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 
 // Each store belongs to a single asset.
 export class ByteStore {

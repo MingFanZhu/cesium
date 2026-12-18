@@ -1,8 +1,5 @@
+import { Cartesian2, Cartesian3, JulianDate, Matrix4 } from "@cesium/core";
 import {
-  Cartesian2,
-  Cartesian3,
-  JulianDate,
-  Matrix4,
   Model,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

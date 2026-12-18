@@ -1,12 +1,14 @@
 import {
-  Axis,
   BoundingSphere,
   Cartesian2,
   Cartesian3,
-  Cesium3DTileset,
   Color,
   Matrix4,
   Quaternion,
+} from "@cesium/core";
+import {
+  Axis,
+  Cesium3DTileset,
   SceneMode,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

@@ -1,9 +1,11 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  BoundingRectangle,
+  Matrix4,
+  PixelDatatype,
+  PixelFormat,
+} from "@cesium/core";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

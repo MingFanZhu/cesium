@@ -1,15 +1,17 @@
 import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Color from "../../../Core/Color.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import Matrix3 from "../../../Core/Matrix3.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  BoundingRectangle,
+  Cartesian2,
+  Color,
+  Matrix3,
+  PixelDatatype,
+  PixelFormat,
+  destroyObject,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

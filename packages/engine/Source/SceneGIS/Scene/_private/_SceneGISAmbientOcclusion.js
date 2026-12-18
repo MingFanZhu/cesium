@@ -1,13 +1,15 @@
-import Color from "../../../Core/Color.js";
-import combine from "../../../Core/combine.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  Color,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+  combine,
+  defined,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import PostProcessStage from "../../../Scene/PostProcessStage.js";
 import PostProcessStageComposite from "../../../Scene/PostProcessStageComposite.js";

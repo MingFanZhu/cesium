@@ -1,10 +1,12 @@
-import Check from "../../Core/Check.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import destroyObject from "../../Core/destroyObject.js";
-import Frozen from "../../Core/Frozen.js";
-import PixelFormat from "../../Core/PixelFormat.js";
-import RuntimeError from "../../Core/RuntimeError.js";
-import PixelDatatype from "../../Renderer/PixelDatatype.js";
+import {
+  Check,
+  DeveloperError,
+  Frozen,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import Sampler from "../../Renderer/Sampler.js";
 
 const linearSampler = Object.freeze(new Sampler());

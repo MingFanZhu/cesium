@@ -1,15 +1,17 @@
 import {
   Cartesian2,
   Cartesian3,
+  Color,
+  Intersect,
+  Matrix4,
+  OrthographicFrustum,
+} from "@cesium/core";
+import {
   Cesium3DTileset,
   ClippingPolygon,
   ClippingPolygonCollection,
-  Color,
   DirectionalLight,
-  Intersect,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

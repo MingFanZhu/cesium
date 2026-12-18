@@ -1,4 +1,4 @@
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 
 function axis(image, index, content) {
   const name = index ? "stretchY" : "stretchX";

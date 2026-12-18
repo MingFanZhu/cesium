@@ -1,7 +1,4 @@
-import Color from "../../Core/Color.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import { Color, DeveloperError, Frozen, destroyObject } from "@cesium/core";
 import SplitDirection from "../../Scene/SplitDirection.js";
 import { validateImageryProvider } from "./_private/_SceneGISPlanarImagery.js";
 

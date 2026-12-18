@@ -1,23 +1,25 @@
 import {
   BoundingSphere,
-  BoundingSphereState,
-  CallbackPositionProperty,
   Cartesian3,
-  CesiumWidget,
   Color,
-  ConstantPositionProperty,
-  Entity,
   Event,
   JulianDate,
   OrthographicFrustum,
   ReferenceFrame,
+  TrackingReferenceFrame,
+} from "@cesium/core";
+import {
+  BoundingSphereState,
+  CallbackPositionProperty,
+  CesiumWidget,
+  ConstantPositionProperty,
+  Entity,
   SceneGISPlanarCameraController,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarEnvironment,
   SceneGISPlanarExtent,
   SceneGISPlanarHeightmapTerrainData,
   SceneGISPlanarWorld,
-  TrackingReferenceFrame,
 } from "../../../index.js";
 import getWebGLStub from "../../../../../Specs/getWebGLStub.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";

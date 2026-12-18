@@ -2,7 +2,6 @@ import {
   BoundingSphere,
   Cartesian2,
   Cartesian3,
-  CesiumWidget,
   Color,
   Event,
   HeadingPitchRange,
@@ -11,6 +10,9 @@ import {
   OrthographicOffCenterFrustum,
   PerspectiveOffCenterFrustum,
   Rectangle,
+} from "@cesium/core";
+import {
+  CesiumWidget,
   SceneGISPlanarCameraController,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarEnvironment,

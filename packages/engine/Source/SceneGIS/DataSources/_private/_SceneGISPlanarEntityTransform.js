@@ -1,8 +1,10 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Matrix3 from "../../../Core/Matrix3.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import Quaternion from "../../../Core/Quaternion.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  Matrix3,
+  Matrix4,
+  Quaternion,
+} from "@cesium/core";
 
 const scratchQuaternion = new Quaternion();
 const scratchRotation = new Matrix3();

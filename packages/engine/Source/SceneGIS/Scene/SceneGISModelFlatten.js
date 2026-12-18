@@ -1,10 +1,12 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Cartesian4 from "../../Core/Cartesian4.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import PrimitiveType from "../../Core/PrimitiveType.js";
-import PixelDatatype from "../../Renderer/PixelDatatype.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Cartesian4,
+  DeveloperError,
+  Matrix4,
+  PixelDatatype,
+  PrimitiveType,
+} from "@cesium/core";
 import TextureMagnificationFilter from "../../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../../Renderer/TextureMinificationFilter.js";
 import CustomShader from "../../Scene/Model/CustomShader.js";

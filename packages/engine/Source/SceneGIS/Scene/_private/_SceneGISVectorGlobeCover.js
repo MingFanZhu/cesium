@@ -1,15 +1,17 @@
 import refine from "./_SceneGISVectorTileRefinement.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartographic from "../../../Core/Cartographic.js";
-import Ellipsoid from "../../../Core/Ellipsoid.js";
-import Intersect from "../../../Core/Intersect.js";
-import IntersectionTests from "../../../Core/IntersectionTests.js";
-import EllipsoidalOccluder from "../../../Core/EllipsoidalOccluder.js";
-import Rectangle from "../../../Core/Rectangle.js";
-import Ray from "../../../Core/Ray.js";
-import CesiumMath from "../../../Core/Math.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartographic,
+  DeveloperError,
+  Ellipsoid,
+  EllipsoidalOccluder,
+  Intersect,
+  IntersectionTests,
+  Math as CesiumMath,
+  Ray,
+  Rectangle,
+} from "@cesium/core";
 import TileBoundingRegion from "../../../Scene/TileBoundingRegion.js";
 import Coordinates from "../../Core/_private/_SceneGISVectorGlobeCoordinates.js";
 

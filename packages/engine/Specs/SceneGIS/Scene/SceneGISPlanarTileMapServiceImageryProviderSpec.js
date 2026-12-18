@@ -1,7 +1,7 @@
+import { RuntimeError } from "@cesium/core";
 import {
   Request,
   Resource,
-  RuntimeError,
   SceneGISPlanarExtent,
   SceneGISPlanarTileMapServiceImageryProvider,
 } from "../../../index.js";

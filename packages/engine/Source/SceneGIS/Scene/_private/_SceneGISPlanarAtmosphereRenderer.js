@@ -1,14 +1,16 @@
 import BlendingState from "../../../Scene/BlendingState.js";
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Color from "../../../Core/Color.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import defined from "../../../Core/defined.js";
-import destroyObject from "../../../Core/destroyObject.js";
+import {
+  Cartesian3,
+  Cartesian4,
+  Color,
+  ComponentDatatype,
+  PrimitiveType,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderProgram from "../../../Renderer/ShaderProgram.js";
 import VertexArray from "../../../Renderer/VertexArray.js";

@@ -2,13 +2,15 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import Cartesian3 from "../../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../../Core/Cartesian4.js";
-import defined from "../../../../Core/defined.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import Matrix3 from "../../../../Core/Matrix3.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
-import Quaternion from "../../../../Core/Quaternion.js";
+import {
+  Cartesian3,
+  Cartesian4,
+  DeveloperError,
+  Matrix3,
+  Matrix4,
+  Quaternion,
+  defined,
+} from "@cesium/core";
 
 const POSITION_EPSILON = 1.0e-7;
 const DIRECTION_DOT_EPSILON = 1.0 - 1.0e-12;

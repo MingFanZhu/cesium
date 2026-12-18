@@ -1,14 +1,16 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Geometry from "../../../Core/Geometry.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  ComponentDatatype,
+  DeveloperError,
+  Geometry,
+  GeometryAttribute,
+  Matrix4,
+  Occluder,
+} from "@cesium/core";
 import Heap from "../../../Core/Heap.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import Occluder from "../../../Core/Occluder.js";
 import Transforms from "../../../Core/Transforms.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
 import VertexArray from "../../../Renderer/VertexArray.js";

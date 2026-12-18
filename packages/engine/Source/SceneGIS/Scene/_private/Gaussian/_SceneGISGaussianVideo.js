@@ -1,7 +1,4 @@
-import Cartesian3 from "../../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../../Core/Cartesian4.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
-import Quaternion from "../../../../Core/Quaternion.js";
+import { Cartesian3, Cartesian4, Matrix4, Quaternion } from "@cesium/core";
 import DrawCommand from "../../../../Renderer/DrawCommand.js";
 import RenderState from "../../../../Renderer/RenderState.js";
 import ShaderDestination from "../../../../Renderer/ShaderDestination.js";

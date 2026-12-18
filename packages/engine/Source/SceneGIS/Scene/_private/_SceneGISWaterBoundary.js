@@ -1,8 +1,10 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+} from "@cesium/core";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 

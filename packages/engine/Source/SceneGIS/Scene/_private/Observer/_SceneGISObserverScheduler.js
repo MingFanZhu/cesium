@@ -1,5 +1,4 @@
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
+import { DeveloperError, Matrix4 } from "@cesium/core";
 import SceneMode from "../../../../Scene/SceneMode.js";
 import Depth from "./_SceneGISObserverDepth.js";
 import FrustumGuide from "./_SceneGISObserverFrustum.js";

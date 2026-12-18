@@ -1,8 +1,10 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Intersect from "../../../Core/Intersect.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import OrthographicOffCenterFrustum from "../../../Core/OrthographicOffCenterFrustum.js";
+import {
+  Cartesian3,
+  Cartesian4,
+  Intersect,
+  Matrix4,
+  OrthographicOffCenterFrustum,
+} from "@cesium/core";
 import SceneGISPlanarCamera from "./_SceneGISPlanarCamera.js";
 
 const inverseProjection = new Matrix4();

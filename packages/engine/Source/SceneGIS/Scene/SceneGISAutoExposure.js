@@ -1,7 +1,9 @@
-import defined from "../../Core/defined.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  DeveloperError,
+  RuntimeError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import Renderer from "./_private/_SceneGISAutoExposure.js";
 
 function numberProperty(name, minimum, maximum) {

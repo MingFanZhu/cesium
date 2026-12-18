@@ -1,7 +1,4 @@
-import Color from "../../Core/Color.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import { Color, DeveloperError, Frozen, destroyObject } from "@cesium/core";
 import BlendOption from "../../Scene/BlendOption.js";
 import PointPrimitiveCollection from "../../Scene/PointPrimitiveCollection.js";
 import SceneMode from "../../Scene/SceneMode.js";

@@ -1,5 +1,4 @@
-import Color from "../../Core/Color.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { Color, DeveloperError } from "@cesium/core";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import Observer from "./_private/Observer/_SceneGISObserverState.js";
 import ObserverCamera from "./_private/Observer/_SceneGISObserverCamera.js";

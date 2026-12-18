@@ -1,7 +1,9 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import EllipsoidGeodesic from "../../../Core/EllipsoidGeodesic.js";
-import PolygonHierarchy from "../../../Core/PolygonHierarchy.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  EllipsoidGeodesic,
+  PolygonHierarchy,
+} from "@cesium/core";
 import WaterChart, { triangles } from "./_SceneGISWaterChart.js";
 import { bounds, segments } from "./_SceneGISWaterMesh.js";
 

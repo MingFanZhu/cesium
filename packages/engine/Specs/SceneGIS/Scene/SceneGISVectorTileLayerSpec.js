@@ -1,10 +1,12 @@
 import {
-  _SceneGISVectorTileRenderCover as renderCover,
-  _SceneGISVectorTileCover as cover,
   Cartesian2,
   Cartesian3,
   Color,
   OrthographicFrustum,
+} from "@cesium/core";
+import {
+  _SceneGISVectorTileRenderCover as renderCover,
+  _SceneGISVectorTileCover as cover,
   SceneTransforms,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

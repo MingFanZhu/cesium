@@ -4,7 +4,10 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { buildCesium, buildEngine, buildWidgets } from "../build.js";
+import { buildCore } from "../../packages/core/scripts/build.js";
+import { buildEngine } from "../../packages/engine/scripts/build.js";
+import { buildWidgets } from "../../packages/widgets/scripts/build.js";
+import { buildCesium } from "../build.js";
 
 import { getDistributionSymbols } from "./distribution-symbols.mjs";
 import { buildDocumentation } from "./build-documentation.mjs";
@@ -63,6 +66,7 @@ export function createDistributionDeclarations(source, symbols, version) {
 
 /** Build a self-contained browser/ESM distribution from the native source chain. */
 export async function buildDistribution() {
+  await buildCore({});
   await buildEngine({});
   await buildWidgets({});
   await buildCesium({

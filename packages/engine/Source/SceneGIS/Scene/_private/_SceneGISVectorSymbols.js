@@ -1,5 +1,4 @@
-import RuntimeError from "../../../Core/RuntimeError.js";
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
+import { EncodedCartesian3, RuntimeError } from "@cesium/core";
 import Layout from "../../Core/_private/_SceneGISVectorSymbolLayout.js";
 import Shaping from "./_SceneGISVectorSymbolShaping.js";
 import Assets from "./_SceneGISVectorSymbolAssets.js";

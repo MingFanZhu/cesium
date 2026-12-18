@@ -1,4 +1,4 @@
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
+import { ComponentDatatype } from "@cesium/core";
 import Buffer from "../../../Renderer/Buffer.js";
 import BufferUsage from "../../../Renderer/BufferUsage.js";
 import VertexArray from "../../../Renderer/VertexArray.js";

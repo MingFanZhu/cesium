@@ -1,6 +1,4 @@
-import Check from "../../Core/Check.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import { Check, DeveloperError, RuntimeError } from "@cesium/core";
 import ShaderDestination from "../../Renderer/ShaderDestination.js";
 import ShaderSamplerAnalysis from "./_private/_SceneGISShaderSamplerAnalysis.js";
 

@@ -1,8 +1,10 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartographic from "../../../Core/Cartographic.js";
-import Ellipsoid from "../../../Core/Ellipsoid.js";
-import Rectangle from "../../../Core/Rectangle.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import {
+  Cartesian3,
+  Cartographic,
+  DeveloperError,
+  Ellipsoid,
+  Rectangle,
+} from "@cesium/core";
 import Extent from "../SceneGISPlanarExtent.js";
 import CoordinateSystem from "../SceneGISPlanarCoordinateSystem.js";
 import TilingScheme from "../SceneGISPlanarTilingScheme.js";

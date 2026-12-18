@@ -1,6 +1,4 @@
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
-import ReferenceFrame from "../../../../Source/Core/ReferenceFrame.js";
+import { Cartesian3, JulianDate, ReferenceFrame } from "@cesium/core";
 import SampledPositionProperty from "../../../../Source/DataSources/SampledPositionProperty.js";
 import SceneGISPlanarPathSampler from "../../../../Source/SceneGIS/DataSources/_private/_SceneGISPlanarPathSampler.js";
 

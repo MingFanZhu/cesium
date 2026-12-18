@@ -1,8 +1,10 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartographic from "../../../Core/Cartographic.js";
-import Matrix3 from "../../../Core/Matrix3.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartographic,
+  Matrix3,
+  Matrix4,
+} from "@cesium/core";
 import Transforms from "../../../Core/Transforms.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";

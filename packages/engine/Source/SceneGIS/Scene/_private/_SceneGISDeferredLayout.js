@@ -1,6 +1,4 @@
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { DeveloperError, RuntimeError, defined } from "@cesium/core";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import Pass from "../../../Renderer/Pass.js";

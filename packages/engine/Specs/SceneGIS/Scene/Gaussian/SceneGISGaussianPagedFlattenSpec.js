@@ -1,11 +1,13 @@
 import {
   BoundingSphere,
   Cartesian3,
+  Matrix4,
+  PolygonHierarchy,
+} from "@cesium/core";
+import {
   ClippingPlane,
   ClippingPlaneCollection,
   Globe,
-  Matrix4,
-  PolygonHierarchy,
   PrimitiveCollection,
   SceneGISGaussianPagedPrimitive,
   SceneGISModelFlatten,

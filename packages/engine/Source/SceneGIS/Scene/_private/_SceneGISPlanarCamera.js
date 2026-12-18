@@ -1,12 +1,14 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import CesiumMath from "../../../Core/Math.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import OrthographicFrustum from "../../../Core/OrthographicFrustum.js";
-import OrthographicOffCenterFrustum from "../../../Core/OrthographicOffCenterFrustum.js";
-import Ray from "../../../Core/Ray.js";
-import Rectangle from "../../../Core/Rectangle.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  Math as CesiumMath,
+  Matrix4,
+  OrthographicFrustum,
+  OrthographicOffCenterFrustum,
+  Ray,
+  Rectangle,
+  defined,
+} from "@cesium/core";
 import SceneMode from "../../../Scene/SceneMode.js";
 import SceneGISPlanarWorld from "../SceneGISPlanarWorld.js";
 import CameraProjection from "./_SceneGISPlanarCameraProjection.js";

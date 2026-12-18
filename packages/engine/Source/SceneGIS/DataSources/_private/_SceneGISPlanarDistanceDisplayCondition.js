@@ -1,6 +1,8 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
-import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
-import DistanceDisplayConditionGeometryInstanceAttribute from "../../../Core/DistanceDisplayConditionGeometryInstanceAttribute.js";
+import {
+  DeveloperError,
+  DistanceDisplayCondition,
+  DistanceDisplayConditionGeometryInstanceAttribute,
+} from "@cesium/core";
 import Property from "../../../DataSources/Property.js";
 
 // Native distance attributes use Float32, while the public default far is MAX_VALUE.

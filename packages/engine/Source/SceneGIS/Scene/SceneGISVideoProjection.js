@@ -1,5 +1,4 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { Cartesian3, DeveloperError } from "@cesium/core";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import Observer from "./_private/Observer/_SceneGISObserverState.js";
 import ObserverCamera from "./_private/Observer/_SceneGISObserverCamera.js";

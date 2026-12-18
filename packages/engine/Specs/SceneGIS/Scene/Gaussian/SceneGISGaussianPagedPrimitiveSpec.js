@@ -8,8 +8,10 @@ import {
   BoundingSphere,
   Cartesian3,
   Matrix4,
-  Resource,
   RuntimeError,
+} from "@cesium/core";
+import {
+  Resource,
   SceneGISGaussianPagedPrimitive,
   _SceneGISGaussianPagedRender as PagedRender,
   buildModuleUrl,

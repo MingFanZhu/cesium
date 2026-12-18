@@ -1,15 +1,17 @@
-import Color from "../../../Core/Color.js";
-import combine from "../../../Core/combine.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  Color,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  combine,
+  destroyObject,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderBuilder from "../../../Renderer/ShaderBuilder.js";
 import ShaderDestination from "../../../Renderer/ShaderDestination.js";

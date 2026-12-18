@@ -2,17 +2,19 @@
  * Private segmented Gaussian runtime. Source provenance: ADR-0188.
  * @private
  */
-import ComponentDatatype from "../../../../Core/ComponentDatatype.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import Geometry from "../../../../Core/Geometry.js";
-import GeometryAttribute from "../../../../Core/GeometryAttribute.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
-import PixelFormat from "../../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../../Core/PrimitiveType.js";
+import {
+  ComponentDatatype,
+  DeveloperError,
+  Geometry,
+  GeometryAttribute,
+  Matrix4,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+} from "@cesium/core";
 import BufferUsage from "../../../../Renderer/BufferUsage.js";
 import DrawCommand from "../../../../Renderer/DrawCommand.js";
 import Pass from "../../../../Renderer/Pass.js";
-import PixelDatatype from "../../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../../Renderer/RenderState.js";
 import Sampler from "../../../../Renderer/Sampler.js";
 import ShaderBuilder from "../../../../Renderer/ShaderBuilder.js";

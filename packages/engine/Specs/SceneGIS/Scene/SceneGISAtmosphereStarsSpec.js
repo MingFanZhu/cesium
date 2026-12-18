@@ -3,11 +3,13 @@ import {
   Cartesian4,
   Color,
   Ellipsoid,
-  Globe,
   JulianDate,
   Matrix3,
   Matrix4,
   OrthographicFrustum,
+} from "@cesium/core";
+import {
+  Globe,
   Resource,
   SceneGISEnvironmentEffects,
   SceneGISPlanarCoordinateSystem,

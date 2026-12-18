@@ -9,6 +9,22 @@ import { createDistributionDeclarations } from "./build-distribution.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const output = path.join(root, "Build/SceneGIS");
 
+test("engine declarations expose exactly the shipped core compatibility aliases", async () => {
+  const engine = path.join(root, "packages/engine");
+  const runtime = await readFile(path.join(engine, "index.js"), "utf8");
+  const declarations = await readFile(path.join(engine, "index.d.ts"), "utf8");
+  const modules = Array.from(
+    runtime.matchAll(/\/Core\/Deprecated\/(\w+)\.js/g),
+    (match) => match[1],
+  );
+  const aliases = Array.from(
+    declarations.matchAll(/export \{ _\w+Shim as (\w+) \};/g),
+    (match) => match[1],
+  );
+  assert.ok(modules.includes("Cartesian3"));
+  assert.deepEqual(aliases.sort(), modules.sort());
+});
+
 test("declarations preserve native signatures and expose a SceneGIS global", () => {
   const result = createDistributionDeclarations(
     'declare module "cesium" { export class Scene { destroy(): void; } }',

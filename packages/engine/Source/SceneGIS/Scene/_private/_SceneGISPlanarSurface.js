@@ -1,6 +1,4 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { Cartesian2, DeveloperError, defined } from "@cesium/core";
 import Pass from "../../../Renderer/Pass.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
 import SceneGISPlanarImagery from "./_SceneGISPlanarImagery.js";

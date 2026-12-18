@@ -1,11 +1,13 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Plane from "../../../Core/Plane.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  Plane,
+} from "@cesium/core";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 import TextureMagnificationFilter from "../../../Renderer/TextureMagnificationFilter.js";

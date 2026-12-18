@@ -43,6 +43,19 @@ custom tags. SDK consumers use the package ESM and metadata only.
 
 ## Verification and upgrade boundary
 
+Since Cesium 1.146 the branded build runs core, engine and widgets in dependency
+order. Type and documentation discovery use the original core symbols, excluding
+the deprecated engine compatibility modules as the combined build does.
+SGP-0073 stays in the root bundler. SGP-0074 follows `copyFiles` into
+`scripts/build-utilities.js`. Installed checks use all three workspace tarballs
+alongside the root package.
+
+Cesium 1.146 parses the core compatibility list with LF-only section separators.
+On CRLF checkouts this produces invalid engine declarations and stops both type
+and branded builds. SGP-0081 applies the separator fix from upstream #13936 in
+`gulpfile.js` until the shared reader lands in 1.147. Check that declaration
+aliases match shipped compatibility modules before retiring this patch.
+
 Retain native build, release and type checks. Verify exported public declaration values,
 both globals/module imports, actual Worker/WASM/images at root and nested mounts, both
 World lifecycles, static search, type/anchor links and extension coverage. Audit all

@@ -1,5 +1,5 @@
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import Request from "../../Core/Request.js";
 import Resource from "../../Core/Resource.js";
 import SceneGISPlanarTilingScheme from "./SceneGISPlanarTilingScheme.js";

@@ -1,7 +1,4 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix3 from "../../Core/Matrix3.js";
-import Matrix4 from "../../Core/Matrix4.js";
+import { Cartesian3, DeveloperError, Matrix3, Matrix4 } from "@cesium/core";
 
 /**
  * 用于镜面辐亮度与方向性环境可见度的不可变局部盒探针。加入 {@link SceneGISReflectionProbeCollection}，显式捕获已加载模型。中心同时为捕获位置和盒原点，应置于空旷位置。可见度仅是在该位置的粗略方向近似，不是逐点 GI。

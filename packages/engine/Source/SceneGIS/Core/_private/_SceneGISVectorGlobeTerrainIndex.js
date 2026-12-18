@@ -1,9 +1,11 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import IntersectionTests from "../../../Core/IntersectionTests.js";
+import {
+  Cartesian3,
+  Ellipsoid,
+  IntersectionTests,
+  Ray,
+  Rectangle,
+} from "@cesium/core";
 import TerrainEncoding from "../../../Core/TerrainEncoding.js";
-import Ray from "../../../Core/Ray.js";
-import Ellipsoid from "../../../Core/Ellipsoid.js";
-import Rectangle from "../../../Core/Rectangle.js";
 import Coordinates from "./_SceneGISVectorGlobeCoordinates.js";
 
 function build(parameters) {

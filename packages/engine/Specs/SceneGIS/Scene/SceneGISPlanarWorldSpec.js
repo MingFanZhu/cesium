@@ -3,12 +3,14 @@ import {
   Cartesian3,
   Color,
   Event,
-  Material,
   OrthographicFrustum,
   OrthographicOffCenterFrustum,
   PerspectiveFrustum,
   PerspectiveOffCenterFrustum,
   Ray,
+} from "@cesium/core";
+import {
+  Material,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarHeightmapTerrainData,

@@ -1,7 +1,5 @@
-import Check from "../../Core/Check.js";
+import { Check, DeveloperError, Frozen } from "@cesium/core";
 import Credit from "../../Core/Credit.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
 import SceneGISPlanarExtent from "./SceneGISPlanarExtent.js";
 
 const defaultStructure = Object.freeze({
@@ -337,7 +335,8 @@ SceneGISPlanarHeightmapTerrainData.prototype._createMeshTaskPayload = function (
   }
   checkFiniteNumber("providerMinimumHeight", providerMinimumHeight);
 
-  const buffer = new this._buffer.constructor(this._buffer);
+  const BufferType = this._buffer.constructor;
+  const buffer = new BufferType(this._buffer);
   return {
     parameters: {
       kind: "createHeightmapMesh",

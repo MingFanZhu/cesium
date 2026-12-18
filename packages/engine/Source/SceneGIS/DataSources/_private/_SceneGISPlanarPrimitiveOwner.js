@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 
 function removeAndDestroy(collection, primitive) {
   let cleanupError;

@@ -2,11 +2,13 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
-  Event,
   ColorGeometryInstanceAttribute,
-  PerInstanceColorAppearance,
+  Event,
   OrthographicFrustum,
   PerspectiveFrustum,
+} from "@cesium/core";
+import {
+  PerInstanceColorAppearance,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarWorld,

@@ -1,6 +1,5 @@
 import Lerc from "lerc";
-import AttributeCompression from "../../../../Source/Core/AttributeCompression.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
+import { AttributeCompression, Cartesian3 } from "@cesium/core";
 import Resource from "../../../../Source/Core/Resource.js";
 import TaskProcessor from "../../../../Source/Core/TaskProcessor.js";
 import processSceneGISPlanarTerrainTask from "../../../../Source/SceneGIS/Core/_private/_SceneGISPlanarTerrainWorkerTasks.js";

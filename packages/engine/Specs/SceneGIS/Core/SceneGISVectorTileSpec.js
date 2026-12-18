@@ -1,4 +1,5 @@
-import { SceneGISVectorTile, RuntimeError } from "../../../index.js";
+import { RuntimeError } from "@cesium/core";
+import { SceneGISVectorTile } from "../../../index.js";
 import fixture from "./_private/VectorTileFixture.js";
 
 describe("SceneGIS/Core/SceneGISVectorTile", function () {

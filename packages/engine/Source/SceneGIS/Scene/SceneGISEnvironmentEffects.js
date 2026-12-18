@@ -1,11 +1,13 @@
 import buildModuleUrl from "../../Core/buildModuleUrl.js";
-import Check from "../../Core/Check.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Color from "../../Core/Color.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Event from "../../Core/Event.js";
-import Frozen from "../../Core/Frozen.js";
+import {
+  Cartesian3,
+  Check,
+  Color,
+  DeveloperError,
+  Event,
+  Frozen,
+  defined,
+} from "@cesium/core";
 import Resource from "../../Core/Resource.js";
 import ContextLimits from "../../Renderer/ContextLimits.js";
 import DirectionalLight from "../../Scene/DirectionalLight.js";

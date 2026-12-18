@@ -1,10 +1,12 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import JulianDate from "../../Core/JulianDate.js";
-import Matrix3 from "../../Core/Matrix3.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  BoundingSphere,
+  DeveloperError,
+  JulianDate,
+  Matrix3,
+  Matrix4,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import SceneMode from "../../Scene/SceneMode.js";
 import ParticleResources from "./_private/_SceneGISParticleResources.js";
 

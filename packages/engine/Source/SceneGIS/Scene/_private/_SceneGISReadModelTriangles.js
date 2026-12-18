@@ -1,6 +1,4 @@
-import Matrix4 from "../../../Core/Matrix4.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { Matrix4, PrimitiveType, RuntimeError } from "@cesium/core";
 import ModelReader from "../../../Scene/Model/ModelReader.js";
 import ModelUtility from "../../../Scene/Model/ModelUtility.js";
 import VertexAttributeSemantic from "../../../Scene/VertexAttributeSemantic.js";

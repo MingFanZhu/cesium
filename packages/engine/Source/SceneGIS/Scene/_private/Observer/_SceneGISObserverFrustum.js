@@ -1,13 +1,15 @@
-import BoundingSphere from "../../../../Core/BoundingSphere.js";
-import Color from "../../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../../Core/ColorGeometryInstanceAttribute.js";
-import ComponentDatatype from "../../../../Core/ComponentDatatype.js";
-import destroyObject from "../../../../Core/destroyObject.js";
-import Geometry from "../../../../Core/Geometry.js";
-import GeometryAttribute from "../../../../Core/GeometryAttribute.js";
-import GeometryInstance from "../../../../Core/GeometryInstance.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
-import PrimitiveType from "../../../../Core/PrimitiveType.js";
+import {
+  BoundingSphere,
+  Color,
+  ColorGeometryInstanceAttribute,
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  GeometryInstance,
+  Matrix4,
+  PrimitiveType,
+  destroyObject,
+} from "@cesium/core";
 import PerInstanceColorAppearance from "../../../../Scene/PerInstanceColorAppearance.js";
 import Primitive from "../../../../Scene/Primitive.js";
 import ShadowMode from "../../../../Scene/ShadowMode.js";

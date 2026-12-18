@@ -1,6 +1,5 @@
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError, JulianDate } from "@cesium/core";
 import buildModuleUrl from "../../Core/buildModuleUrl.js";
-import JulianDate from "../../Core/JulianDate.js";
 import PostProcessStage from "../../Scene/PostProcessStage.js";
 import PostProcessStageSampleMode from "../../Scene/PostProcessStageSampleMode.js";
 import Texture from "../../Renderer/Texture.js";

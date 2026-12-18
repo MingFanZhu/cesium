@@ -1,4 +1,4 @@
-import DistanceDisplayCondition from "../../../Core/DistanceDisplayCondition.js";
+import { DistanceDisplayCondition } from "@cesium/core";
 import Property from "../../../DataSources/Property.js";
 import {
   createBatchOwner,

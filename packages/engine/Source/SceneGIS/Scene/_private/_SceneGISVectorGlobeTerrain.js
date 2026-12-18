@@ -1,13 +1,15 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Ellipsoid from "../../../Core/Ellipsoid.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Ellipsoid,
+  Math as CesiumMath,
+  Matrix4,
+  Rectangle,
+  VerticalExaggeration,
+} from "@cesium/core";
 import EllipsoidTerrainProvider from "../../../Core/EllipsoidTerrainProvider.js";
-import Rectangle from "../../../Core/Rectangle.js";
 import TerrainEncoding from "../../../Core/TerrainEncoding.js";
 import TerrainQuantization from "../../../Core/TerrainQuantization.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import CesiumMath from "../../../Core/Math.js";
-import VerticalExaggeration from "../../../Core/VerticalExaggeration.js";
 import Coordinates from "../../Core/_private/_SceneGISVectorGlobeCoordinates.js";
 import Index from "../../Core/_private/_SceneGISVectorGlobeTerrainIndex.js";
 

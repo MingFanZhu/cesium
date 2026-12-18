@@ -1,4 +1,4 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
+import { Cartesian2 } from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Pass from "../../../Renderer/Pass.js";

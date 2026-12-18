@@ -1,8 +1,10 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import CylinderGeometry from "../../Core/CylinderGeometry.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import VertexFormat from "../../Core/VertexFormat.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  CylinderGeometry,
+  DeveloperError,
+  VertexFormat,
+} from "@cesium/core";
 
 function cloneCenter(value) {
   if (

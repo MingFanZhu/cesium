@@ -1,8 +1,10 @@
-import defined from "../../Core/defined.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  DeveloperError,
+  Frozen,
+  RuntimeError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import ContextLimits from "../../Renderer/ContextLimits.js";
 import SceneMode from "../../Scene/SceneMode.js";
 import Renderer from "./_private/_SceneGISScreenSpaceReflections.js";

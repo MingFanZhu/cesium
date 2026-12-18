@@ -1,8 +1,5 @@
-import {
-  Cartesian3,
-  GeoJsonDataSource,
-  SceneGISPlanarWorld,
-} from "@cesium/engine";
+import { Cartesian3 } from "@cesium/core";
+import { GeoJsonDataSource, SceneGISPlanarWorld } from "@cesium/engine";
 
 declare const world: SceneGISPlanarWorld;
 const projectCoordinates: GeoJsonDataSource.ProjectCoordinates = (

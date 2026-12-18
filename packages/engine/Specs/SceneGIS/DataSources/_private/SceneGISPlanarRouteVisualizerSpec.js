@@ -1,11 +1,13 @@
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian2,
+  Cartesian3,
+  Color,
+  JulianDate,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
-import Cartesian2 from "../../../../Source/Core/Cartesian2.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
 import CorridorGraphics from "../../../../Source/DataSources/CorridorGraphics.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
 import HeightReference from "../../../../Source/Scene/HeightReference.js";
 import PolylineVolumeGraphics from "../../../../Source/DataSources/PolylineVolumeGraphics.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";

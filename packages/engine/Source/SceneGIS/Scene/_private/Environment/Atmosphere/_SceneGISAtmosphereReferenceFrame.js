@@ -1,7 +1,4 @@
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import Check from "../../../../../Core/Check.js";
-import defined from "../../../../../Core/defined.js";
-import DeveloperError from "../../../../../Core/DeveloperError.js";
+import { Cartesian3, Check, DeveloperError, defined } from "@cesium/core";
 
 const globeMode = "globe";
 const planarMode = "planar";

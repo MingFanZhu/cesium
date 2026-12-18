@@ -3,10 +3,12 @@ import {
   Cartesian2,
   Cartesian3,
   Cartesian4,
-  Framebuffer,
-  PassState,
   PixelDatatype,
   PixelFormat,
+} from "@cesium/core";
+import {
+  Framebuffer,
+  PassState,
   Sampler,
   SceneGISEnvironmentEffects,
   Texture,

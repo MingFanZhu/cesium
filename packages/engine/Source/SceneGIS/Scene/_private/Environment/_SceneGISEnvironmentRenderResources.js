@@ -1,14 +1,16 @@
 import Buffer from "../../../../Renderer/Buffer.js";
 import BufferUsage from "../../../../Renderer/BufferUsage.js";
-import BoundingRectangle from "../../../../Core/BoundingRectangle.js";
-import ComponentDatatype from "../../../../Core/ComponentDatatype.js";
-import defined from "../../../../Core/defined.js";
+import {
+  BoundingRectangle,
+  ComponentDatatype,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  defined,
+} from "@cesium/core";
 import BlendingState from "../../../../Scene/BlendingState.js";
 import DrawCommand from "../../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../../Renderer/PixelDatatype.js";
-import PixelFormat from "../../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../../Core/PrimitiveType.js";
 import RenderState from "../../../../Renderer/RenderState.js";
 import Sampler from "../../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../../Renderer/ShaderProgram.js";

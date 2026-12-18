@@ -1,16 +1,18 @@
 import {
-  _SceneGISSkyReflections,
   Cartesian2,
   Cartesian3,
   Color,
+  JulianDate,
+  Matrix4,
+  PixelDatatype,
+  PixelFormat,
+} from "@cesium/core";
+import {
+  _SceneGISSkyReflections,
   CustomShader,
   DirectionalLight,
   Framebuffer,
-  JulianDate,
-  Matrix4,
   Model,
-  PixelDatatype,
-  PixelFormat,
   SceneGISReflectionProbe,
   SceneGISReflectionProbeCollection,
   SceneGISTextureUnitInspector,

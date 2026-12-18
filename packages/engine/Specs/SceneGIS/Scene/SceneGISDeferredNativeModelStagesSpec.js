@@ -1,21 +1,23 @@
 import {
+  BoxGeometry,
   Cartesian2,
   Cartesian3,
   Color,
-  BoxGeometry,
   ColorGeometryInstanceAttribute,
   GeometryInstance,
+  Matrix4,
+  OrthographicFrustum,
+  PerspectiveFrustum,
+  PixelDatatype,
+} from "@cesium/core";
+import {
   PerInstanceColorAppearance,
   Primitive,
   EdgeDisplayMode,
-  PerspectiveFrustum,
   FramebufferManager,
   ImageBasedLighting,
-  Matrix4,
   Model,
-  OrthographicFrustum,
   Pass,
-  PixelDatatype,
   SceneGISTemporalAntialiasing,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

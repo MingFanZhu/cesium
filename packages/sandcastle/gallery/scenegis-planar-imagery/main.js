@@ -59,34 +59,33 @@ const defaults = {
   colorToAlphaThreshold: 0.004,
 };
 
+function getInput(id) {
+  return /** @type {HTMLInputElement} */ (document.getElementById(id));
+}
+
 for (const property of Object.keys(defaults)) {
-  const input = document.getElementById(property);
+  const input = getInput(property);
   input.addEventListener("input", function () {
     imageryLayer[property] = Number(input.value);
   });
 }
 
+const colorEnabled = getInput("colorToAlphaEnabled");
+const targetColor = getInput("colorToAlpha");
 function updateColorToAlpha() {
-  const enabled = document.getElementById("colorToAlphaEnabled").checked;
-  imageryLayer.colorToAlpha = enabled
-    ? Cesium.Color.fromCssColorString(
-        document.getElementById("colorToAlpha").value,
-      )
+  imageryLayer.colorToAlpha = colorEnabled.checked
+    ? Cesium.Color.fromCssColorString(targetColor.value)
     : undefined;
 }
 
-document
-  .getElementById("colorToAlphaEnabled")
-  .addEventListener("change", updateColorToAlpha);
-document
-  .getElementById("colorToAlpha")
-  .addEventListener("input", updateColorToAlpha);
+colorEnabled.addEventListener("change", updateColorToAlpha);
+targetColor.addEventListener("input", updateColorToAlpha);
 document.getElementById("resetFilters").addEventListener("click", function () {
   for (const [property, value] of Object.entries(defaults)) {
-    document.getElementById(property).value = value;
+    getInput(property).value = String(value);
     imageryLayer[property] = value;
   }
-  document.getElementById("colorToAlphaEnabled").checked = false;
-  document.getElementById("colorToAlpha").value = "#ffffff";
+  colorEnabled.checked = false;
+  targetColor.value = "#ffffff";
   imageryLayer.colorToAlpha = undefined;
 });

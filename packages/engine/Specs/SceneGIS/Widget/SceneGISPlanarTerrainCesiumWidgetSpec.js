@@ -1,12 +1,14 @@
 import {
   Cartesian2,
   Cartesian3,
-  CesiumWidget,
   Color,
-  DirectionalLight,
   Event,
   PrimitiveType,
   Ray,
+} from "@cesium/core";
+import {
+  CesiumWidget,
+  DirectionalLight,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarHeightmapTerrainData,

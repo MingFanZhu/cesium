@@ -1,8 +1,10 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import JulianDate from "../../../Core/JulianDate.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  JulianDate,
+  ReferenceFrame,
+} from "@cesium/core";
 import PathVisualizer from "../../../DataSources/PathVisualizer.js";
-import ReferenceFrame from "../../../Core/ReferenceFrame.js";
 
 /**
  * Samples a fixed-frame PositionProperty through Cesium's isolated path helper.

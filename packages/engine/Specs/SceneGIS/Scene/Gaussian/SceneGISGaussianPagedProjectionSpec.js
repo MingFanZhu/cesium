@@ -1,10 +1,8 @@
+import { Cartesian3, Color, Matrix4 } from "@cesium/core";
 import {
-  Cartesian3,
-  Color,
   ClippingPlane,
   ClippingPlaneCollection,
   Globe,
-  Matrix4,
   SceneGISGaussianPagedPrimitive,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

@@ -1,8 +1,10 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import destroyObject from "../../Core/destroyObject.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import RuntimeError from "../../Core/RuntimeError.js";
+import {
+  Cartesian3,
+  DeveloperError,
+  Matrix4,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import TaskProcessor from "../../Core/TaskProcessor.js";
 
 function finiteVector(name, value) {

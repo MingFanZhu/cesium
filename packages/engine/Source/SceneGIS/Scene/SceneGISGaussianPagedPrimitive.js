@@ -1,12 +1,14 @@
-import BoundingSphere from "../../Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Matrix4,
+  PerspectiveFrustum,
+  RuntimeError,
+  defined,
+} from "@cesium/core";
 import buildModuleUrl from "../../Core/buildModuleUrl.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Color from "../../Core/Color.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import PerspectiveFrustum from "../../Core/PerspectiveFrustum.js";
-import RuntimeError from "../../Core/RuntimeError.js";
 import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
 import GaussianClipping from "./_private/Gaussian/_SceneGISGaussianClipping.js";
 import SceneMode from "../../Scene/SceneMode.js";

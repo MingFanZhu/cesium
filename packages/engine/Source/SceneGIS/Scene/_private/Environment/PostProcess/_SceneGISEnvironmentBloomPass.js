@@ -1,6 +1,4 @@
-import Cartesian2 from "../../../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../../../Core/Cartesian3.js";
-import defined from "../../../../../Core/defined.js";
+import { Cartesian2, Cartesian3, defined } from "@cesium/core";
 import bloomBlurFragmentSource from "../../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBloomBlurFS.js";
 import bloomCompositeFragmentSource from "../../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBloomCompositeFS.js";
 import bloomThresholdFragmentSource from "../../../../../Shaders/SceneGIS/EnvironmentEffects/SceneGISEnvironmentEffectsBloomThresholdFS.js";

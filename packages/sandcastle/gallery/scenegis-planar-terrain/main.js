@@ -110,11 +110,17 @@ const terrainMaterials = {
   }),
 };
 
-const terrainStyle = document.querySelector("#terrainStyle");
-const contourSpacing = document.querySelector("#contourSpacing");
-const contourWidth = document.querySelector("#contourWidth");
-const rampLowColor = document.querySelector("#rampLowColor");
-const rampHighColor = document.querySelector("#rampHighColor");
+function getInput(id) {
+  return /** @type {HTMLInputElement} */ (document.getElementById(id));
+}
+
+const terrainStyle = /** @type {HTMLSelectElement} */ (
+  document.querySelector("#terrainStyle")
+);
+const contourSpacing = getInput("contourSpacing");
+const contourWidth = getInput("contourWidth");
+const rampLowColor = getInput("rampLowColor");
+const rampHighColor = getInput("rampHighColor");
 function setTerrainStyle(value) {
   world.material = value === "none" ? undefined : terrainMaterials[value];
   terrainStyle.value = value;
@@ -140,7 +146,9 @@ viewer.scene.light = new Cesium.DirectionalLight({
 });
 
 const mountainTarget = new Cesium.Cartesian3(1113194.9, 5780349.2, 0.0);
-const navigationMode = document.querySelector("#navigationMode");
+const navigationMode = /** @type {HTMLSelectElement} */ (
+  document.querySelector("#navigationMode")
+);
 const navigationStatus = document.querySelector("#navigationStatus");
 
 function updateNavigationStatus() {
@@ -208,14 +216,13 @@ function testSurfaceClearance() {
   viewer.scene.requestRender();
 }
 
-document
-  .querySelector("#lightingToggle")
-  .addEventListener("change", (event) => {
-    world.enableLighting = event.target.checked;
-    viewer.scene.requestRender();
-  });
-terrainStyle.addEventListener("change", (event) => {
-  setTerrainStyle(event.target.value);
+const lightingToggle = getInput("lightingToggle");
+lightingToggle.addEventListener("change", () => {
+  world.enableLighting = lightingToggle.checked;
+  viewer.scene.requestRender();
+});
+terrainStyle.addEventListener("change", () => {
+  setTerrainStyle(terrainStyle.value);
 });
 contourSpacing.addEventListener("input", () => {
   terrainMaterials.contour.uniforms.spacing = Number(contourSpacing.value);
@@ -262,8 +269,8 @@ document
 document
   .querySelector("#surfaceClearance")
   .addEventListener("click", testSurfaceClearance);
-navigationMode.addEventListener("change", (event) => {
-  setNavigationMode(event.target.value);
+navigationMode.addEventListener("change", () => {
+  setNavigationMode(navigationMode.value);
 });
 document.querySelector("#homeView").addEventListener("click", () => {
   viewer.planarCameraController.viewHome(viewer.scene);

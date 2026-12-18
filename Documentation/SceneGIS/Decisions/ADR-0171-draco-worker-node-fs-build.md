@@ -8,6 +8,8 @@
 
 ## 事实与决定
 
+Cesium 1.146 将 `bundleWorkers` 移入 `scripts/build-utilities.js`。SGP-0061 随函数迁移，验证夹具从 engine 的依赖位置解析 Draco。
+
 `release → buildRelease → buildEngine → bundleWorkers` 先完成 engine ESM，再打包浏览器 Worker。
 原生 `decodeDraco.js` 使用 Draco 的通用 Emscripten 包装文件
 `draco3d/draco_decoder_nodejs.js`；文件名包含 nodejs，但包装内显式区分 Node、浏览器与 Worker。

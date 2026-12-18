@@ -2,6 +2,24 @@
   "schemaVersion": 1,
   "patches": [
     {
+      "id": "SGP-0081",
+      "title": "Honor Windows section breaks when generating deprecated core declarations",
+      "status": "active",
+      "reason": "Cesium 1.146 reads past NEEDS SHIM on CRLF checkouts and emits invalid TypeScript declarations for the EXCLUDED sections. Match the section separator in upstream PR #13936.",
+      "risk": "low",
+      "files": [
+        {
+          "path": "gulpfile.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": [
+        "scripts/scenegis/distribution.test.mjs"
+      ],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0205-scenegis-distribution.md",
+      "removalCondition": "Retire at Cesium 1.147 once the native reader handles CRLF and the engine declaration aliases match the shipped compatibility modules."
+    },
+    {
       "id": "SGP-0080",
       "title": "Identify proven texture unit limits in shader link errors",
       "status": "active",
@@ -121,7 +139,7 @@
       "risk": "low",
       "files": [
         {
-          "path": "scripts/build.js",
+          "path": "scripts/build-utilities.js",
           "markerMode": "paired"
         }
       ],
@@ -887,15 +905,20 @@
       "id": "SGP-0002",
       "title": "Add planar Viewer integration",
       "status": "active",
-      "reason": "Viewer currently constructs Globe-oriented widgets, navigation, and entity camera behavior without a planar-world construction and ownership path. The ADR-0008 default terrain amendment documents the existing Viewer terrainProvider property for both supported worlds.",
+      "reason": "Viewer currently constructs Globe-oriented widgets, navigation, and entity camera behavior without a planar-world construction and ownership path. The ADR-0008 default terrain amendment documents the existing Viewer terrainProvider property for both supported worlds. The Globe-only terrain example must sample its Globe provider when type checked against that union.",
       "risk": "high",
       "files": [
         {
           "path": "packages/widgets/Source/Viewer/Viewer.js",
           "markerMode": "paired"
+        },
+        {
+          "path": "packages/sandcastle/gallery/terrain/main.js",
+          "markerMode": "paired"
         }
       ],
       "tests": [
+        "packages/sandcastle/gallery/tsconfig.json",
         "packages/widgets/Specs/SceneGIS/SceneGISPlanarHomeButtonSpec.js",
         "packages/widgets/Specs/SceneGIS/SceneGISPlanarHomeButtonViewModelSpec.js",
         "packages/widgets/Specs/SceneGIS/SceneGISPlanarViewerSpec.js"
@@ -1484,7 +1507,7 @@
       "risk": "low",
       "files": [
         {
-          "path": "packages/engine/Source/Core/PixelFormat.js",
+          "path": "packages/core/Source/PixelFormat.js",
           "markerMode": "paired"
         }
       ],
@@ -1672,7 +1695,7 @@
       "risk": "low",
       "files": [
         {
-          "path": "scripts/build.js",
+          "path": "scripts/build-utilities.js",
           "markerMode": "paired"
         }
       ],

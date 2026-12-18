@@ -1,13 +1,15 @@
 import earcut from "earcut";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Color from "../../../Core/Color.js";
-import ColorGeometryInstanceAttribute from "../../../Core/ColorGeometryInstanceAttribute.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import GeometryInstance from "../../../Core/GeometryInstance.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  BoundingSphere,
+  Color,
+  ColorGeometryInstanceAttribute,
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  GeometryInstance,
+  IndexDatatype,
+  PrimitiveType,
+} from "@cesium/core";
 import strokeGeometry from "./_SceneGISVectorTileStroke.js";
 import Dashes from "./_SceneGISVectorTileDashes.js";
 import extrusionGeometry from "./_SceneGISVectorExtrusionGeometry.js";

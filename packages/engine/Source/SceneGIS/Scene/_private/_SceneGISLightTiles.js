@@ -1,9 +1,11 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  Cartesian2,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  destroyObject,
+} from "@cesium/core";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";
 import createLtcData from "../../Renderer/_private/_SceneGISLtcData.js";

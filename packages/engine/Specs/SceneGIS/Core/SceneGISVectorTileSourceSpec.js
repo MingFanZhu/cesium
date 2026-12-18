@@ -1,7 +1,7 @@
+import { RuntimeError } from "@cesium/core";
 import {
   Resource,
   Request,
-  RuntimeError,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
   SceneGISPlanarTilingScheme,

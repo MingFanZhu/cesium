@@ -2,13 +2,17 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
+  Ellipsoid,
   Event,
   Matrix4,
+  OrthographicFrustum,
+  PerspectiveFrustum,
+  RuntimeError as SourceRuntimeError,
+} from "@cesium/core";
+import {
   Model,
   Cesium3DTileset,
   SceneGISPlanarHeightmapTerrainData,
-  OrthographicFrustum,
-  PerspectiveFrustum,
   Resource,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,
@@ -21,10 +25,8 @@ import {
 import WorkerPool from "../../../Source/SceneGIS/Core/_private/_SceneGISVectorWorkerPool.js";
 import Assets from "../../../Source/SceneGIS/Scene/_private/_SceneGISVectorSymbolAssets.js";
 import SourceResource from "../../../Source/Core/Resource.js";
-import SourceRuntimeError from "../../../Source/Core/RuntimeError.js";
 import Projection from "../../../Source/SceneGIS/Scene/_private/_SceneGISVectorSymbolProjection.js";
 import GlobeCoordinates from "../../../Source/SceneGIS/Core/_private/_SceneGISVectorGlobeCoordinates.js";
-import Ellipsoid from "../../../Source/Core/Ellipsoid.js";
 import { encodeGlyphs, glyph } from "../Core/vectorSymbolFixture.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";

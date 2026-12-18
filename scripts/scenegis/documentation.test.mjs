@@ -61,6 +61,8 @@ test(`source-derived metadata retains native, Widgets and every public SceneGIS 
   assert.ok(metadata.doclets.some((doclet) => doclet.demo?.length));
   assert.ok(metadata.doclets.some((doclet) => doclet.optional));
   const alias = lookup.get("I3sBslExplorerViewModel");
+  assert.equal(lookup.get("Cartesian3").meta.filename, "packages/core/Source/Cartesian3.js");
+  assert.equal(lookup.has("addAllToArray"), false);
   assert.equal(lookup.get("binarySearchComparator").exportName, undefined);
   assert.equal(alias.exportName, "I3SBuildingSceneLayerExplorerViewModel");
   assert.equal(
@@ -90,7 +92,7 @@ test(`doclets contain semantic fields without AST, private entries or machine pa
     assert.ok(doclet.displayName.startsWith("SceneGIS."));
     if (doclet.meta) {
       assert.ok(
-        /^packages\/(engine|widgets)\/Source\//.test(doclet.meta.filename),
+        /^packages\/(core|engine|widgets)\/Source\//.test(doclet.meta.filename),
         doclet.meta.filename,
       );
     }

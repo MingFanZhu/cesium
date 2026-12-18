@@ -1,25 +1,28 @@
 import textureReadbackSource from "./textureReadbackSource.js";
 import {
   BoxGeometry,
-  CallbackProperty,
   Cartesian2,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  GeometryInstance,
+  Matrix4,
+  OrthographicFrustum,
+  PerspectiveFrustum,
+  PixelDatatype,
+  ShowGeometryInstanceAttribute,
+} from "@cesium/core";
+import {
+  CallbackProperty,
   DataSourceCollection,
   DataSourceDisplay,
   DirectionalLight,
   EllipsoidPrimitive,
   EllipsoidSurfaceAppearance,
   FramebufferManager,
-  GeometryInstance,
   Material,
   MaterialAppearance,
-  Matrix4,
-  OrthographicFrustum,
   PerInstanceColorAppearance,
-  PerspectiveFrustum,
-  PixelDatatype,
   Primitive,
   SceneGISLightCollection,
   SceneGISPointLight,
@@ -30,7 +33,6 @@ import {
   SceneGISScreenSpaceReflections,
   SceneGISScreenSpaceIndirectLighting,
   ShadowMode,
-  ShowGeometryInstanceAttribute,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
 import createScene from "../../../../../Specs/createScene.js";

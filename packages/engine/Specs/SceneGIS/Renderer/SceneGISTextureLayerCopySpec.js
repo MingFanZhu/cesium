@@ -1,12 +1,9 @@
+import { Color, PixelDatatype, PixelFormat, RuntimeError } from "@cesium/core";
 import {
   _SceneGISTexture2DArray as Texture2DArray,
   _SceneGISTextureLayerCopy as TextureLayerCopy,
   ClearCommand,
-  Color,
   Framebuffer,
-  PixelDatatype,
-  PixelFormat,
-  RuntimeError,
   Texture,
 } from "../../../index.js";
 import createContext from "../../../../../Specs/createContext.js";

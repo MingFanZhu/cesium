@@ -1,7 +1,5 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import { BoundingRectangle, PixelDatatype, PixelFormat } from "@cesium/core";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import Texture from "../../../Renderer/Texture.js";

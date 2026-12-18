@@ -1,5 +1,4 @@
-import defined from "../../../Core/defined.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
+import { Cartesian2, defined } from "@cesium/core";
 import ShaderDestination from "../../../Renderer/ShaderDestination.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import LightingModel from "../../../Scene/Model/LightingModel.js";

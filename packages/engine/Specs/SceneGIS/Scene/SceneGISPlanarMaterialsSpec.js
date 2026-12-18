@@ -3,6 +3,9 @@ import {
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
+  ShowGeometryInstanceAttribute,
+} from "@cesium/core";
+import {
   Material,
   MaterialAppearance,
   PerInstanceColorAppearance,
@@ -13,7 +16,6 @@ import {
   SceneGISPlanarPolylineVolumeGeometry,
   SceneGISPlanarPrimitive,
   SceneGISPlanarWallGeometry,
-  ShowGeometryInstanceAttribute,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";

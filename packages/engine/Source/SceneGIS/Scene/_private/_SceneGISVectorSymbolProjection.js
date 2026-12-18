@@ -1,12 +1,14 @@
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartesian4,
+  EllipsoidalOccluder,
+  EncodedCartesian3,
+  Matrix4,
+  OrientedBoundingBox,
+} from "@cesium/core";
 import Line from "../../Core/_private/_SceneGISVectorSymbolLine.js";
-import EllipsoidalOccluder from "../../../Core/EllipsoidalOccluder.js";
 import GlobeCoordinates from "../../Core/_private/_SceneGISVectorGlobeCoordinates.js";
-import OrientedBoundingBox from "../../../Core/OrientedBoundingBox.js";
 
 function snapshot(scene, terrain, referenceDepth, heights) {
   const camera = scene.camera,

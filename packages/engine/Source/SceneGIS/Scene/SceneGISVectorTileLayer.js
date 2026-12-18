@@ -1,12 +1,14 @@
-import DeveloperError from "../../Core/DeveloperError.js";
-import Cartesian2 from "../../Core/Cartesian2.js";
+import {
+  Cartesian2,
+  DeveloperError,
+  Ellipsoid,
+  Event,
+  destroyObject,
+} from "@cesium/core";
 import WorkerPool from "../Core/_private/_SceneGISVectorWorkerPool.js";
-import Event from "../../Core/Event.js";
-import destroyObject from "../../Core/destroyObject.js";
 import Scene from "../../Scene/Scene.js";
 import Globe from "../../Scene/Globe.js";
 import SceneMode from "../../Scene/SceneMode.js";
-import Ellipsoid from "../../Core/Ellipsoid.js";
 import EllipsoidTerrainProvider from "../../Core/EllipsoidTerrainProvider.js";
 import SceneGISPlanarZeroTerrainProvider from "../Core/_private/_SceneGISPlanarZeroTerrainProvider.js";
 import SceneGISPlanarWorld from "./SceneGISPlanarWorld.js";

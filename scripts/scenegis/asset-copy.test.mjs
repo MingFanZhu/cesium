@@ -12,7 +12,8 @@ import path from "node:path";
 import process from "node:process";
 import test from "node:test";
 import { fileURLToPath, URL } from "node:url";
-import { copyEngineAssets, copyWidgetsAssets } from "../build.js";
+import { copyEngineAssets } from "../../packages/engine/scripts/build.js";
+import { copyWidgetsAssets } from "../../packages/widgets/scripts/build.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 

@@ -1,12 +1,14 @@
 import { packFileName } from "../../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianFormatsConstants.js";
 import { crc32WithZeroedRanges } from "../../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianFormatsCrc32.js";
 import { encodePack } from "../../../../Source/SceneGIS/Core/_private/Gaussian/_SceneGISGaussianFormatsGsp.js";
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
-import Matrix3 from "../../../../Source/Core/Matrix3.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
-import Quaternion from "../../../../Source/Core/Quaternion.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  Matrix3,
+  Matrix4,
+  Quaternion,
+} from "@cesium/core";
 import ContextLimits from "../../../../Source/Renderer/ContextLimits.js";
 import DrawCommand from "../../../../Source/Renderer/DrawCommand.js";
 import _SceneGISGaussianSegmentedRuntimeController, {

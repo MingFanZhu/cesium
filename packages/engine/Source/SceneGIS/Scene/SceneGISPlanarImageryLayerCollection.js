@@ -1,6 +1,4 @@
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import { DeveloperError, Frozen, destroyObject } from "@cesium/core";
 import SceneGISPlanarTilingScheme from "../Core/SceneGISPlanarTilingScheme.js";
 import SceneGISPlanarImageryLayer from "./SceneGISPlanarImageryLayer.js";
 import { validateImageryProvider } from "./_private/_SceneGISPlanarImagery.js";

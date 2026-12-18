@@ -1,11 +1,13 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import BoundingSphere from "../../Core/BoundingSphere.js";
-import Color from "../../Core/Color.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  DeveloperError,
+  Matrix4,
+  Quaternion,
+  defined,
+} from "@cesium/core";
 import GaussianVideo from "./_private/Gaussian/_SceneGISGaussianVideo.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix4 from "../../Core/Matrix4.js";
-import Quaternion from "../../Core/Quaternion.js";
 import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
 import { validateMacroChunkRigidTransform } from "../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
 import GaussianClipping from "./_private/Gaussian/_SceneGISGaussianClipping.js";

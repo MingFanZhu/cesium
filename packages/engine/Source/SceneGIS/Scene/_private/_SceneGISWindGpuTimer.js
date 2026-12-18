@@ -1,4 +1,4 @@
-import destroyObject from "../../../Core/destroyObject.js";
+import { destroyObject } from "@cesium/core";
 
 /**
  * Optional nonblocking instrumentation only. Numerical commands remain native Renderer commands.

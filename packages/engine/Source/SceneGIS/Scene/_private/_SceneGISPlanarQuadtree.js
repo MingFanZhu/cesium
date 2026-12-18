@@ -1,10 +1,12 @@
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import Intersect from "../../../Core/Intersect.js";
-import OrthographicFrustum from "../../../Core/OrthographicFrustum.js";
-import OrthographicOffCenterFrustum from "../../../Core/OrthographicOffCenterFrustum.js";
-import PerspectiveFrustum from "../../../Core/PerspectiveFrustum.js";
-import PerspectiveOffCenterFrustum from "../../../Core/PerspectiveOffCenterFrustum.js";
+import {
+  DeveloperError,
+  Intersect,
+  OrthographicFrustum,
+  OrthographicOffCenterFrustum,
+  PerspectiveFrustum,
+  PerspectiveOffCenterFrustum,
+  defined,
+} from "@cesium/core";
 import SceneGISPlanarTile from "./_SceneGISPlanarTile.js";
 
 function distanceToTile(position, tile) {

@@ -1,4 +1,4 @@
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
 import ReflectionProbes from "./_SceneGISReflectionProbes.js";
 

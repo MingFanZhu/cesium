@@ -1,12 +1,14 @@
-import Color from "../../../Core/Color.js";
-import combine from "../../../Core/combine.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  Color,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  combine,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import capture from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredCapture.js";

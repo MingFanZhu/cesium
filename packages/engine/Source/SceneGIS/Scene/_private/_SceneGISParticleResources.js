@@ -1,19 +1,21 @@
 import ShaderPreparation from "../../Renderer/_private/_SceneGISShaderPreparation.js";
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Color from "../../../Core/Color.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  BoundingRectangle,
+  BoundingSphere,
+  Cartesian2,
+  Cartesian4,
+  Color,
+  Matrix4,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+} from "@cesium/core";
 import BlendingState from "../../../Scene/BlendingState.js";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Sampler from "../../../Renderer/Sampler.js";
 import ShaderProgram from "../../../Renderer/ShaderProgram.js";

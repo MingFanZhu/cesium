@@ -1,5 +1,4 @@
-import EncodedCartesian3 from "../../../Core/EncodedCartesian3.js";
-import Rectangle from "../../../Core/Rectangle.js";
+import { EncodedCartesian3, Rectangle } from "@cesium/core";
 import Coordinates from "../../Core/_private/_SceneGISVectorGlobeCoordinates.js";
 
 // Each contiguous run shares a roof sample. Include wall feet even outside the

@@ -1,10 +1,12 @@
 import {
   Cartesian3,
-  Cesium3DTileset,
-  CesiumWidget,
   DeveloperError,
   HeadingPitchRange,
   Matrix4,
+} from "@cesium/core";
+import {
+  Cesium3DTileset,
+  CesiumWidget,
   PrimitiveCollection,
   Scene,
   SceneGISPlanarCameraController,

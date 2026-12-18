@@ -1,12 +1,10 @@
 /* eslint-disable no-unused-vars -- Public JSDoc types require runtime-resolvable imports. */
 import Credit from "../../Core/Credit.js";
-import Event from "../../Core/Event.js";
+import { DeveloperError, Event, RuntimeError } from "@cesium/core";
 import Request from "../../Core/Request.js";
 import SceneGISPlanarTerrainData from "./SceneGISPlanarTerrainData.js";
 /* eslint-enable no-unused-vars */
-import DeveloperError from "../../Core/DeveloperError.js";
 import Resource from "../../Core/Resource.js";
-import RuntimeError from "../../Core/RuntimeError.js";
 import SceneGISPlanarCoordinateSystem from "./SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "./SceneGISPlanarExtent.js";
 import SceneGISPlanarTilingScheme from "./SceneGISPlanarTilingScheme.js";

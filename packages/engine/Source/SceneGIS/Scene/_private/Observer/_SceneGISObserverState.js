@@ -1,8 +1,10 @@
-import Cartesian2 from "../../../../Core/Cartesian2.js";
-import Cartesian3 from "../../../../Core/Cartesian3.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import Event from "../../../../Core/Event.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  DeveloperError,
+  Event,
+  Matrix4,
+} from "@cesium/core";
 import ContextLimits from "../../../../Renderer/ContextLimits.js";
 import Camera from "../../../../Scene/Camera.js";
 import SceneMode from "../../../../Scene/SceneMode.js";

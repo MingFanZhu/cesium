@@ -1,7 +1,7 @@
+import { RuntimeError } from "@cesium/core";
 import {
   _SceneGISTextureUnitBudget as TextureUnitBudget,
   ContextLimits,
-  RuntimeError,
   ShaderDestination,
   ShaderSource,
 } from "../../../index.js";

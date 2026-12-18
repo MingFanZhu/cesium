@@ -1,11 +1,13 @@
-import BoundingRectangle from "../../../Core/BoundingRectangle.js";
-import Cartesian2 from "../../../Core/Cartesian2.js";
-import Color from "../../../Core/Color.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import {
+  BoundingRectangle,
+  Cartesian2,
+  Color,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import common from "../../../Shaders/SceneGIS/IndirectLighting/SceneGISSILCommon.js";

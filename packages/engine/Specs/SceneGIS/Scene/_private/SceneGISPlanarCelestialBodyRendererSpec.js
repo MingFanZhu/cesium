@@ -5,7 +5,7 @@ import {
   OrthographicOffCenterFrustum,
   PerspectiveFrustum,
   PerspectiveOffCenterFrustum,
-} from "../../../../index.js";
+} from "@cesium/core";
 import SceneGISPlanarCelestialBodyRenderer from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCelestialBodyRenderer.js";
 import SceneGISPlanarCameraProjection from "../../../../Source/SceneGIS/Scene/_private/_SceneGISPlanarCameraProjection.js";
 

@@ -1,5 +1,5 @@
 import ContextLimits from "../../../Renderer/ContextLimits.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import Heap from "../../../Core/Heap.js";
 import ShadowMode from "../../../Scene/ShadowMode.js";
 import Texture2DArray from "../../Renderer/_SceneGISTexture2DArray.js";

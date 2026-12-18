@@ -1,6 +1,4 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Matrix4 from "../../Core/Matrix4.js";
+import { Cartesian3, DeveloperError, Matrix4 } from "@cesium/core";
 import model from "./_private/_SceneGISWindModel.js";
 
 function cross(a, b, c) {

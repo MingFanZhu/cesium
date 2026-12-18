@@ -1,8 +1,10 @@
-import Cartesian2 from "../../../../Core/Cartesian2.js";
-import Cartesian4 from "../../../../Core/Cartesian4.js";
-import CesiumMath from "../../../../Core/Math.js";
-import Rectangle from "../../../../Core/Rectangle.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
+import {
+  Cartesian2,
+  Cartesian4,
+  Math as CesiumMath,
+  Matrix4,
+  Rectangle,
+} from "@cesium/core";
 import ShaderDestination from "../../../../Renderer/ShaderDestination.js";
 import ClippingPolygonCollection from "../../../../Scene/ClippingPolygonCollection.js";
 import vectorCommon from "../../../../Shaders/VectorCommon.js";

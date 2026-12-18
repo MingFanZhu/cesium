@@ -1,6 +1,6 @@
 import anchoring from "../../../../Source/SceneGIS/Scene/_private/_SceneGISVectorExtrusionAnchoring.js";
 import updateTerrain from "../../../../Source/SceneGIS/Scene/_private/_SceneGISVectorTerrain.js";
-import { Event, Rectangle } from "../../../../index.js";
+import { Event, Rectangle } from "@cesium/core";
 
 describe("SceneGIS/Scene/SceneGISVectorExtrusionAnchoring", function () {
   let batch, owner, entry, frame, finish, fail;

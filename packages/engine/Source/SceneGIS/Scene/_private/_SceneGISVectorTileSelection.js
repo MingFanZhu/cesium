@@ -1,5 +1,4 @@
-import Cartesian4 from "../../../Core/Cartesian4.js";
-import Matrix4 from "../../../Core/Matrix4.js";
+import { Cartesian4, Matrix4 } from "@cesium/core";
 import GlobeCover from "./_SceneGISVectorGlobeCover.js";
 import PlanarCover from "./_SceneGISVectorTileCover.js";
 

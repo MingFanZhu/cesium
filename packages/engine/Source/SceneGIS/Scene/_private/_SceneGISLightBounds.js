@@ -1,4 +1,4 @@
-import Cartesian3 from "../../../Core/Cartesian3.js";
+import { Cartesian3 } from "@cesium/core";
 import SceneGISStripLight from "../SceneGISStripLight.js";
 
 // Consecutive registrations preserve the original priority and summation order.

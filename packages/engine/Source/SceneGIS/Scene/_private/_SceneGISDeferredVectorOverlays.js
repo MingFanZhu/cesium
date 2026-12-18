@@ -1,8 +1,7 @@
-import combine from "../../../Core/combine.js";
+import { PixelDatatype, combine } from "@cesium/core";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import BlendFunction from "../../../Scene/BlendFunction.js";

@@ -1,5 +1,4 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Frozen from "../../Core/Frozen.js";
+import { Cartesian3, Frozen } from "@cesium/core";
 import SceneGISPointLight from "./SceneGISPointLight.js";
 import Validation from "./_private/_SceneGISLightValidation.js";
 

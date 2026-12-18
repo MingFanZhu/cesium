@@ -1,12 +1,10 @@
 import {
   Cartesian3,
-  FramebufferManager,
   OrthographicFrustum,
   PixelDatatype,
   PixelFormat,
-  ShaderSource,
-  Texture,
-} from "../../../index.js";
+} from "@cesium/core";
+import { FramebufferManager, ShaderSource, Texture } from "../../../index.js";
 import common from "../../../Source/Shaders/SceneGIS/AmbientOcclusion/SceneGISAOCommon.js";
 import estimate from "../../../Source/Shaders/SceneGIS/AmbientOcclusion/SceneGISAOEstimate.js";
 import filter from "../../../Source/Shaders/SceneGIS/AmbientOcclusion/SceneGISAOFilter.js";

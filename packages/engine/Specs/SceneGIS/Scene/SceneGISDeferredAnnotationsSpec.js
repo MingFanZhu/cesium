@@ -1,24 +1,26 @@
 import textureReadbackSource from "./textureReadbackSource.js";
 import {
-  BillboardCollection,
-  BlendOption,
   BoxGeometry,
   Cartesian2,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
-  FramebufferManager,
   GeometryInstance,
-  LabelCollection,
   Matrix4,
   OrthographicFrustum,
-  PerInstanceColorAppearance,
-  PixelDatatype,
-  Primitive,
   PerspectiveFrustum,
+  PixelDatatype,
+  PolygonHierarchy,
+} from "@cesium/core";
+import {
+  BillboardCollection,
+  BlendOption,
+  FramebufferManager,
+  LabelCollection,
+  PerInstanceColorAppearance,
+  Primitive,
   SceneGISTemporalAntialiasing,
   SceneGISWaterSurface,
-  PolygonHierarchy,
   VerticalOrigin,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

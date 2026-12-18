@@ -1,5 +1,5 @@
+import { Event } from "@cesium/core";
 import {
-  Event,
   Request,
   SceneGISPlanarCoordinateSystem,
   SceneGISPlanarExtent,

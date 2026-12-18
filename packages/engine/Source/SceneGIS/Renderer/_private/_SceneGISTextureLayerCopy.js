@@ -1,9 +1,11 @@
-import Check from "../../../Core/Check.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
+import {
+  Check,
+  DeveloperError,
+  PixelDatatype,
+  PixelFormat,
+  RuntimeError,
+  destroyObject,
+} from "@cesium/core";
 import Texture from "../../../Renderer/Texture.js";
 import Texture2DArray from "../_SceneGISTexture2DArray.js";
 

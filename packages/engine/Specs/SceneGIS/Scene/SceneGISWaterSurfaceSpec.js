@@ -1,15 +1,21 @@
 import {
+  BoxGeometry,
   Cartesian2,
   Cartesian3,
   Color,
   ColorGeometryInstanceAttribute,
   CoplanarPolygonGeometry,
   GeometryInstance,
-  Globe,
   JulianDate,
   Matrix4,
-  PerInstanceColorAppearance,
+  OrthographicFrustum,
+  PixelDatatype,
+  PixelFormat,
   PolygonHierarchy,
+} from "@cesium/core";
+import {
+  Globe,
+  PerInstanceColorAppearance,
   Primitive,
   SceneGISWaterSurface,
   SceneGISWindWaves,
@@ -20,14 +26,10 @@ import {
   SceneTransforms,
   Transforms,
   DirectionalLight,
-  OrthographicFrustum,
-  BoxGeometry,
   CustomShader,
   Model,
   Texture,
   TextureMinificationFilter,
-  PixelFormat,
-  PixelDatatype,
   _SceneGISWaterFrame as WaterFrame,
 } from "../../../index.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";

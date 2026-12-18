@@ -1,4 +1,5 @@
-import { Color, SceneGISVectorTileStyle } from "../../../index.js";
+import { Color } from "@cesium/core";
+import { SceneGISVectorTileStyle } from "../../../index.js";
 
 describe("SceneGIS/Core/SceneGISVectorTileStyle", function () {
   function json(layer = {}) {

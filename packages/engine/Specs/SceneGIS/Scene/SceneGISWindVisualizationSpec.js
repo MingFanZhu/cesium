@@ -4,13 +4,15 @@ import {
   Color,
   ColorGeometryInstanceAttribute,
   GeometryInstance,
-  Framebuffer,
-  Globe,
   JulianDate,
   Matrix4,
-  PerInstanceColorAppearance,
   PixelDatatype,
   PixelFormat,
+} from "@cesium/core";
+import {
+  Framebuffer,
+  Globe,
+  PerInstanceColorAppearance,
   Primitive,
   SceneGISWindFieldSampling,
   SceneGISWindSimulation,

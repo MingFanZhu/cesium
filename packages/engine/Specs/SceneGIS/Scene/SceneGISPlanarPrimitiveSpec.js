@@ -5,8 +5,11 @@ import {
   Color,
   ColorGeometryInstanceAttribute,
   ComponentDatatype,
-  Material,
   Matrix4,
+  ShowGeometryInstanceAttribute,
+} from "@cesium/core";
+import {
+  Material,
   PerInstanceColorAppearance,
   PolylineColorAppearance,
   PolylineMaterialAppearance,
@@ -17,7 +20,6 @@ import {
   SceneGISPlanarPolylineVolumeGeometry,
   SceneGISPlanarPrimitive,
   SceneGISPlanarWallGeometry,
-  ShowGeometryInstanceAttribute,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 

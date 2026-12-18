@@ -1,12 +1,10 @@
-import combine from "../../../Core/combine.js";
+import { PixelDatatype, PixelFormat, combine } from "@cesium/core";
 import DeferredDebug from "./_SceneGISDeferredDebug.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import baseMaterial from "../../../Shaders/SceneGIS/Rendering/SceneGISDeferredBaseMaterial.js";
 import DeferredLayout from "./_SceneGISDeferredLayout.js";

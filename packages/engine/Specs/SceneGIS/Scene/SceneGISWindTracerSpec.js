@@ -1,7 +1,6 @@
+import { Cartesian3, JulianDate } from "@cesium/core";
 import {
-  Cartesian3,
   Framebuffer,
-  JulianDate,
   SceneGISWindSimulation,
   SceneGISWindFieldSampling,
 } from "../../../index.js";

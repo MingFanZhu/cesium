@@ -1,12 +1,14 @@
-import BoundingSphere from "../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../Core/Cartesian3.js";
-import ComponentDatatype from "../../../Core/ComponentDatatype.js";
-import Geometry from "../../../Core/Geometry.js";
-import GeometryAttribute from "../../../Core/GeometryAttribute.js";
-import GeometryInstance from "../../../Core/GeometryInstance.js";
-import IndexDatatype from "../../../Core/IndexDatatype.js";
-import Matrix4 from "../../../Core/Matrix4.js";
-import PrimitiveType from "../../../Core/PrimitiveType.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  ComponentDatatype,
+  Geometry,
+  GeometryAttribute,
+  GeometryInstance,
+  IndexDatatype,
+  Matrix4,
+  PrimitiveType,
+} from "@cesium/core";
 import Material from "../../../Scene/Material.js";
 import MaterialAppearance from "../../../Scene/MaterialAppearance.js";
 import Primitive from "../../../Scene/Primitive.js";

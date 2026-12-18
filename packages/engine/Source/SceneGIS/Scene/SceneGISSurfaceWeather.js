@@ -1,6 +1,4 @@
-import Color from "../../Core/Color.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
+import { Color, DeveloperError, destroyObject } from "@cesium/core";
 import SceneMode from "../../Scene/SceneMode.js";
 
 function unit(value, name) {

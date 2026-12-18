@@ -1,5 +1,5 @@
 import Lerc from "lerc";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 
 const MAX_QUANTIZED = 32767;
 const QUANTIZED_HEADER_BYTES = 88;

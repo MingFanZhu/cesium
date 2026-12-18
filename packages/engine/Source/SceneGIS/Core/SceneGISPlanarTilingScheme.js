@@ -1,8 +1,10 @@
-import Cartesian2 from "../../Core/Cartesian2.js";
-import Cartesian3 from "../../Core/Cartesian3.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Frozen from "../../Core/Frozen.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  DeveloperError,
+  Frozen,
+  defined,
+} from "@cesium/core";
 import SceneGISPlanarCoordinateSystem from "./SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "./SceneGISPlanarExtent.js";
 

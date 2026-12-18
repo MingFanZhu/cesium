@@ -1,6 +1,6 @@
 import buildModuleUrl from "../../../Core/buildModuleUrl.js";
 import Resource from "../../../Core/Resource.js";
-import RuntimeError from "../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import Texture from "../../../Renderer/Texture.js";
 import ContextLimits from "../../../Renderer/ContextLimits.js";
 import Sampler from "../../../Renderer/Sampler.js";

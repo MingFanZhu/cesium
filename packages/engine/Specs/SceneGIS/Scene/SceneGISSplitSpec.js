@@ -1,6 +1,6 @@
+import { Color } from "@cesium/core";
 import {
   ClearCommand,
-  Color,
   ShaderSource,
   SplitDirection,
   Splitter,

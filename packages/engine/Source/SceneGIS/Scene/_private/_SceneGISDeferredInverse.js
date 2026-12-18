@@ -3,16 +3,18 @@ import GeometryLayout from "./_SceneGISDeferredGeometryLayout.js";
 import MaterialArray from "../../Renderer/_SceneGISMaterialArray.js";
 import DeferredDebug from "./_SceneGISDeferredDebug.js";
 import DepthFunction from "../../../Scene/DepthFunction.js";
-import Color from "../../../Core/Color.js";
-import combine from "../../../Core/combine.js";
-import destroyObject from "../../../Core/destroyObject.js";
-import PixelFormat from "../../../Core/PixelFormat.js";
+import {
+  Color,
+  PixelDatatype,
+  PixelFormat,
+  combine,
+  destroyObject,
+} from "@cesium/core";
 import ClearCommand from "../../../Renderer/ClearCommand.js";
 import DrawCommand from "../../../Renderer/DrawCommand.js";
 import Framebuffer from "../../../Renderer/Framebuffer.js";
 import FramebufferManager from "../../../Renderer/FramebufferManager.js";
 import Pass from "../../../Renderer/Pass.js";
-import PixelDatatype from "../../../Renderer/PixelDatatype.js";
 import RenderState from "../../../Renderer/RenderState.js";
 import ShaderSource from "../../../Renderer/ShaderSource.js";
 import BlendingState from "../../../Scene/BlendingState.js";

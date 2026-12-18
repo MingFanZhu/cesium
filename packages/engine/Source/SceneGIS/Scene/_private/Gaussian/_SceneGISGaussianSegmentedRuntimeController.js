@@ -4,10 +4,12 @@
  */
 import { packFileName } from "../../../Core/_private/Gaussian/_SceneGISGaussianFormatsConstants.js";
 import GaussianFlattenMath from "../../../Core/_private/Gaussian/_SceneGISGaussianFlattenMath.js";
-import BoundingSphere from "../../../../Core/BoundingSphere.js";
-import Cartesian3 from "../../../../Core/Cartesian3.js";
-import DeveloperError from "../../../../Core/DeveloperError.js";
-import Matrix4 from "../../../../Core/Matrix4.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  DeveloperError,
+  Matrix4,
+} from "@cesium/core";
 import _SceneGISGaussianStreamCache from "./_SceneGISGaussianStreamCache.js";
 import _SceneGISGaussianStreamLoader from "./_SceneGISGaussianStreamLoader.js";
 import _SceneGISGaussianStreamPersistentCache from "./_SceneGISGaussianStreamPersistentCache.js";

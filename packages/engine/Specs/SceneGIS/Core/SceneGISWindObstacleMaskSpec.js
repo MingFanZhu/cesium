@@ -1,9 +1,5 @@
-import {
-  Cartesian2,
-  Cartesian3,
-  Matrix4,
-  SceneGISWindObstacleMask,
-} from "../../../index.js";
+import { Cartesian2, Cartesian3, Matrix4 } from "@cesium/core";
+import { SceneGISWindObstacleMask } from "../../../index.js";
 
 describe("SceneGIS/Core/SceneGISWindObstacleMask", function () {
   const ring = [

@@ -1,7 +1,7 @@
+import { RuntimeError } from "@cesium/core";
 import {
   DrawCommand,
   Pass,
-  RuntimeError,
   Scene,
   SceneGISTextureUnitInspector,
   ShaderProgram,

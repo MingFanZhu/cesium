@@ -1,15 +1,17 @@
-import BoundingSphere from "../../../../Source/Core/BoundingSphere.js";
+import {
+  BoundingSphere,
+  Cartesian3,
+  Color,
+  DistanceDisplayCondition,
+  JulianDate,
+  Matrix4,
+  Quaternion,
+} from "@cesium/core";
 import BoundingSphereState from "../../../../Source/DataSources/BoundingSphereState.js";
-import Cartesian3 from "../../../../Source/Core/Cartesian3.js";
-import Color from "../../../../Source/Core/Color.js";
-import DistanceDisplayCondition from "../../../../Source/Core/DistanceDisplayCondition.js";
 import EntityCollection from "../../../../Source/DataSources/EntityCollection.js";
 import HeightReference from "../../../../Source/Scene/HeightReference.js";
-import JulianDate from "../../../../Source/Core/JulianDate.js";
-import Matrix4 from "../../../../Source/Core/Matrix4.js";
 import Model from "../../../../Source/Scene/Model/Model.js";
 import ModelGraphics from "../../../../Source/DataSources/ModelGraphics.js";
-import Quaternion from "../../../../Source/Core/Quaternion.js";
 import PrimitiveCollection from "../../../../Source/Scene/PrimitiveCollection.js";
 import SceneGISPlanarCoordinateSystem from "../../../../Source/SceneGIS/Core/SceneGISPlanarCoordinateSystem.js";
 import SceneGISPlanarExtent from "../../../../Source/SceneGIS/Core/SceneGISPlanarExtent.js";

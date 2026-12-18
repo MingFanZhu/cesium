@@ -1,13 +1,12 @@
 import ShaderPreparation from "../../../Renderer/_private/_SceneGISShaderPreparation.js";
 import DerivedCommand from "../../../../Scene/DerivedCommand.js";
-import defined from "../../../../Core/defined.js";
+import { PerspectiveFrustum, defined } from "@cesium/core";
 import BlendFunction from "../../../../Scene/BlendFunction.js";
 import BlendingState from "../../../../Scene/BlendingState.js";
 import DrawCommand from "../../../../Renderer/DrawCommand.js";
 import Pass from "../../../../Renderer/Pass.js";
 import ShaderSource from "../../../../Renderer/ShaderSource.js";
 import SceneMode from "../../../../Scene/SceneMode.js";
-import PerspectiveFrustum from "../../../../Core/PerspectiveFrustum.js";
 import SceneGISAtmosphereReferenceFrame from "./Atmosphere/_SceneGISAtmosphereReferenceFrame.js";
 import SceneGISEnvironmentEffectsPipeline from "./_SceneGISEnvironmentEffectsPipeline.js";
 import ScreenPass from "./_SceneGISEnvironmentScreenPass.js";

@@ -250,7 +250,7 @@ packages/engine/Source/SceneGIS/DataSources
 - 公共文件、default export 和 JSDoc 类型名统一使用 `SceneGIS` 前缀。
 - 文件名使用 PascalCase 类名或与导出函数一致的 camelCase；basename 在 engine 全局唯一。
 - 不创建局部 `index.js`。
-- engine 内使用相对源码路径，不从生成 barrel 或包自身导入。
+- engine 包内使用相对源码路径，不从生成 barrel 或包自身导入。迁到 core 的模块从 `@cesium/core` 具名导入，Specs 同样使用原定义。
 - 遵守 `packages/engine/AGENTS.md` 中的层次依赖。
 - 源码、JSDoc、标识符和注释使用英文，并跟随 Cesium 的 ESLint、Prettier 和编码风格。
 

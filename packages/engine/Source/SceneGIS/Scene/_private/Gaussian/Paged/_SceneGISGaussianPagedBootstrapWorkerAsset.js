@@ -1,4 +1,4 @@
-import RuntimeError from "../../../../../Core/RuntimeError.js";
+import { RuntimeError } from "@cesium/core";
 import { validateMacroChunkRigidTransform } from "../../../../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
 import { pagedShWords } from "./_SceneGISGaussianPagedLayout.js";
 import RangeSource, {

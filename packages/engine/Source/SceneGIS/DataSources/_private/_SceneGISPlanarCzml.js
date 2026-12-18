@@ -1,5 +1,4 @@
-import defined from "../../../Core/defined.js";
-import DeveloperError from "../../../Core/DeveloperError.js";
+import { DeveloperError, defined } from "@cesium/core";
 import SceneGISPlanarWorld from "../../Scene/SceneGISPlanarWorld.js";
 
 function validateWorld(world) {

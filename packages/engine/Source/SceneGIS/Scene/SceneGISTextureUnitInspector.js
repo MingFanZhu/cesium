@@ -1,4 +1,4 @@
-import DeveloperError from "../../Core/DeveloperError.js";
+import { DeveloperError } from "@cesium/core";
 import Scene from "../../Scene/Scene.js";
 import composite from "../../Shaders/SceneGIS/Reflections/SceneGISSSRComposite.js";
 import TextureUnitCapture from "../Renderer/_private/_SceneGISTextureUnitCapture.js";

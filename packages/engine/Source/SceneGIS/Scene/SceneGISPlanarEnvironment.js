@@ -1,13 +1,15 @@
-import Cartesian3 from "../../Core/Cartesian3.js";
-import Cartographic from "../../Core/Cartographic.js";
-import Color from "../../Core/Color.js";
-import defined from "../../Core/defined.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Ellipsoid from "../../Core/Ellipsoid.js";
-import Frozen from "../../Core/Frozen.js";
-import JulianDate from "../../Core/JulianDate.js";
-import Matrix3 from "../../Core/Matrix3.js";
-import Matrix4 from "../../Core/Matrix4.js";
+import {
+  Cartesian3,
+  Cartographic,
+  Color,
+  DeveloperError,
+  Ellipsoid,
+  Frozen,
+  JulianDate,
+  Matrix3,
+  Matrix4,
+  defined,
+} from "@cesium/core";
 import Simon1994PlanetaryPositions from "../../Core/Simon1994PlanetaryPositions.js";
 import Transforms from "../../Core/Transforms.js";
 import DirectionalLight from "../../Scene/DirectionalLight.js";

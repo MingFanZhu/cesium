@@ -2,8 +2,11 @@ import {
   Cartesian2,
   Cartesian3,
   Color,
-  DirectionalLight,
   Event,
+  ShowGeometryInstanceAttribute,
+} from "@cesium/core";
+import {
+  DirectionalLight,
   Material,
   MaterialAppearance,
   SceneGISPlanarCoordinateSystem,
@@ -12,7 +15,6 @@ import {
   SceneGISPlanarHeightmapTerrainData,
   SceneGISPlanarPolygonGeometry,
   SceneGISPlanarWorld,
-  ShowGeometryInstanceAttribute,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import createCanvas from "../../../../../Specs/createCanvas.js";
