@@ -235,9 +235,16 @@ their existing coverage and premultiplied composition in the first terrain mater
 batch, then apply it after Globe lighting, atmosphere and underground color. Native
 terrain classification composites over that value in its existing order. Later
 imagery batches modify only albedo, so vectors are not repeatedly composited or lit.
-Reserve VectorCommon's eight samplers alongside Fabric before imagery batching;
-additional imagery batches may be required without additional lighting passes or
-a terrain replay. The previously approved seven-target maximum remains unchanged.
+In Cesium 1.145, SGP-0051 reserves two shared color and pick samplers for visible
+vectors, four more for lines and three more for fills. The native terrain budget
+already accounts for three polygon clipping samplers. Count Fabric and lighting
+separately. The previously approved seven-target maximum remains unchanged.
+
+For opaque models with `HAS_VECTOR_LOOKUP`, SGP-0045 defers the native
+`modelVectorLookupStage` call during material capture. Run it once on the cleared
+classification attachment and composite the premultiplied result after lighting.
+Forward color and pick shaders keep the original lookup. The regression fixture
+uses a hidden Globe and a tileset associated with the scene.
 This native vector path does not qualify the separate SceneGISVectorTileLayer.
 
 Native Globe translucency keeps its dedicated front/back-face shaders and depth

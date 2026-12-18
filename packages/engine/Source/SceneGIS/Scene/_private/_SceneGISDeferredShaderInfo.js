@@ -72,6 +72,7 @@ export default function shaderInfo(renderer, command) {
         fs.defines.includes("SHOW_REFLECTIVE_OCEAN") &&
         fs.defines.includes("APPLY_MATERIAL"),
       globeVector: fs.defines.includes("HAS_VECTOR_LAYER"),
+      modelVector: fs.defines.includes("HAS_VECTOR_LOOKUP"),
       pendingGlobeBranch: pendingGlobeBranches.find((name) =>
         fs.defines.includes(name),
       ),

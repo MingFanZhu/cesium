@@ -94,10 +94,9 @@ function ClippingPolygon(options) {
    * @type {Rectangle}
    * @private
    */
-  this._rectangle = PolygonGeometry.computeRectangleFromPositions(
-    this._positions,
-    this._ellipsoid,
-  );
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Planar XY vertices may include the ellipsoid center.
+  this._rectangle = undefined;
+  // SCENEGIS_PATCH_END SGP-0068
 
   // Freeze the geometry so it cannot change after construction. To change a
   // polygon, remove it from the collection and add a new one.
@@ -280,7 +279,12 @@ Object.defineProperties(ClippingPolygon.prototype, {
    */
   rectangle: {
     get: function () {
-      return this._rectangle;
+      // SCENEGIS_PATCH_BEGIN SGP-0068: Project immutable vertices only for geodetic consumers.
+      return (this._rectangle ??= PolygonGeometry.computeRectangleFromPositions(
+        this._positions,
+        this._ellipsoid,
+      ));
+      // SCENEGIS_PATCH_END SGP-0068
     },
   },
 });
@@ -307,10 +311,9 @@ ClippingPolygon.clone = function (polygon, result) {
   result._ellipsoid = polygon.ellipsoid;
   result._positions = copyArrayCartesian3(polygon.positions);
   result._holes = polygon.holes.map(copyArrayCartesian3);
-  result._rectangle = PolygonGeometry.computeRectangleFromPositions(
-    result._positions,
-    result._ellipsoid,
-  );
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Invalidate the cached spherical bounds on clone.
+  result._rectangle = undefined;
+  // SCENEGIS_PATCH_END SGP-0068
   deepFreeze(result._positions);
   deepFreezeHoles(result._holes);
   return result;
@@ -350,7 +353,9 @@ ClippingPolygon.prototype.computeRectangle = function (result) {
     "ClippingPolygon.computeRectangle",
     "ClippingPolygon.computeRectangle is deprecated as of CesiumJS 1.145 and will be removed in 1.147. Use the ClippingPolygon.rectangle property instead.",
   );
-  return Rectangle.clone(this._rectangle, result);
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Resolve the same lazy bounds for legacy callers.
+  return Rectangle.clone(this.rectangle, result);
+  // SCENEGIS_PATCH_END SGP-0068
 };
 
 export default ClippingPolygon;

@@ -9273,6 +9273,19 @@ ${hardCascadeLibrary}`;
       verifyRoundBloom(mode));
   }
 
+  it("reserves only the active native draping samplers before imagery batching", function () {
+    const vector = { show: false, hasPolylines: true, hasPolygons: true };
+    const capacity = () => _SceneGISGlobeMaterial(16, undefined, true, vector);
+    expect(capacity()).toBe(16);
+    vector.show = true;
+    expect(capacity()).toBe(7);
+    vector.hasPolylines = false;
+    expect(capacity()).toBe(11);
+    vector.hasPolylines = true;
+    vector.hasPolygons = false;
+    expect(capacity()).toBe(10);
+  });
+
   it("compiles the frame-local Globe surface variant and restores the native variant", async function () {
     await connectControlledCloudMode("globe");
     if (!SceneGISEnvironmentEffects.isSupported(scene)) {
@@ -9301,7 +9314,7 @@ ${hardCascadeLibrary}`;
     });
     const sceneGISVariant = surfaceShaders.find(
       (surfaceShader) =>
-        Math.floor(surfaceShader.flags / 0x400000000) % 2 === 1,
+        Math.floor(surfaceShader.flags / 0x8000000000) % 2 === 1,
     );
     expect(sceneGISVariant)
       .withContext(
@@ -9336,7 +9349,7 @@ ${hardCascadeLibrary}`;
     expect(
       allSurfaceShaders.some(
         (surfaceShader) =>
-          Math.floor(surfaceShader.flags / 0x400000000) % 2 === 0,
+          Math.floor(surfaceShader.flags / 0x8000000000) % 2 === 0,
       ),
     ).toBe(true);
     expect(scene.frameState._sceneGISGlobeLighting).toBeUndefined();
@@ -11115,7 +11128,7 @@ ${hardCascadeLibrary}`;
           afterNative,
           undefined,
           true,
-          false,
+          undefined,
           budgetFrame,
         );
       const firstBatch = globeCapacity(limit - 2);

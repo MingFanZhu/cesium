@@ -193,9 +193,11 @@ void main()
     modelClippingPolygonsStage();
     #endif
 
-    #ifdef HAS_VECTOR_LOOKUP
+    // SCENEGIS_PATCH_BEGIN SGP-0045: Defer native vector color until after opaque lighting.
+    #if defined(HAS_VECTOR_LOOKUP) && !defined(SCENEGIS_DEFERRED_CAPTURE)
     modelVectorLookupStage(color);
     #endif
+    // SCENEGIS_PATCH_END SGP-0045
 
     //========================================================================
     // When not picking metadata START

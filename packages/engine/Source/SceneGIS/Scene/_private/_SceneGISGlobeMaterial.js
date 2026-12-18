@@ -20,7 +20,7 @@ function _SceneGISGlobeMaterial(
   maximumTextures,
   material,
   hasImagery,
-  hasVector = false,
+  vectorData,
   frameState,
 ) {
   // Opaque deferred lighting uses separate samplers; native translucent faces do not.
@@ -40,15 +40,18 @@ function _SceneGISGlobeMaterial(
       lightingTextures += 3 + Math.max(0, aerialTextures - shadowReserve);
     }
   }
-  // VectorCommon uses eight samplers, including placeholders for absent primitive types.
+  // Native draping shares color and pick textures across lines and fills.
+  const vectorTextures = vectorData?.show
+    ? 2 + (vectorData.hasPolylines ? 4 : 0) + (vectorData.hasPolygons ? 3 : 0)
+    : 0;
   const available =
     maximumTextures -
     (material ? textureCount(material) : 0) -
-    (hasVector ? 8 : 0) -
+    vectorTextures -
     lightingTextures;
   if (available < 0 || (hasImagery && available === 0)) {
     throw new RuntimeError(
-      `Globe ${hasVector ? "Fabric/vector" : "Fabric"} textures leave insufficient sampler capacity for the surface and its imagery.`,
+      `Globe ${vectorTextures ? "Fabric/vector" : "Fabric"} textures leave insufficient sampler capacity for the surface and its imagery.`,
     );
   }
   return available;

@@ -1,4 +1,6 @@
 import {
+  _SceneGISVectorTileBatchResources as Resources,
+  _SceneGISVectorTileStroke as stroke,
   BoundingSphere,
   Buffer,
   Color,
@@ -12,8 +14,6 @@ import {
   ShaderProgram,
   Texture,
 } from "../../../../index.js";
-import Resources from "../../../../Source/SceneGIS/Renderer/_private/_SceneGISVectorTileBatchResources.js";
-import stroke from "../../../../Source/SceneGIS/Core/_private/_SceneGISVectorTileStroke.js";
 import createContext from "../../../../../../Specs/createContext.js";
 
 describe("SceneGIS/Renderer/_private/SceneGISVectorTileBatchResources", function () {

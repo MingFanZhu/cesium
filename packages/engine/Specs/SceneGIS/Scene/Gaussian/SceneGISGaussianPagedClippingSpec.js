@@ -322,13 +322,42 @@ describe("SceneGIS/Scene/SceneGISGaussianPagedPrimitive/Clipping", function () {
         expect(showsRoot(left)).toBeTrue();
         expect(showsRoot(right)).toBeFalse();
         expect(depth(right)).toEqualEpsilon(3.5, 0.1);
+        const clippingTexture =
+          primitive._clippingState.data?.polygonEdgeTexture ??
+          polygons._sceneGISPlanarClipping.texture;
+        expect(clippingTexture.isDestroyed()).toBeFalse();
         polygons.inverse = true;
         render();
         expect(showsRoot(left)).toBeFalse();
         expect(showsRoot(right)).toBeTrue();
         expect(depth(left)).toEqualEpsilon(3.5, 0.1);
         expect(depth(right)).toEqualEpsilon(0, 0.1);
+        expect(
+          primitive._clippingState.data?.polygonEdgeTexture ??
+            polygons._sceneGISPlanarClipping.texture,
+        ).toBe(clippingTexture);
+        const next = new ClippingPolygon({
+          positions: polygon.positions,
+          holes: [
+            [
+              point(0.2, -1.5, 0),
+              point(2, -1.5, 0),
+              point(2, 1.5, 0),
+              point(0.2, 1.5, 0),
+            ],
+          ],
+        });
+        polygons.remove(polygon);
+        polygons.add(next);
+        render();
+        expect(showsRoot(right)).toBeFalse();
+        expect(depth(right)).toEqualEpsilon(3.5, 0.1);
+        const updatedTexture =
+          primitive._clippingState.data?.polygonEdgeTexture ??
+          polygons._sceneGISPlanarClipping.texture;
+        expect(clippingTexture.isDestroyed()).toBeTrue();
         primitive.clippingPolygons = undefined;
+        expect(updatedTexture.isDestroyed()).toBeTrue();
         expect(polygons.isDestroyed()).toBeTrue();
         render();
         expect(showsRoot(left)).toBeTrue();

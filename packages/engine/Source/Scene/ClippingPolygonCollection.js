@@ -193,10 +193,9 @@ function ClippingPolygonCollection(options) {
    * @type {VectorCollectionData}
    * @private
    */
-  this._vectorCollectionData = VectorPipeline.packPolygonCollectionData(
-    this._bufferPolygonCollection,
-    this.ellipsoid,
-  );
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Defer geodetic packing until the first spherical request.
+  this._vectorCollectionData = undefined;
+  // SCENEGIS_PATCH_END SGP-0068
 }
 
 Object.defineProperties(ClippingPolygonCollection.prototype, {
@@ -680,9 +679,9 @@ ClippingPolygonCollection.setOwner = function (
   if (clippingPolygonsCollection === owner[key]) {
     return;
   }
-  // Detach the existing ClippingPolygonCollection, if any. It holds no GPU
-  // resources of its own, so dropping the reference is sufficient.
-  owner[key] = undefined;
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Keep the previous owner intact until validation succeeds.
+  const previous = owner[key];
+  // SCENEGIS_PATCH_END SGP-0068
   if (defined(clippingPolygonsCollection)) {
     //>>includeStart('debug', pragmas.debug);
     if (defined(clippingPolygonsCollection._owner)) {
@@ -692,8 +691,13 @@ ClippingPolygonCollection.setOwner = function (
     }
     //>>includeEnd('debug');
     clippingPolygonsCollection._owner = owner;
-    owner[key] = clippingPolygonsCollection;
   }
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Only the planar owner holds a shared edge texture.
+  owner[key] = clippingPolygonsCollection;
+  if (previous?._sceneGISPlanarClipping && previous.owner === owner) {
+    previous.destroy();
+  }
+  // SCENEGIS_PATCH_END SGP-0068
 };
 
 /**
@@ -726,6 +730,12 @@ ClippingPolygonCollection.prototype.requestRectangleData = function (
     return vectorTileData;
   }
 
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Initial rectangle requests can precede the first update.
+  this._vectorCollectionData ??= VectorPipeline.packPolygonCollectionData(
+    this._bufferPolygonCollection,
+    this.ellipsoid,
+  );
+  // SCENEGIS_PATCH_END SGP-0068
   VectorPipeline.packPolygonRings(
     this._bufferPolygonCollection,
     this._vectorCollectionData,

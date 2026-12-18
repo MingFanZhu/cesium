@@ -28,20 +28,17 @@ void sceneGISClipGaussian(vec3 positionEC, inout vec3 color)
     sceneGISClipPosition((u_gaussianClippingInverseView * vec4(positionEC, 1.0)).xyz);
 #endif
 #ifdef SCENEGIS_GAUSSIAN_GLOBE_POLYGONS
-    vec3 positionWC = (czm_inverseView * vec4(positionEC, 1.0)).xyz;
-    vec2 spherical = czm_approximateSphericalCoordinates(positionWC);
-    spherical.y = spherical.y < czm_pi ? spherical.y : spherical.y - czm_twoPi;
-    vec2 regionUv = vec2(0.0);
-    int region = -1;
-    for (int i = 0; i < u_gaussianPolygonCount; ++i) {
-        vec4 extents = czm_unpackClippingExtents(u_gaussianPolygonExtents, i);
-        vec2 uv = (spherical.yx - extents.yx) * extents.wz;
-        if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
-            regionUv = uv;
-            region = i;
-            break;
-        }
+    vec2 delta = czm_eyeToCartographicDelta(positionEC).xy;
+    vec2 uv = u_clippingCameraUv + delta * u_clippingRectangleInverseSize;
+    // The native tile lookup clamps UV. Splats can lie outside the union bounds.
+    bool inside = all(greaterThanEqual(uv, vec2(0.0))) &&
+        all(lessThanEqual(uv, vec2(1.0))) && vectorClip(uv);
+#ifdef CLIPPING_INVERSE
+    if (!inside) {
+#else
+    if (inside) {
+#endif
+        discard;
     }
-    czm_clipPolygons(u_gaussianPolygonDistance, u_gaussianPolygonCount, regionUv, region);
 #endif
 }

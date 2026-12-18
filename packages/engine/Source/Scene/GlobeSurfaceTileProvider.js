@@ -2736,7 +2736,7 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
       ? tileProvider._surfaceShaderSet.material
       : undefined,
     surfaceTile.imagery.length > 0,
-    surfaceTile.vectorData?.show === true,
+    surfaceTile.vectorData,
     frameState,
   );
   // SCENEGIS_PATCH_END SGP-0051

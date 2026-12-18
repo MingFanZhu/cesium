@@ -253,7 +253,7 @@
     {
       "id": "SGP-0070",
       "title": "Preserve near-field precision in globe polygon clipping",
-      "status": "active",
+      "status": "retired",
       "reason": "Rebase distance-field inputs before Float32 packing and evaluate spherical clipping from interpolated RTC positions instead of rounded world positions and interpolated angles.",
       "risk": "medium",
       "files": [
@@ -263,10 +263,6 @@
         },
         {
           "path": "packages/engine/Source/Scene/ClippingPolygonCollection.js",
-          "markerMode": "paired"
-        },
-        {
-          "path": "packages/engine/Source/Shaders/PolygonSignedDistanceFS.glsl",
           "markerMode": "paired"
         },
         {
@@ -290,7 +286,7 @@
         "packages/engine/Specs/SceneGIS/Scene/SceneGISGlobeClippingSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0191-globe-clipping-precision.md",
-      "removalCondition": "Native globe polygon clipping preserves sub-meter coordinates through packing, distance-field generation and per-fragment terrain evaluation."
+      "removalCondition": "Retired in 1.145. Native UV vector clipping replaces the signed distance field and satisfies the near-field terrain edge checks in ADR-0191."
     },
     {
       "id": "SGP-0069",
@@ -317,7 +313,7 @@
       "id": "SGP-0068",
       "title": "Route native model polygon clipping through planar XY regions",
       "status": "active",
-      "reason": "Native clipping polygon packing, tile intersection and model shaders assume spherical coordinates. An owned adapter reuses planar terrain edge evaluation while retaining native Model and tileset collection ownership.",
+      "reason": "Defer geodetic packing for planar XY coordinates. Publish collection-owned planar edge textures before rendering and bypass spherical rectangle baking, inverse early culling and shader selection for planar models and borrowed tile content.",
       "risk": "medium",
       "files": [
         {
@@ -331,13 +327,31 @@
         {
           "path": "packages/engine/Source/Scene/Model/Model3DTileContent.js",
           "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/ClippingPolygon.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/Cesium3DTileset.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/Model/Model.js",
+          "markerMode": "paired"
+        },
+        {
+          "path": "packages/engine/Source/Scene/Model/ModelSceneGraph.js",
+          "markerMode": "paired"
         }
       ],
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISPlanarModelClippingSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISPlanarClippingSpec.js",
         "packages/engine/Specs/Scene/ClippingPolygonCollectionSpec.js",
-        "packages/engine/Specs/Scene/Model/ModelClippingPolygonsPipelineStageSpec.js"
+        "packages/engine/Specs/Scene/Model/ModelClippingPolygonsPipelineStageSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/Gaussian/SceneGISGaussianPagedClippingSpec.js",
+        "Specs/e2e/SceneGIS/scenegis-planar-terrain-clipping.spec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0189-planar-model-clipping.md",
       "removalCondition": "Native clipping polygons support equivalent planar Cartesian coordinates, tile bounds and model fragment evaluation."
@@ -1008,7 +1022,7 @@
       "id": "SGP-0009",
       "title": "Add optional SceneGIS Globe surface lighting seam",
       "status": "active",
-      "reason": "Cesium Globe surface shaders have no explicit frame-local extension seam for physical Sun/sky irradiance and volumetric Beer cloud transmittance. ADR-0167 binds the owned ambient floor and the ADR-0053 dawn correction binds the independently evaluated Sun weight.",
+      "reason": "Cesium Globe surface shaders have no explicit frame-local extension seam for physical Sun/sky irradiance and volumetric Beer cloud transmittance. ADR-0167 binds the owned ambient floor and the ADR-0053 dawn correction binds the independently evaluated Sun weight. ADR-0047 reserves a separate lighting bit above the native vector flags.",
       "risk": "high",
       "files": [
         {
@@ -1233,7 +1247,7 @@
       "id": "SGP-0045",
       "title": "Qualify native WebGL material buffers",
       "status": "active",
-      "reason": "Deferred capture records native material values and point-center eye coordinates before lighting overwrites diffuse. The inspector borrows the main material targets instead of replaying geometry. Narrow native hooks retain clipping-edge and silhouette unlit colors, primitive outline coverage, discard, transparency and picking while owned code stores and restores optional material extensions. Initialize native planar-fill fragment depth before both the feature-ID pre-pass and color pass when LOG_DEPTH is absent; preserve post-material model stages and capture their final biased depth. Preserve final native edge-visibility color as an unlit deferred overlay without replaying the surface. Decode native packed edge depth with the active orthographic or perspective projection. The unified native-channel contract is recorded in ADR-0161. Resolve native planar-fill depth ties against the existing feature-ID pre-pass depth within measured raster subpixel and depth24 precision before native ordering, preventing TAA jitter from changing coplanar visibility without new textures or geometry draws.",
+      "reason": "Deferred capture records native material values and point-center eye coordinates before lighting overwrites diffuse. The inspector borrows the main material targets instead of replaying geometry. Narrow native hooks retain clipping-edge and silhouette unlit colors, primitive outline coverage, discard, transparency and picking while owned code stores and restores optional material extensions. Initialize native planar-fill fragment depth before both the feature-ID pre-pass and color pass when LOG_DEPTH is absent; preserve post-material model stages and capture their final biased depth. Preserve final native edge-visibility color as an unlit deferred overlay without replaying the surface. Decode native packed edge depth with the active orthographic or perspective projection. The unified native-channel contract is recorded in ADR-0161. Resolve native planar-fill depth ties against the existing feature-ID pre-pass depth within measured raster subpixel and depth24 precision before native ordering, preventing TAA jitter from changing coplanar visibility without new textures or geometry draws. Capture native model vector lookup as a post-lighting overlay (ADR-0161), preserving the forward pick stage.",
       "risk": "high",
       "files": [
         {
@@ -1274,7 +1288,8 @@
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredPointCloudSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredClassificationSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredNativeModelStagesSpec.js",
-        "Specs/e2e/SceneGIS/scenegis-deferred-native-channels.spec.js"
+        "Specs/e2e/SceneGIS/scenegis-deferred-native-channels.spec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0155-webgl-gbuffer-prototype.md",
       "removalCondition": "Native rendering exposes equivalent material outputs and inspector lifecycle, or deferred material inspection is retired."
@@ -1441,7 +1456,7 @@
       "id": "SGP-0051",
       "title": "Submit native Globe imagery as deferred surface material",
       "status": "active",
-      "reason": "Capture imagery, Fabric, terrain and ocean material before lighting, preserving clipping and unlit overlays; reserve surface and companion-transparency lighting samplers, and submit native wave normals and water masks without evaluating illumination in the material pass.",
+      "reason": "Capture imagery, Fabric, terrain and ocean material before lighting, preserving clipping and unlit overlays; reserve surface and companion-transparency lighting samplers, and submit native wave normals and water masks without evaluating illumination in the material pass. Account for shared color and pick textures, active line and fill textures, and the native three-sampler polygon clipping reservation in Cesium 1.145.",
       "risk": "high",
       "files": [
         {
@@ -1454,7 +1469,9 @@
         }
       ],
       "tests": [
-        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js"
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISEnvironmentEffectsSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISGlobeClippingSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md",
       "removalCondition": "Native rendering exposes equivalent Globe material submission, or the deferred pipeline is retired."

@@ -2330,6 +2330,15 @@ function updateClippingPolygons(model, frameState) {
   if (enabled) {
     if (clippingPolygons.owner === model) {
       clippingPolygons.update(frameState);
+      // SCENEGIS_PATCH_BEGIN SGP-0068: Pick and depth passes reuse the last rendered planar edges.
+      if (frameState.passes.render) {
+        clippingPolygons._sceneGISPlanarClipping?.update(
+          frameState.context,
+          undefined,
+          clippingPolygons,
+        );
+      }
+      // SCENEGIS_PATCH_END SGP-0068
     }
     currentClippingPolygonsState = clippingPolygons.clippingPolygonsState;
   }
@@ -2339,6 +2348,11 @@ function updateClippingPolygons(model, frameState) {
     model._clippingPolygonsState = currentClippingPolygonsState;
   }
 
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Planar models share edge data and never request a geodetic rectangle.
+  if (clippingPolygons?._sceneGISPlanarClipping) {
+    return;
+  }
+  // SCENEGIS_PATCH_END SGP-0068
   const wasClipped = (model._clippingPolygonData?.polygonRings.length ?? 0) > 0;
 
   // A polygon add/remove or a model move only requires rebaking the clipping textures.
@@ -2771,6 +2785,11 @@ function updateShowCreditsOnScreen(model) {
  * @private
  */
 function isModelClippedAwayByInversePolygons(model) {
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Planar coverage is determined per fragment, without polygonRings.
+  if (model._clippingPolygons?._sceneGISPlanarClipping) {
+    return false;
+  }
+  // SCENEGIS_PATCH_END SGP-0068
   return (
     model.isClippingPolygonsEnabled() &&
     model._clippingPolygons.inverse &&
@@ -3116,6 +3135,14 @@ Model.prototype.destroy = function () {
   }
   this._clippingPolygonData = undefined;
 
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Release planar resources only on the owning object.
+  if (
+    this._clippingPolygons?._sceneGISPlanarClipping &&
+    this._clippingPolygons.owner === this
+  ) {
+    this._clippingPolygons.destroy();
+  }
+  // SCENEGIS_PATCH_END SGP-0068
   this._clippingPolygons = undefined;
 
   // Only destroy the ImageBasedLighting if this is the owner.

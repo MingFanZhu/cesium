@@ -33,15 +33,19 @@ Classification models keep their native pipeline limitations. No cap geometry or
 
 Native collection ownership and replacement/destruction release the planar runtime. No registry,
 prototype patch, extra scene pass, worker or public parallel clipping type is introduced.
-The existing Globe backend remains the default for non-planar scenes. `quality` and
-`debugShowDistanceTexture` remain spherical distance-field controls and have no effect on XY edge clipping.
+The native vector backend remains the default for non-planar scenes. Cesium 1.145
+deprecates `quality` and `debugShowDistanceTexture`. Both are inert.
 
 ## Integration and alternatives
 
-SGP-0068 covers narrow hooks in ClippingPolygonCollection, ModelClippingPolygonsPipelineStage and
-Model3DTileContent. Removing a tileset collection explicitly detaches its borrowed model reference.
-Planar upload occurs in collection queueCommands before traversal: tileset prePassesUpdate precedes
-Scene pass initialization and can still see the previous pick flags.
+In 1.145 SGP-0068 defers spherical projection in ClippingPolygon and ClippingPolygonCollection
+so an XY origin can be constructed and cloned. Each immutable polygon owns its holes.
+Replace edited polygons using remove and add before the next render.
+Model and Cesium3DTileset publish the edge texture on a render pass. The tileset does so
+before traversal because prePassesUpdate can still see the previous pick flags.
+ModelSceneGraph and ModelClippingPolygonsPipelineStage select the planar path even without
+spherical rings. Model skips spherical rebaking and inverse culling for planar data.
+Model3DTileContent detaches borrowed references. Only the owner releases the shared texture.
 Using CustomShader alone would leave spherical collection compute and tile selection active and would
 conflict with caller shaders. Duplicating the polygon parser would diverge from terrain semantics.
 The existing GLSL build chain generates modules; generated outputs are not committed.

@@ -159,6 +159,7 @@ function validate(scene, renderer, range, passState, facts) {
         hasOcean ||= info.globeWater;
         hasOceanFabric ||= info.globeOceanFabric;
       }
+      hasClassification ||= info.modelVector;
       hasFeatureStyle ||= info.featureStyle;
       const nativeStyling =
         (fs.defines.includes("HAS_MODEL_COLOR") || info.featureStyle) &&

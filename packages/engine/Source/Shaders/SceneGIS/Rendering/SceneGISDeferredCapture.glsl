@@ -205,6 +205,8 @@ void sceneGISWriteDeferredMaterial()
     // Native vectors are post-lighting premultiplied overlays, evaluated once per tile.
     sceneGISClassificationOverlay = vectorPolygonRender(v_textureCoordinates.xy, sceneGISClassificationOverlay);
     sceneGISClassificationOverlay = vectorPolylineRender(v_textureCoordinates.xy, sceneGISClassificationOverlay);
+    #elif defined(SCENEGIS_DEFERRED_CAPTURE) && defined(HAS_VECTOR_LOOKUP)
+    modelVectorLookupStage(sceneGISClassificationOverlay);
     #endif
 #endif
 #ifdef SCENEGIS_DEFERRED_STYLE_TARGET

@@ -25,18 +25,6 @@ const SceneGISPlanarModelClipping = {
     return true;
   },
 
-  queueCommands(collection, frameState) {
-    // Tileset prePassesUpdate runs before Scene resets the previous pass flags.
-    // Publish here, before tile traversal, once the actual render pass is known.
-    if (frameState.passes.render) {
-      collection._sceneGISPlanarClipping.update(
-        frameState.context,
-        undefined,
-        collection,
-      );
-    }
-  },
-
   intersection(collection) {
     // Keep native frustum culling. A partial polygon overlap cannot prove
     // that an arbitrary concave region contains the complete tile volume.

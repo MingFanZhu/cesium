@@ -7,7 +7,6 @@ import DeveloperError from "../../Core/DeveloperError.js";
 import Matrix4 from "../../Core/Matrix4.js";
 import Quaternion from "../../Core/Quaternion.js";
 import ClippingPlaneCollection from "../../Scene/ClippingPlaneCollection.js";
-import ClippingPolygonCollection from "../../Scene/ClippingPolygonCollection.js";
 import { validateMacroChunkRigidTransform } from "../Core/_private/Gaussian/_SceneGISGaussianManifest.js";
 import GaussianClipping from "./_private/Gaussian/_SceneGISGaussianClipping.js";
 import SceneGISModelFlatten from "./SceneGISModelFlatten.js";
@@ -344,11 +343,7 @@ Object.defineProperties(SceneGISGaussianSegmentedPrimitive.prototype, {
       return this._clippingPolygons;
     },
     set: function (value) {
-      if (value !== this._clippingPolygons) {
-        this._clippingState.polygons = undefined;
-        this._clippingState.polygonMode = "";
-      }
-      ClippingPolygonCollection.setOwner(value, this, "_clippingPolygons");
+      GaussianClipping.setPolygons(this, value);
     },
   },
   /**

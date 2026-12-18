@@ -631,6 +631,7 @@ function prepareGroups(renderer, ranges, extensionLayout) {
           continue;
         }
         const info = shaderInfo(renderer, command);
+        renderer._hasClassification ||= info.modelVector;
         const edl = renderer._pointEDLOwners.get(command.owner);
         if (info.point && !edl) {
           hasPoint = true;

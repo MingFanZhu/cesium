@@ -448,7 +448,7 @@ canonical scheme 校验与稀疏 availability。以下检查约束原 URL-templa
   不新增同义公共类型；polygon 使用 XY 米制直线环，不调用原生球面 compute。
 - 修改仅在 normal render 发布；颜色、linear/log depth 与 terrain ray 使用同一快照，
   被裁掉的最近 ray 交点不能阻止继续查找后方可见交点。resident height 和独立 sampler 保持源数据。
-- 覆盖 plane 交/并、modelMatrix、edge style、凹 polygon、多区域、inverse、增删与原地修改，
+- 覆盖 plane 交/并、modelMatrix、edge style、凹 polygon、孔洞、多区域、inverse、增删与不可变对象替换，
   并验证大 CRS 偏移、非法环、独占集合所有权、sampler 预算和 GPU 资源销毁。
 - 默认无纹理；稳定帧无上传或 shader/command 重建，动态数量使用同一 shader。
   新增 GLSL 走既有生成与 package 链，不手工维护生成模块。详见 ADR-0081。

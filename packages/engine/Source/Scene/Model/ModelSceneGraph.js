@@ -748,8 +748,11 @@ ModelSceneGraph.prototype.configurePipeline = function (frameState) {
 
   // Even if a model has a clipping polygon collection, the polygons may not overlap the model geometry,
   // in which case the clipping polygon pipeline stage should not be added.
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Select the shared planar edge stage without spherical textures.
   const hasClippingPolygonGeometry =
+    defined(model.clippingPolygons?._sceneGISPlanarClipping) ||
     (model._clippingPolygonData?.polygonRings.length ?? 0) > 0;
+  // SCENEGIS_PATCH_END SGP-0068
   if (model.isClippingPolygonsEnabled() && hasClippingPolygonGeometry) {
     modelPipelineStages.push(ModelClippingPolygonsPipelineStage);
   }

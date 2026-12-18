@@ -63,7 +63,6 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
   let scene, renderer, lights, oceanImageRequest, environment;
   let textures = [];
   let materials = [];
-  let vectorCollections = [];
   const radius = 6378137;
   function render() {
     scene.renderForSpecs();
@@ -415,9 +414,8 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
       },
       new BufferPolyline(),
     );
-    vectorCollections.push(polygons, lines);
-    scene.globe.vectorProvider.add(polygons);
-    scene.globe.vectorProvider.add(lines);
+    scene.primitives.add(polygons);
+    scene.primitives.add(lines);
     await pollToPromise(() => {
       render();
       return scene.frameState.commandList.some(
@@ -436,8 +434,6 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     materials.forEach((material) => material.destroy());
     materials = [];
     scene?.destroyForSpecs();
-    vectorCollections.forEach((collection) => collection.destroy());
-    vectorCollections = [];
     textures.forEach((texture) => texture.destroy());
     textures = [];
     scene = renderer = lights = oceanImageRequest = undefined;
@@ -1807,6 +1803,99 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(renderer._framebuffer.numberOfColorAttachments).toBe(4);
   });
 
+  it("composites native tile vectors after model lighting and picks the visible fill and stroke", async function () {
+    scene = createScene({ canvas: createCanvas(128, 128), scene3DOnly: true });
+    scene.highDynamicRange = false;
+    scene.msaaSamples = 1;
+    scene.fog.enabled = false;
+    scene.skyAtmosphere = scene.skyBox = scene.sun = scene.moon = undefined;
+    scene.globe = new Globe();
+    scene.globe.show = false;
+    renderer = scene._sceneGISDeferred;
+    const lon = -1.31968;
+    const lat = 0.698874;
+    const center = Cartesian3.fromRadians(lon, lat);
+    scene.camera.frustum.fov = Math.PI / 3;
+    scene.camera.lookAt(center, new HeadingPitchRange(0, -1.57079, 250));
+    const tileset = scene.primitives.add(
+      await Cesium3DTileset.fromUrl(
+        "./Data/Cesium3DTiles/Batched/BatchedWithoutBatchTable/tileset.json",
+        {
+          scene,
+          skipLevelOfDetail: false,
+          cullRequestsWhileMoving: false,
+          environmentMapOptions: { enabled: false },
+        },
+      ),
+    );
+    await pollToPromise(() => {
+      render();
+      return tileset.tilesLoaded && tileset.root.content?._model?.ready;
+    });
+    function positions(points) {
+      return new Float64Array(
+        Cartesian3.packArray(
+          points.map(([x, y]) =>
+            Cartesian3.fromRadians(lon + x * 1e-6, lat + y * 1e-6),
+          ),
+        ),
+      );
+    }
+    const options = {
+      allowPicking: true,
+      primitiveCountMax: 1,
+      heightReference: HeightReference.CLAMP_TO_3D_TILE,
+    };
+    const polygons = scene.primitives.add(
+      new BufferPolygonCollection({
+        ...options,
+        vertexCountMax: 4,
+        triangleCountMax: 2,
+      }),
+    );
+    const fill = { id: "fill" };
+    polygons.add(
+      {
+        positions: positions([
+          [-18, -14],
+          [18, -14],
+          [18, 14],
+          [-18, 14],
+        ]),
+        material: new BufferPolygonMaterial({ color: Color.RED }),
+        pickObject: fill,
+      },
+      new BufferPolygon(),
+    );
+    const lines = scene.primitives.add(
+      new BufferPolylineCollection({ ...options, vertexCountMax: 2 }),
+    );
+    const stroke = { id: "stroke" };
+    lines.add(
+      {
+        positions: positions([
+          [-19, -14],
+          [19, 14],
+        ]),
+        material: new BufferPolylineMaterial({ color: Color.LIME, width: 12 }),
+        pickObject: stroke,
+      },
+      new BufferPolyline(),
+    );
+    render();
+    expect(renderer._hasClassification).toBeTrue();
+    const colorAt = (x, y) =>
+      scene.context.readPixels({ x, y: 127 - y, width: 1, height: 1 });
+    const red = colorAt(35, 43);
+    const green = colorAt(63, 63);
+    expect(red[0]).toBeGreaterThan(110);
+    expect(red[1] + red[2]).toBeLessThan(red[0]);
+    expect(green[1]).toBeGreaterThan(110);
+    expect(green[0] + green[2]).toBeLessThan(green[1]);
+    expect(scene.pick(new Cartesian2(35.5, 43.5), 1, 1)).toBe(fill);
+    expect(scene.pick(new Cartesian2(63.5, 63.5), 1, 1)).toBe(stroke);
+  });
+
   it("composes native vector polygons and lines after lighting with live colors and foreground replacement", async function () {
     await setup();
     const record = physicalLighting();
@@ -1895,10 +1984,16 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     ]);
     expect(scene.pick(new Cartesian2(32, 32)).id).toBe("above-native-vector");
     scene.primitives.remove(box);
-    scene.globe.vectorProvider.remove(vectors.polygons);
-    scene.globe.vectorProvider.remove(vectors.lines);
+    scene.primitives.remove(vectors.polygons);
+    scene.primitives.remove(vectors.lines);
     const target = renderer._classification.getColorTexture();
+    // The provider prunes collections at the start of the frame following
+    // the first frame without a mark from the primitive tree.
     render();
+    expect(scene.vectorProvider.has(vectors.polygons)).toBeTrue();
+    render();
+    expect(scene.vectorProvider.has(vectors.polygons)).toBeFalse();
+    expect(scene.vectorProvider.has(vectors.lines)).toBeFalse();
     expect(renderer._classification).toBeUndefined();
     expect(target.isDestroyed()).toBe(true);
     expect(renderer._framebuffer.numberOfColorAttachments).toBe(4);
@@ -1927,7 +2022,7 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
           (command) => command.uniformMap.u_dayTextures().length,
         ),
       ),
-    ).toBe(limit - 10);
+    ).toBe(limit - 11);
     expect(renderer.drawCount).toBe(commands.length);
     expect(renderer.lightDrawCount).toBe(1);
     expect(renderer._framebuffer.numberOfColorAttachments).toBe(5);
@@ -1939,8 +2034,37 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
       [0.2, 0.6, 0, 0.8],
       0.004,
     );
+    scene.globe.clippingPolygons = new ClippingPolygonCollection({
+      inverse: true,
+      polygons: [
+        new ClippingPolygon({
+          positions: Cartesian3.fromDegreesArray([
+            0.98, 0.98, 1.02, 0.98, 1.02, 1.02, 0.98, 1.02,
+          ]),
+        }),
+      ],
+    });
+    await ready(count);
+    const clipped = scene.frameState.commandList.filter((command) => {
+      const defines = command.shaderProgram?.fragmentShaderSource.defines;
+      return (
+        command.pass === Pass.GLOBE &&
+        defines.includes("ENABLE_CLIPPING_POLYGONS") &&
+        defines.includes("HAS_VECTOR_LAYER")
+      );
+    });
+    expect(
+      Math.max(
+        ...clipped.map((command) => command.uniformMap.u_dayTextures().length),
+      ),
+    ).toBe(limit - 14);
+    expect(sample(renderer._classification.getColorTexture())).toEqualEpsilon(
+      [0.2, 0.6, 0, 0.8],
+      0.004,
+    );
+    scene.globe.clippingPolygons = undefined;
     try {
-      ContextLimits._maximumTextureImageUnits = 10;
+      ContextLimits._maximumTextureImageUnits = 11;
       expect(render).toThrowError(RuntimeError, /Fabric\/vector textures/);
     } finally {
       ContextLimits._maximumTextureImageUnits = limit;
@@ -1963,8 +2087,8 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     render();
     expect(renderer._classification).toBeUndefined();
     expect(texture.isDestroyed()).toBe(false);
-    scene.globe.vectorProvider.remove(vectors.polygons);
-    scene.globe.vectorProvider.remove(vectors.lines);
+    scene.primitives.remove(vectors.polygons);
+    scene.primitives.remove(vectors.lines);
   });
 
   it("keeps native translucent Globe faces separate from opaque material and shared effects", async function () {

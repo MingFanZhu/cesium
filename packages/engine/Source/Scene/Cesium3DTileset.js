@@ -3633,6 +3633,14 @@ Cesium3DTileset.prototype.updateForPass = function (
     tilesetPassState.cullingVolume ?? originalCullingVolume;
 
   if (passOptions.isRender) {
+    // SCENEGIS_PATCH_BEGIN SGP-0068: Publish XY edges before traversal, after pass flags are known.
+    const polygons = this._clippingPolygons;
+    polygons?._sceneGISPlanarClipping?.update(
+      frameState.context,
+      undefined,
+      polygons,
+    );
+    // SCENEGIS_PATCH_END SGP-0068
     const environmentMapManager = this._environmentMapManager;
     if (defined(this._root)) {
       environmentMapManager.position = this.boundingSphere.center;
@@ -3725,6 +3733,14 @@ Cesium3DTileset.prototype.destroy = function () {
     this._removeClippingPolygonRemoved && this._removeClippingPolygonRemoved();
 
   this._clippingPlanes = this._clippingPlanes && this._clippingPlanes.destroy();
+  // SCENEGIS_PATCH_BEGIN SGP-0068: Release planar resources only on the owning object.
+  if (
+    this._clippingPolygons?._sceneGISPlanarClipping &&
+    this._clippingPolygons.owner === this
+  ) {
+    this._clippingPolygons.destroy();
+  }
+  // SCENEGIS_PATCH_END SGP-0068
   this._clippingPolygons = undefined;
 
   // Traverse the tree and destroy all tiles
