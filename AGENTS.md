@@ -7,6 +7,9 @@
 - 用户在新对话中指定“SceneGIS 架构角色”或等价表述时，完整阅读
   `Documentation/SceneGIS/AgentRoles/ArchitectureAgent.md` 并按其启动恢复协议工作；指定“SceneGIS 执行角色”时，完整阅读
   `Documentation/SceneGIS/AgentRoles/ExecutionAgent.md`。角色规则不能覆盖本文件或作用域内更具体的 `AGENTS.md`。
+- 收到同步或追赶 Cesium 官方版本、评估上游变化、更新官方镜像或继续升级的任务时，先完整阅读
+  [Cesium 官方版本升级工作流](Documentation/SceneGIS/UpstreamUpgradeWorkflow.md)，按用户指定范围恢复和执行。
+  只讨论或评估时保持只读。继续升级时先核对已有升级分支和对应版本记录。
 - 开始任何 SceneGIS 实现前，阅读 `Documentation/SceneGIS/DevelopmentGuide.md` 中与任务相关的章节。
 - 开发新的扩展或继续已有扩展前，阅读 `AgentDocs/README.md`；新扩展先从
   `AgentDocs/_template/` 建立稳定的扩展目录，已有扩展先阅读其索引、active
@@ -91,7 +94,8 @@
 - `origin/main` 保持为官方代码镜像，不提交 SceneGIS 修改。
 - 小型、原子、容易验证和回退的修改默认直接在 `scenegis/develop` 开发和提交；仅有明确隔离需要时创建功能分支，不因每个新需求自动开分支。
 - 大型、跨模块、实验性、长期未完成、难回退或多人并行的工作使用 `feature/*`。
-- 官方版本升级必须使用 `upgrade/cesium-*`；发布维护使用 `release/*`。
+- 官方版本升级必须使用 `upgrade/cesium-*`，合入官方稳定 tag，合回产品主线时保留该 tag 的祖先关系。
+  禁止用逐提交 cherry-pick、squash 或重写产品主线历史代替版本合并。发布维护使用 `release/*`。
 - 上游同步和 SceneGIS 功能开发不得混在同一个提交中。
 - 大型扩展的每个 phase 在实现、验证和 review 完成后，必须由 Architecture Agent
   将该阶段代码、Specs、ADR/SGP 与 AgentDocs 形成独立的本地提交检查点，再讨论、

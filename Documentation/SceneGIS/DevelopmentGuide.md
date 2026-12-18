@@ -35,7 +35,8 @@ PrimitiveCollection 中的 Cesium3DTileset，可直接传 SDK 的 layer.nativeLa
 6. 判断是否需要架构阅读、ADR、SGP 或独立分支。
 7. 扩展任务先选择 planning model。大型或分阶段扩展先确认 extension plan，进入阶段
    前再确认 phase plan；小型单阶段工作确认 standalone plan 后开始实现。非扩展任务
-   使用其专用流程记录。
+   使用其专用流程记录。同步、评估或升级 Cesium 时，先读[官方版本升级工作流](UpstreamUpgradeWorkflow.md)，
+   从其中的启动步骤和版本记录恢复。
 
 不得以“目录看起来相似”为依据假定 Shader、Worker、资源或类型会被正确构建。
 

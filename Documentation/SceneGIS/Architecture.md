@@ -1047,15 +1047,16 @@ proposed合法ranges的并集内。该规则允许`Scene.js`的`SGP-0001` world 
 
 ## 官方版本升级
 
-官方升级必须在 `upgrade/cesium-*` 分支完成：
+执行与跨对话交接见[官方版本升级工作流](UpstreamUpgradeWorkflow.md)，决策依据见
+[ADR-0274](Decisions/ADR-0274-upstream-upgrade-workflow.md)。
 
-1. 获取并核验新的官方 release tag。
-2. 将 tag 合入升级分支，不混入新功能开发。
-3. 逐项检查 active SGP：继续、调整或退役。
-4. 复核所有 ADR 中记录的构建、运行时和升级检查点。
-5. 运行构建、类型、Specs、关键 `Test/**` 开发示例、必要的legacy Sandcastle、E2E 和性能验证。
-6. 更新 `upstream-base.json`，并使补丁清单反映新基线下的实际差异。
-7. 验证完成后再合入 `scenegis/develop`。
+1. 官方镜像与产品基线独立推进。逐版核验稳定 release tag，按 PR 审查，按风险划分集成检查点。
+2. 从 `scenegis/develop` 建立 `upgrade/cesium-*`，用 Git merge 合入检查点对应的官方 tag，
+   保留双方历史，不混入新功能。每个检查点验证、评审通过后独立提交。
+3. 逐项复核 active SGP 的保留、迁移或退役条件，以及 ADR 中的构建、运行时和升级检查点。
+   在升级分支同步更新 `upstream-base.json` 和补丁清单，按候选官方提交的文件树审计实际差异。
+4. 完成构建、类型、Specs、关键 `Test/**` 示例、必要的 legacy Sandcastle、E2E、渲染性能及下游验证后，
+   才合回 `scenegis/develop`。目标官方提交必须是合入后产品主线的祖先。
 
 ## 架构决策记录
 
