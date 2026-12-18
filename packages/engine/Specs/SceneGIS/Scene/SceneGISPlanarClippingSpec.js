@@ -47,6 +47,8 @@ describe("SceneGIS/Scene/SceneGISPlanarClipping", function () {
     });
     scene = createScene({ canvas: createCanvas(size, size) });
     scene._initializeWorld(world);
+    // Compare terrain and clear colors without aerial perspective on the skirt.
+    scene.environmentEffects.enabled = false;
     scene.backgroundColor = Color.BLUE;
     scene.camera.position = new Cartesian3(offset, offset, 500);
     scene.camera.direction = new Cartesian3(0, 0, -1);

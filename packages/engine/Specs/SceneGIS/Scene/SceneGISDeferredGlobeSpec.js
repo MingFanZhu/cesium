@@ -52,6 +52,7 @@ import {
   SceneGISTemporalAntialiasing,
   SceneGISTextureUnitInspector,
   SceneGISWaterSurface,
+  SceneMode,
   SingleTileImageryProvider,
   SunLight,
   Texture,
@@ -1126,6 +1127,100 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
       program,
     );
     expect(textures.every((texture) => !texture.isDestroyed())).toBe(true);
+  });
+
+  function centerPixel() {
+    render();
+    return Array.from(
+      scene.context.readPixels({ x: 16, y: 16, width: 1, height: 1 }),
+    );
+  }
+
+  it("culls outside 3D limits and renders inside them, including across the antimeridian", async function () {
+    scene = createScene({ canvas: createCanvas(32, 32) });
+    scene.globe = new Globe();
+    scene.environmentEffects.enabled = false;
+    scene.fog.enabled = false;
+    scene.globe.baseColor = Color.RED;
+    const cameraView = new Rectangle(0.0001, 0.0001, 0.003, 0.003);
+    scene.camera.setView({ destination: cameraView });
+    await ready();
+    const visible = scene.globe._surface._tilesToRender.length;
+    expect(centerPixel()).toEqual([255, 0, 0, 255]);
+    for (const limit of [
+      Rectangle.fromDegrees(-2, -2, -1, -1),
+      Rectangle.fromDegrees(179, -2, -179, -1),
+    ]) {
+      scene.globe.cartographicLimitRectangle = limit;
+      scene.camera.setView({ destination: cameraView });
+      expect(centerPixel()).toEqual([0, 0, 0, 255]);
+      expect(scene.globe._surface._tilesToRender.length).toBeLessThan(visible);
+      scene.camera.setView({ destination: limit });
+      await ready();
+      expect(centerPixel()).toEqual([255, 0, 0, 255]);
+    }
+  });
+
+  it("resumes 3D Globe drawing after rejecting 2D and Columbus View", async function () {
+    scene = createScene({ canvas: createCanvas(32, 32) });
+    scene.globe = new Globe();
+    scene.environmentEffects.enabled = false;
+    scene.globe.baseColor = Color.RED;
+    const destination = new Rectangle(0.0001, 0.0001, 0.003, 0.003);
+    scene.camera.setView({ destination });
+    await ready();
+    for (const mode of [SceneMode.SCENE2D, SceneMode.COLUMBUS_VIEW]) {
+      scene.mode = mode;
+      expect(render).toThrowError(/requires SCENE3D/);
+      scene.mode = SceneMode.SCENE3D;
+      scene.camera.setView({ destination });
+      await ready();
+      expect(centerPixel()).toEqual([255, 0, 0, 255]);
+    }
+  });
+
+  it("retains terrain fog culling and SSE without shading a second fog layer", async function () {
+    scene = createScene();
+    scene.globe = new Globe();
+    scene.environmentEffects.enabled = false;
+    scene.imageryLayers.addImageryProvider(
+      await SingleTileImageryProvider.fromUrl("./Data/Images/Red16x16.png"),
+    );
+    scene.camera.setView({
+      destination: new Rectangle(0.0001, 0.0001, 0.003, 0.003),
+    });
+    scene.camera.lookUp(1.2);
+    scene.fog.enabled = true;
+    scene.fog.density = 0.001;
+    scene.fog.screenSpaceErrorFactor = 0;
+    scene.fog.renderable = true;
+
+    function levels() {
+      return scene.globe._surface._tilesToRender.map((tile) => tile.level);
+    }
+    await ready(1);
+    const full = levels();
+    expect(full.length).toBeGreaterThan(0);
+    expect(scene.frameState.fog.enabled).toBe(true);
+    expect(scene.frameState.fog.renderable).toBe(false);
+    expect(scene).toRender([255, 0, 0, 255]);
+    scene.fog.renderable = false;
+    expect(scene).toRender([255, 0, 0, 255]);
+    expect(levels()).toEqual(full);
+
+    // Solid red imagery is identical at every LOD. Check the selected tiles directly.
+    scene.fog.screenSpaceErrorFactor = 10000;
+    await ready(1);
+    const coarse = levels();
+    expect(coarse.length).toBeGreaterThan(0);
+    expect(Math.max(...coarse)).toBeLessThan(Math.max(...full));
+    expect(scene).toRender([255, 0, 0, 255]);
+    scene.fog.screenSpaceErrorFactor = 0;
+    await ready(1);
+    expect(levels()).toEqual(full);
+    scene.fog.density = 1;
+    expect(scene).toRender([0, 0, 0, 255]);
+    expect(levels()).toEqual([]);
   });
 
   ["ground atmosphere", "fog"].forEach((mode) => {
