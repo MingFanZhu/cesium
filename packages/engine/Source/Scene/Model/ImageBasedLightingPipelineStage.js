@@ -1,9 +1,7 @@
-import combine from "../../Core/combine.js";
-import defined from "../../Core/defined.js";
+import { Cartesian2, combine, defined } from "@cesium/core";
 import ImageBasedLightingStageFS from "../../Shaders/Model/ImageBasedLightingStageFS.js";
 import ShaderDestination from "../../Renderer/ShaderDestination.js";
 import SpecularEnvironmentCubeMap from "../SpecularEnvironmentCubeMap.js";
-import Cartesian2 from "../../Core/Cartesian2.js";
 // SCENEGIS_PATCH_BEGIN SGP-0015: Borrow physical sky IBL without changing authored sources.
 import SceneGISModelEnvironmentLighting from "../../SceneGIS/Scene/_private/_SceneGISModelEnvironmentLighting.js";
 // SCENEGIS_PATCH_END SGP-0015

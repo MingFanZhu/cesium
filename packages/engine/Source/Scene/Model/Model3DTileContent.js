@@ -1,12 +1,14 @@
-import Color from "../../Core/Color.js";
+import {
+  Color,
+  DeveloperError,
+  Ellipsoid,
+  combine,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 // SCENEGIS_PATCH_BEGIN SGP-0072: Visit explicit static geometry without exposing the private Model.
 import readStaticTriangles from "../../SceneGIS/Scene/_private/_SceneGISReadModelTriangles.js";
 // SCENEGIS_PATCH_END SGP-0072
-import combine from "../../Core/combine.js";
-import defined from "../../Core/defined.js";
-import destroyObject from "../../Core/destroyObject.js";
-import DeveloperError from "../../Core/DeveloperError.js";
-import Ellipsoid from "../../Core/Ellipsoid.js";
 import Pass from "../../Renderer/Pass.js";
 import ModelAnimationLoop from "../ModelAnimationLoop.js";
 import Model from "./Model.js";

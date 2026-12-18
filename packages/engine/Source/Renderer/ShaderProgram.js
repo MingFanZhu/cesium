@@ -1,9 +1,11 @@
-import Check from "../Core/Check.js";
-import Frozen from "../Core/Frozen.js";
-import defined from "../Core/defined.js";
-import destroyObject from "../Core/destroyObject.js";
-import DeveloperError from "../Core/DeveloperError.js";
-import RuntimeError from "../Core/RuntimeError.js";
+import {
+  Check,
+  DeveloperError,
+  Frozen,
+  RuntimeError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 // SCENEGIS_PATCH_BEGIN SGP-0080: Import the link failure diagnostic.
 import shaderTextureUnitError from "../SceneGIS/Renderer/_private/_SceneGISShaderTextureUnitError.js";
 // SCENEGIS_PATCH_END SGP-0080
