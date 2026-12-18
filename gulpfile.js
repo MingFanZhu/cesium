@@ -39,6 +39,10 @@ import {
 } from "./scripts/build.js";
 import { readNeedsShimList } from "./scripts/readNeedsShimList.js";
 
+// SCENEGIS_PATCH_BEGIN SGP-0082: Distinguish global type references from declaration trivia.
+import { declarationReferences } from "./scripts/scenegis/declaration-references.mjs";
+// SCENEGIS_PATCH_END SGP-0082
+
 // SCENEGIS_PATCH_BEGIN SGP-0073: Expose the owned branded distribution task.
 export { buildDistribution as buildSceneGIS } from "./scripts/scenegis/build-distribution.mjs";
 export { buildDocumentation as buildSceneGISDocs } from "./scripts/scenegis/build-documentation.mjs";
@@ -1144,14 +1148,14 @@ async function generateCesiumTypeScriptDefinitions() {
   const renamedExports = Array.from(
     source.matchAll(/^export \{ (\w+)_2 as \1 \};?$/gm),
   );
-  const codeLines = source
-    .split("\n")
-    .filter((line) => !/^\s*(\*|\/\*\*|\/\/)/.test(line));
-  for (const [exportLine, name] of renamedExports) {
-    const reference = new RegExp(`(^|[^\\w.$])${name}\\b`);
-    const otherReference = codeLines.find(
-      (line) => line !== exportLine && reference.test(line),
-    );
+  // SCENEGIS_PATCH_BEGIN SGP-0082: Check unqualified identifiers before restoring public names.
+  const references = declarationReferences(
+    source,
+    renamedExports.map((match) => match[1]),
+  );
+  for (const [, name] of renamedExports) {
+    const otherReference = references.get(name);
+    // SCENEGIS_PATCH_END SGP-0082
     if (otherReference) {
       throw new Error(
         `Cannot restore the name ${name} in Source/Cesium.d.ts, which also refers to the global ${name}: ${otherReference}`,

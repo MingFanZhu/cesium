@@ -732,7 +732,7 @@ npm run start -- --port 8092 --no-embeddings
 
 根开发服务器启动engine、widgets和root Cesium bundle的incremental build contexts，并监听对应JS与Shader源码。
 `/Build/CesiumUnminified/index.js`是development route：源码变化会清理相关bundle cache，页面刷新后的新请求会从增量构建
-context取得最新代码。因而不需要另跑`npm run build-watch`或Sandcastle Vite；HTML/CSS/JS及Cesium源码修改后刷新页面即可。
+context取得最新代码。Cesium 1.148 已移除 `build-watch` 和 `build-docs-watch`，调试这些页面无需另跑 Sandcastle Vite；HTML/CSS/JS及Cesium源码修改后刷新页面即可。
 这里的“热更新”指开发服务器按请求重建并返回最新bundle，不承诺浏览器自动HMR或保留页面状态。
 
 ## 完成任务前检查

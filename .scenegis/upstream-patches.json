@@ -2,6 +2,22 @@
   "schemaVersion": 1,
   "patches": [
     {
+      "id": "SGP-0082",
+      "title": "Check TypeScript references before restoring API Extractor names",
+      "status": "active",
+      "reason": "The Cesium 1.148 line filter counts unprefixed multiline documentation and the nested SceneGISShaderPreparation.Request declaration as references to DOM globals. Inspect identifiers and preserve errors for real unqualified references.",
+      "risk": "medium",
+      "files": [
+        {
+          "path": "gulpfile.js",
+          "markerMode": "paired"
+        }
+      ],
+      "tests": ["scripts/scenegis/distribution.test.mjs"],
+      "decision": "Documentation/SceneGIS/Decisions/ADR-0205-scenegis-distribution.md",
+      "removalCondition": "Retire when upstream restores the combined declaration names without mistaking comments and namespace-local type aliases for global references, or no longer performs the rename."
+    },
+    {
       "id": "SGP-0081",
       "title": "Honor Windows section breaks when generating deprecated core declarations",
       "status": "retired",

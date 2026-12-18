@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL, URL } from "node:url";
 import ts from "typescript";
 import { createDistributionDeclarations } from "./build-distribution.mjs";
+import { declarationReferences } from "./declaration-references.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const output = path.join(root, "Build/SceneGIS");
@@ -25,14 +26,53 @@ test("engine declarations expose exactly the shipped core compatibility aliases"
   assert.deepEqual(aliases.sort(), modules.sort());
 });
 
-test("declarations preserve native signatures and expose a SceneGIS global", () => {
+test("global name checks distinguish nested declarations from unqualified references", () => {
+  const source = `/**
+Animation widget
+*/
+declare class Animation_2 {}
+export { Animation_2 as Animation };
+declare class Request_2 {}
+export { Request_2 as Request };
+export declare namespace SceneGISShaderPreparation {
+  export type Request = { release(): void };
+}
+export type LocalRequest = SceneGISShaderPreparation.Request;
+export type GlobalRequest = typeof globalThis.Request;
+`;
+  const names = ["Animation", "Request"];
+  assert.equal(declarationReferences(source, names).size, 0);
+  const conflict = "export type NativeRequest = Request;";
+  assert.equal(
+    declarationReferences(source + conflict, names).get("Request"),
+    conflict,
+  );
+});
+
+test("declarations retain ESM exports and expose a SceneGIS global", () => {
   const result = createDistributionDeclarations(
-    'declare module "cesium" { export class Scene { destroy(): void; } }',
+    `/** new Cesium.Scene() */
+export declare class Scene { destroy(): void; }
+declare class Event {}
+export { Event as Event };
+export type Listener = (event: Event) => void;`,
+    "1.148.0",
   );
   assert.match(result, /export as namespace SceneGIS;/);
-  assert.match(result, /export class Scene/);
-  assert.doesNotMatch(result, /declare module "cesium"/);
-  assert.throws(() => createDistributionDeclarations("export {};"), /Expected/);
+  assert.match(result, /new SceneGIS\.Scene/);
+  assert.match(result, /export declare class Scene/);
+  assert.match(result, /export \{ Event as Event \};/);
+  assert.match(result, /export type Listener/);
+  assert.match(result, /export declare const VERSION: "1\.148\.0";/);
+  assert.throws(
+    () =>
+      createDistributionDeclarations('declare module "cesium" {}', "1.148.0"),
+    /Expected/,
+  );
+  assert.throws(
+    () => createDistributionDeclarations("export {};", "1.148.0"),
+    /Expected/,
+  );
 });
 
 test("delivered public declaration values exist in the single ESM entry", async () => {
@@ -71,8 +111,14 @@ test("delivered public declaration values exist in the single ESM entry", async 
     })
     .map((symbol) => symbol.name);
   assert.deepEqual(missing, []);
+  for (const name of ["parseGlb", "getNodeTransform"]) {
+    assert.equal(typeof runtime[name], "function");
+    assert.ok(!symbols.some((symbol) => symbol.name === name), name);
+  }
   for (const name of [
     "Scene",
+    "Cartesian3",
+    "Event",
     "ImageryLayer",
     "I3SLayer",
     "IonAssetElementService",

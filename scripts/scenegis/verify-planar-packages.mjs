@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
+import ts from "typescript";
 
 const repo = path.resolve(process.cwd());
 const temporaryRoot = fs.mkdtempSync(
@@ -1354,17 +1355,25 @@ function verifyDocumentation(engineDirectory) {
   }
 }
 
-function classDeclaration(declarations, name) {
-  const start = declarations.search(
-    new RegExp(`^export class ${name}(?: implements [^{]+)? \\{`, "mu"),
-  );
-  assert.notEqual(start, -1, `${name} declaration start`);
-  const nextClass = declarations.indexOf("\nexport class ", start + 1);
-  return declarations.slice(start, nextClass === -1 ? undefined : nextClass);
-}
-
 function verifyStylingDeclarations(declarations) {
-  const layer = classDeclaration(declarations, "SceneGISPlanarImageryLayer");
+  const file = ts.createSourceFile(
+    "index.d.ts",
+    declarations,
+    ts.ScriptTarget.Latest,
+  );
+  function classDeclaration(name) {
+    const declaration = file.statements.find(
+      (statement) =>
+        ts.isClassDeclaration(statement) &&
+        statement.name?.text === name &&
+        statement.modifiers?.some(
+          (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+        ),
+    );
+    assert.ok(declaration, `${name} exported class`);
+    return declaration.getText(file);
+  }
+  const layer = classDeclaration("SceneGISPlanarImageryLayer");
   for (const member of [
     "brightness",
     "contrast",
@@ -1376,7 +1385,7 @@ function verifyStylingDeclarations(declarations) {
     assert.match(layer, new RegExp(`\\n\\s*${member}: number;`, "u"));
   }
   assert.match(layer, /\n\s*colorToAlpha: Color \| undefined;/u);
-  const world = classDeclaration(declarations, "SceneGISPlanarWorld");
+  const world = classDeclaration("SceneGISPlanarWorld");
   assert.match(world, /\n\s*material: Material \| undefined;/u);
   assert.match(
     world,
@@ -1390,10 +1399,7 @@ function verifyStylingDeclarations(declarations) {
     world,
     /\n\s*readonly environment: SceneGISPlanarEnvironment \| undefined;/u,
   );
-  const environment = classDeclaration(
-    declarations,
-    "SceneGISPlanarEnvironment",
-  );
+  const environment = classDeclaration("SceneGISPlanarEnvironment");
   assert.match(environment, /\n\s*readonly world: SceneGISPlanarWorld;/u);
   assert.match(environment, /\n\s*readonly light: DirectionalLight;/u);
   assert.match(environment, /\n\s*directionMode: "manual" \| "astronomical";/u);
@@ -1423,7 +1429,7 @@ function verifyStylingDeclarations(declarations) {
   assert.match(environment, /\n\s*atmosphereFadeHeight: number;/u);
   assert.match(environment, /\n\s*skyBox: SceneGISPlanarSkyBox \| undefined;/u);
   assert.match(environment, /\n\s*enabled: boolean;/u);
-  const skyBox = classDeclaration(declarations, "SceneGISPlanarSkyBox");
+  const skyBox = classDeclaration("SceneGISPlanarSkyBox");
   assert.match(skyBox, /\n\s*readonly sources: any;/u);
   assert.match(skyBox, /\n\s*readonly credit: Credit \| undefined;/u);
 }

@@ -9,8 +9,8 @@
 官方基线的机器可读来源是 [upstream-base.json](../../.scenegis/upstream-base.json)：
 
 - 上游仓库：`CesiumGS/cesium`
-- 上游版本：`1.147`
-- 上游提交：`2aaf1daa6b9be58fb087fdc9f05f2f4d7ee37a87`
+- 上游版本：`1.148`
+- 上游提交：`8c60ed312a1935a2fc6e22b6dcd1d6449bb8916c`
 - 产品开发分支：`scenegis/develop`
 
 远程与分支模型：

@@ -4,7 +4,6 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { sourceGlobs as coreSources } from "../../packages/core/scripts/build.js";
-import { sourceGlobs as gltfSources } from "../../packages/gltf/scripts/build.js";
 import { sourceGlobs as engineSources } from "../../packages/engine/scripts/build.js";
 import { sourceGlobs as widgetSources } from "../../packages/widgets/scripts/build.js";
 import { createIndexJs } from "../build-utilities.js";
@@ -13,7 +12,6 @@ import { getDistributionSymbols } from "./distribution-symbols.mjs";
 /** Reuse native JSDoc rendering with a generated presentation-only template. */
 export async function buildDocumentation() {
   await createIndexJs("core", coreSources);
-  await createIndexJs("gltf", gltfSources);
   await createIndexJs("engine", engineSources);
   await createIndexJs("widgets", widgetSources);
   const symbols = await getDistributionSymbols();
