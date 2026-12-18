@@ -23,7 +23,8 @@ function _SceneGISGlobeMaterial(
   vectorData,
   frameState,
 ) {
-  // Opaque deferred lighting uses separate samplers; native translucent faces do not.
+  // Native imagery batching already reserves the draped vector textures.
+  const draped = vectorData?.show === true;
   let lightingTextures = 0;
   if (
     frameState?.passes.render &&
@@ -39,19 +40,21 @@ function _SceneGISGlobeMaterial(
       const shadowReserve = frameState.shadowState?.shadowsEnabled ? 1 : 0;
       lightingTextures += 3 + Math.max(0, aerialTextures - shadowReserve);
     }
+  } else if (
+    draped &&
+    frameState?._sceneGISGlobeLighting?.active &&
+    !frameState.globeTranslucencyState.translucent
+  ) {
+    // The native vector pick program retains the cloud atlas and both lighting LUTs.
+    lightingTextures = 3;
   }
-  // Native draping shares color and pick textures across lines and fills.
-  const vectorTextures = vectorData?.show
-    ? 2 + (vectorData.hasPolylines ? 4 : 0) + (vectorData.hasPolygons ? 3 : 0)
-    : 0;
   const available =
     maximumTextures -
     (material ? textureCount(material) : 0) -
-    vectorTextures -
     lightingTextures;
   if (available < 0 || (hasImagery && available === 0)) {
     throw new RuntimeError(
-      `Globe ${vectorTextures ? "Fabric/vector" : "Fabric"} textures leave insufficient sampler capacity for the surface and its imagery.`,
+      `Globe ${draped ? "Fabric/vector" : "Fabric"} textures leave insufficient sampler capacity for the surface and its imagery.`,
     );
   }
   return available;

@@ -230,19 +230,24 @@ come from `Scene/InvertClassification.js` at upstream base
 changes. Keep cached lit color in RGBA16F instead of the native RGBA8 intermediate
 to preserve the approved HDR precision, rather than reproducing its clamping.
 
-Native Globe vector polygons and polylines share this overlay target. Evaluate
-their existing coverage and premultiplied composition in the first terrain material
-batch, then apply it after Globe lighting, atmosphere and underground color. Native
-terrain classification composites over that value in its existing order. Later
-imagery batches modify only albedo, so vectors are not repeatedly composited or lit.
-In Cesium 1.145, SGP-0051 reserves two shared color and pick samplers for visible
-vectors, four more for lines and three more for fills. The native terrain budget
-already accounts for three polygon clipping samplers. Count Fabric and lighting
-separately. The previously approved seven-target maximum remains unchanged.
+Native Globe vector polygons and polylines share this overlay target. Since
+Cesium 1.148 the last imagery batch supplies vector coverage. Direct writes
+premultiply the native straight color. For multiple batches, attach the existing
+classification texture to the imagery blend framebuffer and let its source-alpha
+blend premultiply once. Earlier blended batches contribute zero. Apply the result
+after Globe lighting, atmosphere and underground color, then composite native
+terrain classification in its existing order. This adds no texture or draw and
+preserves the seven-target maximum.
+
+Cesium reserves vector and polygon clipping samplers. SGP-0051 counts Fabric
+and companion transparency separately. With draped vectors and SGP-0009
+physical lighting on opaque terrain, reserve the cloud atlas and the two
+lighting LUTs retained by the native pick program.
 
 For opaque models with `HAS_VECTOR_LOOKUP`, SGP-0045 defers the native
 `modelVectorLookupStage` call during material capture. Run it once on the cleared
-classification attachment and composite the premultiplied result after lighting.
+classification attachment, premultiply the returned straight color once, then
+composite the result after lighting.
 Forward color and pick shaders keep the original lookup. The regression fixture
 uses a hidden Globe and a tileset associated with the scene.
 This native vector path does not qualify the separate SceneGISVectorTileLayer.

@@ -25,6 +25,7 @@ import {
   _SceneGISAtmosphereReferenceFrame as ReferenceFrame,
   _SceneGISGaussianPagedRender as PagedRender,
   _SceneGISGlobeMaterial,
+  VectorProvider,
   ClearCommand,
   ContextLimits,
   DirectionalLight,
@@ -9275,11 +9276,27 @@ ${hardCascadeLibrary}`;
       verifyRoundBloom(mode));
   }
 
-  it("reserves only the active native draping samplers before imagery batching", function () {
+  it("reserves physical lighting for draped picks after the native vector budget", function () {
     const vector = { show: false, hasPolylines: true, hasPolygons: true };
-    const capacity = () => _SceneGISGlobeMaterial(16, undefined, true, vector);
+    const frame = {
+      passes: { render: true },
+      globeTranslucencyState: { translucent: false },
+      _sceneGISGlobeLighting: { active: true },
+    };
+    const capacity = () =>
+      _SceneGISGlobeMaterial(
+        16 - VectorProvider.getTextureCount(vector),
+        undefined,
+        true,
+        vector,
+        frame,
+      );
     expect(capacity()).toBe(16);
     vector.show = true;
+    expect(capacity()).toBe(4);
+    frame.passes.render = false;
+    expect(capacity()).toBe(4);
+    frame._sceneGISGlobeLighting.active = false;
     expect(capacity()).toBe(7);
     vector.hasPolylines = false;
     expect(capacity()).toBe(11);

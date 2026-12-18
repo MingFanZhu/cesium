@@ -15,7 +15,11 @@ float sceneGISResolvePlanarFillDepth(float depth)
     return feature > 0.0 && abs(depth - reference) <= tolerance ? reference : depth;
 }
 #endif
-#if !defined(SCENEGIS_DEFERRED_GLOBE_BLEND) && !defined(SCENEGIS_DEFERRED_EXTENSION_ONLY)
+#if defined(SCENEGIS_DEFERRED_GLOBE_BLEND)
+#ifdef SCENEGIS_DEFERRED_CLASSIFICATION_LOCATION
+layout(location = 1) out vec4 sceneGISClassificationOverlay;
+#endif
+#elif !defined(SCENEGIS_DEFERRED_EXTENSION_ONLY)
 #ifdef SCENEGIS_DEFERRED_DEPTH_LOCATION
 layout(location = SCENEGIS_DEFERRED_DEPTH_LOCATION) out vec2 sceneGISDeferredDepth;
 uniform float u_sceneGISDeferredFrustumTag;
@@ -183,8 +187,21 @@ void sceneGISRecordGBuffer(czm_modelMaterial material, vec3 positionEC)
 #ifndef SCENEGIS_DEFERRED_EXTENSION_ONLY
 void sceneGISWriteDeferredMaterial()
 {
+#ifdef SCENEGIS_DEFERRED_CLASSIFICATION_LOCATION
+    // Zero clears the first batch and leaves later blended batches unchanged.
+    sceneGISClassificationOverlay = vec4(0.0);
+    #if defined(SCENEGIS_DEFERRED_GLOBE_CAPTURE) && defined(HAS_VECTOR_LAYER)
+    sceneGISClassificationOverlay = vectorPolygonRender(v_textureCoordinates.xy, sceneGISClassificationOverlay);
+    sceneGISClassificationOverlay = vectorPolylineRender(v_textureCoordinates.xy, v_positionEC, sceneGISClassificationOverlay);
+    #elif defined(SCENEGIS_DEFERRED_CAPTURE) && defined(HAS_VECTOR_LOOKUP)
+    modelVectorLookupStage(sceneGISClassificationOverlay);
+    #endif
+    #if !defined(SCENEGIS_DEFERRED_GLOBE_BLEND) && (defined(HAS_VECTOR_LAYER) || defined(HAS_VECTOR_LOOKUP))
+    // The blend pass uses SRC_ALPHA. Direct writes must premultiply here.
+    sceneGISClassificationOverlay.rgb *= sceneGISClassificationOverlay.a;
+    #endif
+#endif
 #ifdef SCENEGIS_DEFERRED_GLOBE_BLEND
-    // Only imagery color is composited; other surface fields remain unchanged.
     out_FragColor = sceneGISDeferredDiffuseValue;
 #else
 #ifdef SCENEGIS_DEFERRED_VECTOR_OVERLAY_LOCATION
@@ -197,17 +214,6 @@ void sceneGISWriteDeferredMaterial()
     vec4 sceneGISEye = czm_windowToEyeCoordinates(gl_FragCoord);
     #endif
     sceneGISDeferredDepth = vec2(-sceneGISEye.z / sceneGISEye.w, u_sceneGISDeferredFrustumTag);
-#endif
-#ifdef SCENEGIS_DEFERRED_CLASSIFICATION_LOCATION
-    // A newly visible surface replaces any classification of the previous surface.
-    sceneGISClassificationOverlay = vec4(0.0);
-    #if defined(SCENEGIS_DEFERRED_GLOBE_CAPTURE) && defined(HAS_VECTOR_LAYER)
-    // Native vectors are post-lighting premultiplied overlays, evaluated once per tile.
-    sceneGISClassificationOverlay = vectorPolygonRender(v_textureCoordinates.xy, sceneGISClassificationOverlay);
-    sceneGISClassificationOverlay = vectorPolylineRender(v_textureCoordinates.xy, v_positionEC, sceneGISClassificationOverlay);
-    #elif defined(SCENEGIS_DEFERRED_CAPTURE) && defined(HAS_VECTOR_LOOKUP)
-    modelVectorLookupStage(sceneGISClassificationOverlay);
-    #endif
 #endif
 #ifdef SCENEGIS_DEFERRED_STYLE_TARGET
     #ifdef SCENEGIS_DEFERRED_CAPTURE

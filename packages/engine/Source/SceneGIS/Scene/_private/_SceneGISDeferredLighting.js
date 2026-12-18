@@ -311,7 +311,13 @@ function updateGeometryStorage(renderer, context, source, width, height) {
   if (globe && !renderer._globeBlend) {
     renderer._globeBlend = new Framebuffer({
       context,
-      colorTextures: [renderer._raw.getColorTexture(0)],
+      // Only the last imagery batch can carry draped vectors.
+      colorTextures: renderer._classification
+        ? [
+            renderer._raw.getColorTexture(0),
+            renderer._classification.getColorTexture(),
+          ]
+        : [renderer._raw.getColorTexture(0)],
       depthStencilTexture: source.depthStencilTexture,
       destroyAttachments: false,
     });

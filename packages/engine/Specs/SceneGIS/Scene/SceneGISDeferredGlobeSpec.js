@@ -387,11 +387,13 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
       primitiveCountMax: 1,
       vertexCountMax: 4,
       triangleCountMax: 2,
+      allowPicking: true,
       heightReference: HeightReference.CLAMP_TO_TERRAIN,
     });
     const lines = new BufferPolylineCollection({
       primitiveCountMax: 1,
       vertexCountMax: 2,
+      allowPicking: true,
       heightReference: HeightReference.CLAMP_TO_TERRAIN,
     });
     function positions(degrees) {
@@ -399,22 +401,26 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
         Cartesian3.packArray(Cartesian3.fromDegreesArray(degrees)),
       );
     }
+    const fill = { collection: polygons, primitive: new BufferPolygon() };
+    const stroke = { collection: lines, primitive: new BufferPolyline() };
     const polygon = polygons.add(
       {
+        pickObject: fill,
         positions: positions([0.96, 0.96, 1.04, 0.96, 1.04, 1.04, 0.96, 1.04]),
         material: new BufferPolygonMaterial({ color: new Color(1, 0, 0, 0.5) }),
       },
-      new BufferPolygon(),
+      fill.primitive,
     );
     const line = lines.add(
       {
+        pickObject: stroke,
         positions: positions([0.96, 1, 1.04, 1]),
         material: new BufferPolylineMaterial({
           color: new Color(0, 1, 0, 0.6),
           width: 4,
         }),
       },
-      new BufferPolyline(),
+      stroke.primitive,
     );
     scene.primitives.add(polygons);
     scene.primitives.add(lines);
@@ -428,7 +434,7 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
           ),
       );
     });
-    return { origin, draws, polygon, line, polygons, lines };
+    return { origin, draws, polygon, line, polygons, lines, fill, stroke };
   }
   afterEach(function () {
     environment?.disconnectedCallback(environment._element);
@@ -1868,7 +1874,7 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
       }),
     );
     const fill = { id: "fill" };
-    polygons.add(
+    const polygon = polygons.add(
       {
         positions: positions([
           [-18, -14],
@@ -1908,6 +1914,14 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(green[0] + green[2]).toBeLessThan(green[1]);
     expect(scene.pick(new Cartesian2(35.5, 43.5), 1, 1)).toBe(fill);
     expect(scene.pick(new Cartesian2(63.5, 63.5), 1, 1)).toBe(stroke);
+
+    polygon.setMaterial(
+      new BufferPolygonMaterial({ color: new Color(1, 0, 0, 0.5) }),
+    );
+    render();
+    expect(
+      sample(renderer._classification.getColorTexture(), 35, 84),
+    ).toEqualEpsilon([0.5, 0, 0, 0.5], 0.004);
   });
 
   it("composes native vector polygons and lines after lighting with live colors and foreground replacement", async function () {
@@ -2013,6 +2027,35 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     expect(renderer._framebuffer.numberOfColorAttachments).toBe(4);
   });
 
+  it("blends and picks draped vectors once on the last physical Globe imagery batch", async function () {
+    await setup();
+    physicalLighting();
+    const { fill, stroke } = await nativeVectors();
+    const count = ContextLimits.maximumTextureImageUnits - 9;
+    await imagery(count);
+    await ready(count);
+
+    const commands = scene.frameState.commandList.filter(
+      (command) => command.pass === Pass.GLOBE,
+    );
+    const last = commands.find((command) => command.pickId !== undefined);
+    const batches = commands.filter((command) => command.owner === last.owner);
+    expect(batches.length).toBe(2);
+    expect(batches[0].pickId).toBeUndefined();
+    expect(batches[1]).toBe(last);
+    expect(renderer.drawCount).toBe(commands.length);
+    expect(renderer._globeBlend.getColorTexture(1)).toBe(
+      renderer._classification.getColorTexture(),
+    );
+    const overlay = renderer._classification.getColorTexture();
+    expect(sample(overlay, 32, 42)).toEqualEpsilon([0.5, 0, 0, 0.5], 0.004);
+    expect(sample(overlay)).toEqualEpsilon([0.2, 0.6, 0, 0.8], 0.004);
+    expect(scene.pick(new Cartesian2(32.5, 21.5), 1, 1)).toBe(fill);
+    const center = new Cartesian2(32.5, 31.5);
+    expect(scene.pick(center, 1, 1)).toBe(stroke);
+    expect(scene.drillPick(center, 5, 1, 1)).toEqual([stroke]);
+  });
+
   it("reserves vector and Fabric samplers across imagery batches and preserves borrowed vector textures", async function () {
     await setup();
     const vectors = await nativeVectors();
@@ -2032,9 +2075,9 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     );
     expect(
       Math.max(
-        ...vectorCommands.map(
-          (command) => command.uniformMap.u_dayTextures().length,
-        ),
+        ...commands
+          .filter((command) => command.owner === vectorCommands[0].owner)
+          .map((command) => command.uniformMap.u_dayTextures().length),
       ),
     ).toBe(limit - 11);
     expect(renderer.drawCount).toBe(commands.length);
@@ -2069,7 +2112,12 @@ describe("SceneGIS/Scene/SceneGISDeferredGlobe", function () {
     });
     expect(
       Math.max(
-        ...clipped.map((command) => command.uniformMap.u_dayTextures().length),
+        ...scene.frameState.commandList
+          .filter(
+            (command) =>
+              command.pass === Pass.GLOBE && command.owner === clipped[0].owner,
+          )
+          .map((command) => command.uniformMap.u_dayTextures().length),
       ),
     ).toBe(limit - 14);
     expect(sample(renderer._classification.getColorTexture())).toEqualEpsilon(

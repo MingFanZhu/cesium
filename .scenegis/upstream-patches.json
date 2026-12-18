@@ -1079,7 +1079,8 @@
       ],
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISEnvironmentEffectsSpec.js",
-        "packages/engine/Specs/Scene/GlobeSurfaceTileProviderSpec.js"
+        "packages/engine/Specs/Scene/GlobeSurfaceTileProviderSpec.js",
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0053-globe-moonlight-shadow-surface.md",
       "removalCondition": "Retire when upstream Globe surface rendering exposes an equivalent optional frame-local material-lighting extension with shader-source and uniform ownership hooks."
@@ -1512,7 +1513,8 @@
       "tests": [
         "packages/engine/Specs/SceneGIS/Scene/SceneGISDeferredGlobeSpec.js",
         "packages/engine/Specs/SceneGIS/Scene/SceneGISEnvironmentEffectsSpec.js",
-        "packages/engine/Specs/SceneGIS/Scene/SceneGISGlobeClippingSpec.js"
+        "packages/engine/Specs/SceneGIS/Scene/SceneGISGlobeClippingSpec.js",
+        "packages/engine/Specs/Scene/GeoJsonPrimitiveSpec.js"
       ],
       "decision": "Documentation/SceneGIS/Decisions/ADR-0161-unified-opaque-deferred-direction.md",
       "removalCondition": "Native rendering exposes equivalent Globe material submission, or the deferred pipeline is retired."
