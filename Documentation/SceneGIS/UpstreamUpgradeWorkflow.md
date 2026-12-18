@@ -27,9 +27,10 @@
 3. 从产品分支的 [upstream-base.json](../../.scenegis/upstream-base.json) 读取官方仓库、tag 和 commit，
    从 [upstream-patches.json](../../.scenegis/upstream-patches.json) 读取补丁。核对旧 tag 解析到该 commit，
    且该 commit 是产品 HEAD 的祖先。文件所有权以登记的官方 commit 对应的树为准。
-4. 继续任务时，查找 `upgrade/cesium-<目标tag>` 及其分支上的 `Documentation/SceneGIS/Upgrades/<目标tag>.md`。
-   可用 `git show <分支>:<路径>` 读取尚未合回的记录。检查该工作区的未提交改动、合并状态和冲突，
-   对照最近通过的检查点及候选基线。已有合并正在进行时先接续处理，不重复发起合并或覆盖工作。
+4. 继续任务时，先查产品主线上的 `Documentation/SceneGIS/Upgrades/<目标tag>.md` 和合并历史，
+   再查在途分支 `upgrade/cesium-<目标tag>`。可用 `git show <分支>:<路径>` 读取尚未合回的记录。
+   在对应工作区核对未提交改动、合并状态、冲突、最近通过的检查点及候选基线。
+   已有合并正在进行时先接续处理，不重复发起合并或覆盖工作。
 5. 简短报告产品主线的基线、当前分支与 HEAD、目标、已完成检查点、阻塞和下一步。
    记录与 Git 不一致时先查明原因。只在确实无法判断目标或工作归属时询问负责人。
 
@@ -121,6 +122,18 @@ git diff <合并提交>^1 <合并提交>
 
 交付报告列明版本和 SHA、检查点、全部改动过的 upstream-owned files 及对应 SGP、退役项、
 验证结果、剩余风险和回退点。合回后如需回退，先核对合并提交的父关系和后续依赖，用新的回退提交保留共享历史。
+
+### 升级分支的保留与删除
+
+每轮升级使用一个临时分支。同一轮的多个检查点和跨对话续做共用它。合回后，产品主线保留
+官方 tag 对应的提交、适配历史和版本记录，后续升级无需依赖旧分支名。
+
+1. 确认验收与合回完成、版本记录随主线保存，且没有未提交工作或其他工作区仍在使用该分支。
+2. 除上面的官方提交检查外，执行 `git merge-base --is-ancestor upgrade/cesium-<目标tag> scenegis/develop`。
+   退出码为 0 表示产品主线也包含升级分支的最后一次提交，包括合入官方 tag 之后的适配。
+3. 满足上述条件后，可在 `scenegis/develop` 上用 `git branch -d upgrade/cesium-<目标tag>` 删除本地分支。
+   若 Git 拒绝，检查未合入的提交和跟踪关系，不强删。远端同名分支仅在确认远端产品主线也已包含它且获授权后清理。
+4. 下次升级从当时最新的 `scenegis/develop` 新建 `upgrade/cesium-<新目标tag>`，从已登记的官方基线继续。
 
 ## 6. 跨对话记录模板
 
