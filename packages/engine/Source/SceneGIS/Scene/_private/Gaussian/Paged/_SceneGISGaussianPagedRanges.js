@@ -7,8 +7,45 @@ export async function fetchBatch(source, spans, signal, accept) {
     start,
     Math.min(end + 1, total) - 1,
   ]);
-  const header = `bytes=${ranges.map(([lo, hi]) => `${lo}-${hi}`).join(",")}`;
-  const { response, whole, responseBytes } = await source.open(header);
+  const result = await source.openBatch(ranges);
+  if (!result.split) {
+    return consumeResponse(result, total, ranges, spans, signal, accept);
+  }
+
+  let bytes = 0;
+  let requests = result.probeRequests ?? 0;
+  const consume = async (index, single) => {
+    const receipt = await consumeResponse(
+      single,
+      total,
+      [ranges[index]],
+      [spans[index]],
+      signal,
+      accept,
+    );
+    bytes += receipt.bytes;
+    requests += receipt.requests;
+  };
+  if (result.response) {
+    await consume(result.index, result);
+  }
+  await source.readSingles(ranges.length, async (index) => {
+    if (index !== result.index) {
+      const [lo, hi] = ranges[index];
+      await consume(index, await source.open(`bytes=${lo}-${hi}`));
+    }
+  });
+  return { bytes, requests };
+}
+
+async function consumeResponse(
+  { response, whole, responseBytes },
+  total,
+  ranges,
+  spans,
+  signal,
+  accept,
+) {
   signal.throwIfAborted();
   if (whole) {
     for (let i = 0; i < spans.length; i++) {
